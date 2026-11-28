@@ -1,0 +1,570 @@
+name: Android Release Build (Signed)
+
+# Builds a signed release APK and publishes it to GitHub Releases.
+#
+# Required repository secrets (Settings -> Secrets and variables -> Actions):
+#   Signing : KEYSTORE_BASE64, KEY_ALIAS, KEYSTORE_PASSWORD, KEY_PASSWORD
+#
+# PPSSPP (:ppsspp): the C++ core + assets are cloned at build time (ppsspp/UPSTREAM_VERSION, cached) and built with ccache;
+# the run fails if libppsspp_jni.so or the PPSSPP assets are missing from the APK. Timeout is 120 minutes because of that native build.
+#
+# MAME (:mame): the MAME core (367 MB) and files.zip (64 MB) are downloaded at build time by mame/tools/fetch-upstream.sh (SHA-256 checked against
+# mame/UPSTREAM_SHA256). The run fails if libMAME4droid.so (exact pinned size), libmame4droid-jni.so, files.zip or the help pages are missing from the APK.
+# The APK grows by about 170 MB; a GitHub release file may be up to 2 GiB, so the release upload still fits.
+#
+# Seal (:seal + :seal-color, shown in the app as "Downloader"; yt-dlp video / audio downloader): the Kotlin sources are in the repo and the engine (Python, yt-dlp, FFmpeg,
+# aria2c) is a Maven library, so there is nothing to clone or download and no cache step. The run fails if the APK has no lib/arm64-v8a/libpython* or libmmkv*
+# (seal/tools/check-apk-native.sh), or if the merged manifest lacks Seal's activities / DownloadService / receiver / FileProvider or one of its activities has an
+# intent filter (seal/tools/check-merged-manifest.py). The APK grows by roughly 50-100 MB (an estimate from part 1, not measured).
+# T-UI (:tui, shown as the "Terminal" launcher theme; TUI-ConsoleLauncher, MIT): Java sources + resources are in the repo, nothing is fetched. It is always part of the app (not an optional module). The run fails if the font is
+# missing from the APK, if the merged manifest lacks one of its activities / services / receiver / FileProvider, if one of its activities has an intent filter or is exported, or if any
+# activity other than :app's MainActivity has the HOME category (tui/tools/check-merged-manifest.py). The shrinker rules are in tui/consumer-rules.pro (:app has isMinifyEnabled = false today).
+#
+# Optional input "apk_abis" (default empty = nothing is filtered): e.g. arm64-v8a,armeabi-v7a keeps only these ABIs in the APK (passes -PapkAbis to Gradle, see app/build.gradle.kts).
+# It is the largest size saving available (drops the x86 / x86_64 copies), but it changes every module's packaged output, so it is off by default. arm64-v8a must stay in the list.
+#
+# Package rename: the old -> new replacement happens only inside this run's
+# temporary checkout. Nothing is committed or pushed, so your repo is untouched.
+#
+# Build error log: if the build/sign step fails, a sanitized text file
+# (build-error-log.txt) is uploaded as a run artifact. The build really uses the
+# NEW package name, but in that txt every NEW package reference (dotted,
+# slash path and JNI underscore forms) is rewritten back to the OLD package name.
+#
+# Troubleshooting "Wrong password / BadPaddingException": usually a hidden
+# newline or space pasted into a secret. The keystore decode step already strips
+# whitespace. Set the `debug_signing` input to true to run a safe diagnostic
+# (it prints lengths and whitespace flags only, never secret characters).
+
+on:
+  workflow_dispatch:
+    inputs:
+      old_package_name:
+        description: 'Old package name (current applicationId, case-sensitive)'
+        required: true
+        default: 'com.srizwan.win11'
+        type: string
+      new_package_name:
+        description: 'New package name (e.g. com.example.newapp, case-sensitive)'
+        required: true
+        type: string
+      apk_abis:
+        description: 'Optional: keep only these ABIs in the APK, comma separated (e.g. arm64-v8a,armeabi-v7a). Empty = all ABIs (default, unchanged build)'
+        required: false
+        default: ''
+        type: string
+      debug_signing:
+        description: 'Run signing diagnostics (no secrets are printed)'
+        required: false
+        default: false
+        type: boolean
+
+env:
+  APP_NAME: Parallel
+  NDK_VERSION: '29.0.13846066'   # keep in sync with ext.ndkVer in build.gradle
+
+concurrency:
+  group: signed-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build & Sign Release APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      # PPSSPP source + the 367 MB MAME core (copied several times while the APK is packed) + several native builds need a lot of disk: free the runner's unused big toolchains first.
+      # The preinstalled Docker images are not needed either.
+      - name: Free disk space
+        run: |
+          df -h / | tail -n 1
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /usr/share/swift /opt/hostedtoolcache/CodeQL || true
+          sudo docker image prune --all --force > /dev/null 2>&1 || true
+          df -h / | tail -n 1
+
+      - name: Validate & Apply Package Rename
+        env:
+          OLD_PKG: ${{ inputs.old_package_name }}
+          NEW_PKG: ${{ inputs.new_package_name }}
+        run: |
+          set -e
+
+          echo "== Validating package names =="
+          PKG_REGEX='^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$'
+
+          if [[ ! "$OLD_PKG" =~ $PKG_REGEX ]]; then
+            echo "::error::OLD package name '$OLD_PKG' is not a valid format (e.g. com.example.app)"
+            exit 1
+          fi
+          if [[ ! "$NEW_PKG" =~ $PKG_REGEX ]]; then
+            echo "::error::NEW package name '$NEW_PKG' is not a valid format (e.g. com.example.app)"
+            exit 1
+          fi
+          if [ "$OLD_PKG" == "$NEW_PKG" ]; then
+            echo "::error::OLD and NEW package names must differ."
+            exit 1
+          fi
+
+          echo "Renaming package: $OLD_PKG -> $NEW_PKG"
+
+          OLD_PATH=$(echo "$OLD_PKG" | tr '.' '/')
+          NEW_PATH=$(echo "$NEW_PKG" | tr '.' '/')
+
+          echo "== Step 1: Moving Kotlin/Java source directories =="
+          MOVED_ANY=0
+          for SRC_ROOT in \
+            app/src/main/kotlin app/src/main/java \
+            app/src/test/kotlin app/src/test/java \
+            app/src/androidTest/kotlin app/src/androidTest/java
+          do
+            OLD_DIR="$SRC_ROOT/$OLD_PATH"
+            if [ -d "$OLD_DIR" ]; then
+              NEW_DIR="$SRC_ROOT/$NEW_PATH"
+              echo "Moving: $OLD_DIR -> $NEW_DIR"
+              mkdir -p "$(dirname "$NEW_DIR")"
+              mv "$OLD_DIR" "$NEW_DIR"
+              MOVED_ANY=1
+
+              # Remove parent folders left empty by the move
+              OLD_PARENT=$(dirname "$OLD_DIR")
+              while [ "$OLD_PARENT" != "$SRC_ROOT" ] && [ -d "$OLD_PARENT" ] && [ -z "$(ls -A "$OLD_PARENT")" ]; do
+                rmdir "$OLD_PARENT"
+                OLD_PARENT=$(dirname "$OLD_PARENT")
+              done
+            fi
+          done
+
+          if [ "$MOVED_ANY" -eq 0 ]; then
+            echo "::warning::No '$OLD_PATH' source directory found - doing text replacement only."
+          fi
+
+          echo "== Step 2: Replacing text references across the repo =="
+          # grep -F = fixed string, so '.' is not treated as a regex wildcard.
+          # Case-sensitive: Task and task are different.
+          FILE_LIST=$(grep -rlF "$OLD_PKG" \
+            --include="*.kt" --include="*.java" --include="*.xml" \
+            --include="*.gradle" --include="*.gradle.kts" \
+            --include="*.properties" --include="*.json" --include="*.pro" \
+            --include="*.h" --include="*.hpp" --include="*.c" --include="*.cpp" \
+            --exclude-dir=.git --exclude-dir=.gradle --exclude-dir=build \
+            . || true)
+
+          if [ -z "$FILE_LIST" ]; then
+            echo "No text references found (a directory move alone may be enough)."
+          else
+            echo "Replacing in:"
+            echo "$FILE_LIST"
+            OLD_ESCAPED=$(printf '%s' "$OLD_PKG" | sed 's/[.[\*^$/]/\\&/g')
+            NEW_ESCAPED=$(printf '%s' "$NEW_PKG" | sed 's/[.[\*^$/]/\\&/g')
+            echo "$FILE_LIST" | while IFS= read -r f; do
+              sed -i "s/$OLD_ESCAPED/$NEW_ESCAPED/g" "$f"
+            done
+          fi
+
+          echo "== Step 3: Verify no old package name remains =="
+          REMAINING=$(grep -rlF "$OLD_PKG" \
+            --include="*.kt" --include="*.java" --include="*.xml" \
+            --include="*.gradle" --include="*.gradle.kts" \
+            --include="*.properties" --include="*.json" --include="*.pro" \
+            --include="*.h" --include="*.hpp" --include="*.c" --include="*.cpp" \
+            --exclude-dir=.git --exclude-dir=.gradle --exclude-dir=build \
+            . || true)
+
+          if [ -n "$REMAINING" ]; then
+            echo "::error::Old package name '$OLD_PKG' still present - stopping build:"
+            echo "$REMAINING"
+            exit 1
+          fi
+
+          LEFTOVER_DIRS=$(find app/src -type d -path "*/$OLD_PATH" 2>/dev/null || true)
+          if [ -n "$LEFTOVER_DIRS" ]; then
+            echo "::error::Old package source directories still exist:"
+            echo "$LEFTOVER_DIRS"
+            exit 1
+          fi
+
+          echo "Done: '$OLD_PKG' -> '$NEW_PKG', no references left."
+
+      # Optional ABI filter (Seal part 7 / 8): -PapkAbis=... keeps only the listed ABIs in the APK (app/build.gradle.kts). Empty input = nothing is filtered.
+      # arm64-v8a is required: PPSSPP, MAME and the APK checks below are all arm64.
+      - name: Check the optional ABI filter
+        env:
+          APK_ABIS: ${{ inputs.apk_abis }}
+        run: |
+          set -e
+          ABIS=$(printf '%s' "$APK_ABIS" | tr -d '[:space:]')
+          if [ -z "$ABIS" ]; then
+            echo "apk_abis not set: all ABIs stay in the APK"
+            exit 0
+          fi
+          IFS=',' read -ra LIST <<< "$ABIS"
+          HAVE_ARM64=0
+          for a in "${LIST[@]}"; do
+            case "$a" in
+              arm64-v8a) HAVE_ARM64=1 ;;
+              armeabi-v7a|x86|x86_64) ;;
+              *) echo "::error::apk_abis: '$a' is not an ABI (use arm64-v8a, armeabi-v7a, x86, x86_64)"; exit 1 ;;
+            esac
+          done
+          if [ "$HAVE_ARM64" != 1 ]; then
+            echo "::error::apk_abis must contain arm64-v8a"
+            exit 1
+          fi
+          echo "ORG_GRADLE_PROJECT_apkAbis=$ABIS" >> "$GITHUB_ENV"
+          echo "APK ABIs kept: $ABIS"
+
+      # The project (Bcore engine + app) is compiled with Java 21.
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      # setup-gradle handles Gradle caching. The project's own wrapper is used.
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      # The engine has native code (ndkBuild) and needs this exact NDK.
+      # compileSdk/targetSdk 37 may not be preinstalled on the runner's image,
+      # and AGP 8.13.2 with Gradle 8.14.3 (needed by the BlackBox engine) run with API 37. Install the API 37
+      # platform and matching Build Tools explicitly on the GitHub runner.
+      # FIX: Android 17 (API 37)-এর SDK প্যাকেজের নাম `platforms;android-37.0`
+      # (শুধু `android-37` নয়) — তাই আগের নামে sdkmanager "Failed to find package"
+      # দিয়ে exit 1 করত। compileSdk/targetSdk 37-এর জন্য সঠিক নাম নিচে দেওয়া হলো।
+      - name: Install NDK and SDK Platform
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          # "yes: Broken pipe" নিরীহ — sdkmanager আগেই পড়া শেষ করে পাইপ বন্ধ করে দেয়
+          yes | "$SDKM" --licenses > /dev/null 2>&1 || true
+          "$SDKM" "ndk;${NDK_VERSION}" "platforms;android-37.0" "build-tools;36.0.0" "cmake;3.22.1"
+          echo "== Installed platforms =="
+          ls "$ANDROID_HOME/platforms"
+
+      # PPSSPP (:ppsspp module): the C++ core and assets are not in the repo, they are cloned at the tag pinned in
+      # ppsspp/UPSTREAM_VERSION (ppsspp/tools/fetch-upstream.sh). Cached between runs; the Gradle task fetchPpssppUpstream
+      # does the same clone by itself when this folder is missing, so this step only saves time (and shows clone errors early).
+      - name: Cache PPSSPP source
+        id: ppsspp_src
+        uses: actions/cache@v4
+        with:
+          path: ppsspp/upstream
+          key: ppsspp-upstream-${{ hashFiles('ppsspp/UPSTREAM_VERSION', 'ppsspp/tools/fetch-upstream.sh') }}
+
+      - name: Fetch PPSSPP source
+        run: |
+          set -e
+          bash ppsspp/tools/fetch-upstream.sh
+          echo "PPSSPP: $(cat ppsspp/UPSTREAM_VERSION)"; du -sh ppsspp/upstream ppsspp/upstream/assets
+
+      # MAME (:mame module): the MAME core libMAME4droid.so (367 MB, taken out of the official v1.41.2 release APK) and res/raw/files.zip (64 MB)
+      # are not in the repo. mame/tools/fetch-upstream.sh downloads them (curl with retries) and checks every SHA-256 against mame/UPSTREAM_SHA256;
+      # a wrong hash or a wrong MameLaunch.UPSTREAM_VERSION stops the run here, early. The Gradle task fetchMameCore runs the same script before
+      # :mame's preBuild and does nothing when the files are already there. Not cached on purpose: the download is quick, and 430 MB would use up the cache quota.
+      - name: Fetch MAME core
+        timeout-minutes: 20
+        run: |
+          set -e
+          bash mame/tools/fetch-upstream.sh
+          echo "MAME: $(cat mame/UPSTREAM_VERSION)"
+          ls -l mame/core/jniLibs/arm64-v8a/libMAME4droid.so mame/core/res/raw/mm_files.zip
+          df -h / | tail -n 1
+
+      # ccache for the PPSSPP C++ build (the -PppssppCcache property adds the compiler launcher to :ppsspp's CMake arguments).
+      # The NDK is installed fresh on every run, so compilers are compared by content, not by modification time.
+      - name: Set up ccache for PPSSPP
+        run: |
+          sudo apt-get install -y --no-install-recommends ccache
+          ccache --version | head -n 1
+          echo "CCACHE_DIR=$HOME/.cache/ccache" >> "$GITHUB_ENV"
+          echo "CCACHE_MAXSIZE=3000M" >> "$GITHUB_ENV"
+          echo "CCACHE_COMPILERCHECK=content" >> "$GITHUB_ENV"
+          echo "ORG_GRADLE_PROJECT_ppssppCcache=true" >> "$GITHUB_ENV"
+
+      - name: Cache ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-native-${{ runner.os }}-${{ hashFiles('ppsspp/UPSTREAM_VERSION') }}-${{ github.run_id }}
+          restore-keys: |
+            ccache-native-${{ runner.os }}-${{ hashFiles('ppsspp/UPSTREAM_VERSION') }}-
+            ccache-native-${{ runner.os }}-
+            ccache-ppsspp-${{ runner.os }}-
+
+      # If gradlew is missing from the repo, regenerate it from the committed
+      # wrapper properties instead of failing with "No such file or directory".
+      - name: Make gradlew executable
+        run: |
+          if [ ! -f ./gradlew ]; then
+            echo "::warning::gradlew not found - generating wrapper (Gradle 8.14.3)"
+            gradle wrapper --gradle-version 8.14.3 --no-validate-url
+          fi
+          chmod +x ./gradlew
+
+      - name: Verify Gradle Version
+        run: ./gradlew --version
+
+      - name: Decode Keystore from Secret
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          set -e
+          # printf + tr strips hidden whitespace/newlines before decoding
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > release.jks
+          ls -lh release.jks
+          file release.jks
+
+      # Release build #10 ran out of Java heap in :app:packageRelease (gradle.properties now gives the Gradle daemon 8g). A 6 GB swap file keeps the
+      # runner from killing the build if the box has little RAM. Best effort: a failure here never stops the build.
+      - name: Add swap space (packaging needs a big heap)
+        run: |
+          free -h || true
+          if ! swapon --show | grep -q '/swapfile'; then
+            sudo fallocate -l 6G /swapfile || sudo dd if=/dev/zero of=/swapfile bs=1M count=6144
+            sudo chmod 600 /swapfile
+            sudo mkswap /swapfile
+            sudo swapon /swapfile
+          fi || true
+          free -h || true
+
+      - name: Build Unsigned Release APK
+        shell: bash
+        run: |
+          # pipefail (via shell: bash) keeps gradle's exit code through tee
+          ./gradlew assembleRelease --stacktrace 2>&1 | tee -a "$RUNNER_TEMP/build-raw.log"
+
+      - name: Locate Unsigned APK
+        id: find_apk
+        run: |
+          UNSIGNED_APK=$(find app/build/outputs/apk/release -name "*-unsigned.apk" | head -n 1)
+          if [ -z "$UNSIGNED_APK" ]; then
+            UNSIGNED_APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          fi
+          if [ -z "$UNSIGNED_APK" ]; then
+            echo "::error::No release APK found in app/build/outputs/apk/release"
+            exit 1
+          fi
+          echo "unsigned_apk=$UNSIGNED_APK" >> "$GITHUB_OUTPUT"
+          ls -lh app/build/outputs/apk/release/
+
+          # PPSSPP must really be inside the APK (native library + runtime assets), otherwise the app opens but PPSSPP cannot start.
+          # (the listing goes to a file first: "unzip | grep -q" would fail under pipefail when grep stops reading early)
+          echo "== PPSSPP in the APK =="
+          unzip -l "$UNSIGNED_APK" > "$RUNNER_TEMP/apk-list.txt"
+          grep -E "libppsspp_jni\.so|assets/ppge_atlas\.zim|assets/flash0/" "$RUNNER_TEMP/apk-list.txt" | head -n 6 || true
+          if ! grep -q "lib/arm64-v8a/libppsspp_jni\.so" "$RUNNER_TEMP/apk-list.txt"; then
+            echo "::error::lib/arm64-v8a/libppsspp_jni.so is not in the APK (PPSSPP native build missing)"
+            exit 1
+          fi
+          if ! grep -q "assets/ppge_atlas\.zim" "$RUNNER_TEMP/apk-list.txt"; then
+            echo "::error::PPSSPP assets are not in the APK"
+            exit 1
+          fi
+          # MAME must really be inside the APK: the core and the small JNI library under lib/arm64-v8a, the unpacked-on-first-start files.zip
+          # and the help pages. Checked by exact size (the core and files.zip sizes are pinned in mame/UPSTREAM_SHA256), because resource
+          # shrinking may rename res/raw/mm_files.zip but cannot change its length.
+          echo "== MAME in the APK =="
+          SO_SIZE=$(awk '$1=="so_core_size" {print $2; exit}' mame/UPSTREAM_SHA256)
+          FZ_SIZE=$(awk '$1=="files_zip_size" {print $2; exit}' mame/UPSTREAM_SHA256)
+          if [ -z "$SO_SIZE" ] || [ -z "$FZ_SIZE" ]; then
+            echo "::error::mame/UPSTREAM_SHA256 has no so_core_size / files_zip_size"
+            exit 1
+          fi
+          grep -E "libMAME4droid\.so|libmame4droid-jni\.so|assets/mame/index\.htm" "$RUNNER_TEMP/apk-list.txt" | head -n 6 || true
+          if ! awk -v s="$SO_SIZE" '$1==s && $4=="lib/arm64-v8a/libMAME4droid.so" {f=1} END {exit f?0:1}' "$RUNNER_TEMP/apk-list.txt"; then
+            echo "::error::lib/arm64-v8a/libMAME4droid.so ($SO_SIZE bytes) is not in the APK (MAME core missing or wrong size)"
+            exit 1
+          fi
+          if ! grep -q "lib/arm64-v8a/libmame4droid-jni\.so" "$RUNNER_TEMP/apk-list.txt"; then
+            echo "::error::lib/arm64-v8a/libmame4droid-jni.so is not in the APK (MAME JNI build missing)"
+            exit 1
+          fi
+          if ! awk -v s="$FZ_SIZE" '$1==s {f=1} END {exit f?0:1}' "$RUNNER_TEMP/apk-list.txt"; then
+            echo "::error::MAME files.zip ($FZ_SIZE bytes) is not in the APK"
+            exit 1
+          fi
+          if ! grep -q "assets/mame/index\.htm" "$RUNNER_TEMP/apk-list.txt"; then
+            echo "::error::MAME help pages (assets/mame/) are not in the APK"
+            exit 1
+          fi
+          echo "MAME: core, JNI library, files.zip and help pages are in the APK"
+          # Seal (:seal, the built-in "Downloader") must really be inside the APK: the yt-dlp engine needs Python and MMKV under lib/arm64-v8a (check-apk-native.sh stops
+          # the run when they are missing and prints the engine libraries, the kept libc++_shared.so and the biggest native files), and the merged manifest must hold
+          # Seal's activities, DownloadService, receiver and FileProvider WITHOUT any intent filter (check-merged-manifest.py).
+          echo "== Seal (Downloader) in the APK =="
+          bash seal/tools/check-apk-native.sh "$UNSIGNED_APK" arm64-v8a
+          MERGED_SEAL=$(find app/build/intermediates -path "*merged_manifests/release*" -name AndroidManifest.xml 2>/dev/null | head -n 1)
+          if [ -z "$MERGED_SEAL" ]; then
+            echo "::warning::merged release manifest not found under app/build/intermediates, Seal manifest check skipped"
+          else
+            python3 seal/tools/check-merged-manifest.py "$MERGED_SEAL"
+          fi
+          echo "Seal: engine libraries and manifest entries are in the APK"
+          # T-UI (:tui, the Terminal theme) is part of every build (it is not one of the optional modules: :app depends on it). The APK must hold its font, and the
+          # merged manifest must keep its components private and without any HOME / LAUNCHER / VIEW filter, with :app's MainActivity as the only HOME activity (tui/tools/check-merged-manifest.py).
+          echo "== T-UI (Terminal theme) in the APK =="
+          unzip -l "$UNSIGNED_APK" > "$RUNNER_TEMP/apk-list-tui.txt"
+          if ! grep -q "assets/lucida_console\.ttf" "$RUNNER_TEMP/apk-list-tui.txt"; then
+            echo "::error::assets/lucida_console.ttf (the T-UI font) is not in the APK"
+            exit 1
+          fi
+          MERGED_TUI=$(find app/build/intermediates -path "*merged_manifests/release*" -name AndroidManifest.xml 2>/dev/null | head -n 1)
+          if [ -z "$MERGED_TUI" ]; then
+            echo "::warning::merged release manifest not found under app/build/intermediates, T-UI manifest check skipped"
+          else
+            python3 tui/tools/check-merged-manifest.py "$MERGED_TUI"
+          fi
+          echo "T-UI: font and manifest entries are in the APK"
+          ccache -s 2>/dev/null | head -n 12 || true
+
+      # Optional and safe: prints only lengths and whitespace flags, never secret
+      # characters (the old hex-dump step leaked the last 4 characters of each
+      # secret, because masking does not apply to transformed output).
+      - name: Diagnose signing secrets (optional)
+        if: ${{ inputs.debug_signing }}
+        env:
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set +e
+          check() {
+            local label="$1" value="$2"
+            echo "$label: length=$(printf '%s' "$value" | wc -c)"
+            if [[ "$value" =~ [[:space:]] ]]; then
+              echo "  WARNING: $label contains whitespace/newline characters"
+            fi
+          }
+          check KEY_ALIAS "$KEY_ALIAS"
+          check KEYSTORE_PASSWORD "$KEYSTORE_PASSWORD"
+          check KEY_PASSWORD "$KEY_PASSWORD"
+
+          echo "== Keystore file =="
+          file release.jks
+          wc -c release.jks
+
+          echo "== Aliases in keystore =="
+          keytool -list -keystore release.jks -storepass "$KEYSTORE_PASSWORD" 2>&1 | head -n 20
+
+          echo "== Load private key (real signing test) =="
+          keytool -list -keystore release.jks -alias "$KEY_ALIAS" -storepass "$KEYSTORE_PASSWORD" -keypass "$KEY_PASSWORD" 2>&1 | head -n 20
+
+      - name: Zipalign + Sign APK
+        env:
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          UNSIGNED_APK: ${{ steps.find_apk.outputs.unsigned_apk }}
+        shell: bash
+        run: |
+          set -e
+          exec > >(tee -a "$RUNNER_TEMP/build-raw.log") 2>&1
+
+          # Newest installed Android build-tools
+          BUILD_TOOLS_DIR=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)
+          echo "Using build-tools: $BUILD_TOOLS_DIR"
+
+          ZIPALIGN="${BUILD_TOOLS_DIR}zipalign"
+          APKSIGNER="${BUILD_TOOLS_DIR}apksigner"
+
+          "$ZIPALIGN" -v 4 "$UNSIGNED_APK" app-release-aligned.apk
+
+          "$APKSIGNER" sign \
+            --ks release.jks \
+            --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass "pass:$KEYSTORE_PASSWORD" \
+            --key-pass "pass:$KEY_PASSWORD" \
+            --out app-release-signed.apk \
+            app-release-aligned.apk
+
+          "$APKSIGNER" verify --verbose app-release-signed.apk
+
+      - name: Verify Signed APK
+        id: verify
+        run: |
+          ls -lh app-release-signed.apk
+          echo "sha256=$(sha256sum app-release-signed.apk | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      - name: Clean up keystore
+        if: always()
+        run: rm -f release.jks
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: app-release-signed.apk
+          tag_name: release-${{ github.run_number }}
+          name: ${{ env.APP_NAME }} v${{ github.run_number }} (Signed Release)
+          body: |
+            Signed Android release APK.
+
+            Package name: `${{ inputs.new_package_name }}` (previously `${{ inputs.old_package_name }}`)
+            Build: #${{ github.run_number }}
+            Commit: `${{ github.sha }}`
+            SHA-256: `${{ steps.verify.outputs.sha256 }}`
+
+            Download: app-release-signed.apk
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # ---- Build error log (runs only when a previous step failed) ----------
+      # The build used the NEW package name. This step rewrites every NEW package
+      # reference back to the OLD one, so the txt you share shows the old name.
+      - name: Prepare error log (shows OLD package name)
+        if: failure()
+        shell: bash
+        env:
+          OLD_PKG: ${{ inputs.old_package_name }}
+          NEW_PKG: ${{ inputs.new_package_name }}
+        run: |
+          set +e
+          RAW="$RUNNER_TEMP/build-raw.log"
+          OUT="build-error-log.txt"
+
+          esc() { printf '%s' "$1" | sed 's/[.[\*^$/]/\\&/g'; }
+
+          N_DOT=$(esc "$NEW_PKG");                          O_DOT=$(esc "$OLD_PKG")
+          N_SL=$(esc "$(printf '%s' "$NEW_PKG" | tr . /)"); O_SL=$(esc "$(printf '%s' "$OLD_PKG" | tr . /)")
+          N_US=$(esc "$(printf '%s' "$NEW_PKG" | tr . _)"); O_US=$(esc "$(printf '%s' "$OLD_PKG" | tr . _)")
+
+          {
+            echo "=== Android Release Build - ERROR LOG ==="
+            echo "Run: #${{ github.run_number }}   Commit: ${{ github.sha }}"
+            echo "Package: $OLD_PKG"
+            echo "========================================="
+            echo
+            if [ -s "$RAW" ]; then
+              sed -e "s/$N_DOT/$O_DOT/g" -e "s/$N_SL/$O_SL/g" -e "s/$N_US/$O_US/g" "$RAW"
+            else
+              echo "(No build output captured - the failure happened in an earlier step."
+              echo " Open the run's step log on GitHub and copy the red error lines.)"
+            fi
+          } > "$OUT"
+
+          rm -f "$RAW"
+          echo "Error log ready: $(wc -l < "$OUT") lines"
+
+          {
+            echo "### Build failed - last 60 lines (package shown as $OLD_PKG)"
+            echo '```'
+            tail -n 60 "$OUT"
+            echo '```'
+            echo "Full log: download the **build-error-log** artifact below."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload error log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-error-log
+          path: build-error-log.txt
+          if-no-files-found: warn
+          retention-days: 7
