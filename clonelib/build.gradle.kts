@@ -89,6 +89,27 @@ abstract class CloneSanitizeRes : DefaultTask() {
         }
         logger.lifecycle("clone res: dropped ${enumAttrs.size} enum/flag attr definitions (the host libraries define them)")
 
+        // Diagnostics (run #9: "style attribute 'attr/bar_gravity' not found"): a dropped attr that the clone's own styles / layouts / ?attr references still USE
+        // must be defined by a library that :clonelib itself depends on (verifyReleaseResources links :clonelib alone, NOT the whole app).
+        // appcompat / material / constraintlayout / media3-ui (see dependencies below) cover every name that is listed here today.
+        // If the log lists a name that none of them defines, either add the library that owns it to dependencies or keep it with -PcloneKeepAttrs=X.
+        val usedDropped = sortedSetOf<String>()
+        val styleItemRegex = Regex("<item\\s+name=\"([A-Za-z0-9_.]+)\"")
+        val nsAttrRegex = Regex("\\s(?!android:|xmlns:|tools:)[A-Za-z0-9_]+:([A-Za-z0-9_]+)=\"")
+        val themeAttrRegex = Regex("\\?(?:attr/)?([A-Za-z][A-Za-z0-9_]*)")
+        for (f in files) {
+            if (!f.name.endsWith(".xml") || f.parentFile.parentFile != src) continue
+            val t = f.readText(Charsets.UTF_8)
+            val isValues = f.parentFile.name.startsWith("values")
+            (if (isValues) styleItemRegex else nsAttrRegex).findAll(t).forEach { m ->
+                if (enumAttrs.contains(m.groupValues[1])) usedDropped.add(m.groupValues[1])
+            }
+            themeAttrRegex.findAll(t).forEach { m ->
+                if (enumAttrs.contains(m.groupValues[1])) usedDropped.add(m.groupValues[1])
+            }
+        }
+        logger.lifecycle("clone res: dropped attrs still used by clone styles/layouts (resolved from :clonelib dependencies): $usedDropped")
+
         // pass 2: copy, rewrite references in xml
         val refRegex = Regex("([@?]\\+?)([a-z]+)/([^\\s\"'<>;,()\\[\\]{}]+)")
         val publicRegex = Regex("(<public\\s+type=\")([a-z]+)(\"\\s+name=\")([^\"]+)(\")")
@@ -281,9 +302,16 @@ tasks.matching {
 dependencies {
     // The clone manifest and layouts use appcompat / material styles (Theme.AppCompat.Light.Dialog, Theme.MaterialComponents.Light.NoActionBar ...).
     // :clonelib needs them to link its resources; same versions as :app, so nothing new is added to the apk.
-    api("androidx.appcompat:appcompat:1.6.1")
-    api("com.google.android.material:material:1.11.0")
-    api("androidx.constraintlayout:constraintlayout:2.1.4") // clone values reference ConstraintLayout attrs; same version as :app
+    //
+    // Versions = what the final :app really resolves (Gradle takes the highest of all modules: :j2me asks for appcompat 1.8.0 / material 1.13.0 / constraintlayout 2.2.2).
+    // The clone was built against newer material than 1.11.0 (its styles use menuAlignmentMode, offsetAlignmentMode, extendStrategy ...). cloneSanitizeRes drops the clone's own copy of
+    // every enum/flag attr, so :clonelib must see the SAME (or a newer) library here, otherwise verifyReleaseResources says "style attribute 'attr/X' not found".
+    api("androidx.appcompat:appcompat:1.8.0")
+    api("com.google.android.material:material:1.13.0")
+    api("androidx.constraintlayout:constraintlayout:2.2.2") // clone values reference ConstraintLayout attrs
+    // ExoPlayer styled controls of the clone (style ExoStyledControls.TimeBar uses attr/bar_gravity, run #9) + resize_mode / surface_type / show_buffering ...:
+    // these enum attrs are dropped from the clone's values too, media3-ui is the library that defines them. Same version as :video / :youtube, so nothing new is added to the apk.
+    api("androidx.media3:media3-ui:1.8.0")
     // api: the jar must reach :app's compile and runtime classpath
     api(files(cloneJar.flatMap { it.archiveFile }))
 }
