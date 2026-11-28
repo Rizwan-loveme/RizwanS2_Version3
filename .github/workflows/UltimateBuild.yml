@@ -23,9 +23,9 @@ name: Android Release Build (Signed)
 # Optional input "apk_abis" (default empty = nothing is filtered): e.g. arm64-v8a,armeabi-v7a keeps only these ABIs in the APK (passes -PapkAbis to Gradle, see app/build.gradle.kts).
 # It is the largest size saving available (drops the x86 / x86_64 copies), but it changes every module's packaged output, so it is off by default. arm64-v8a must stay in the list.
 #
-# Clone App (:clonelib): the decompiled clone app (jar / res / assets / lib) lives in the separate repo Rizwan-loveme/CloneApp and is checked out into clonelib-repo/ right after
+# Clone App (:clonelib): the decompiled clone app (dex / res / assets / lib) lives in the separate repo Rizwan-loveme/CloneApp and is checked out into clonelib-repo/ right after
 # the main checkout (secret CLONELIB_PAT: fine-grained token, only CloneApp, Contents: Read-only). Nothing of it is committed to this repo. The run fails early (before the
-# long native builds) if the checkout has no decompiled/jar/*.jar. See docs/CLONELIB.md.
+# long native builds) if the checkout has no decompiled/dex/classes*.dex (the original dex files go into the apk unchanged, app/build.gradle.kts cloneInjectOriginalDex). See docs/CLONELIB.md.
 #
 # Package rename: the old -> new replacement happens only inside this run's
 # temporary checkout. Nothing is committed or pushed, so your repo is untouched.
@@ -84,7 +84,7 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      # Clone App library files (decompiled/jar, res, assets, lib). Private repo: needs the CLONELIB_PAT secret.
+      # Clone App library files (decompiled/dex, res, assets, lib). Private repo: needs the CLONELIB_PAT secret.
       - name: Checkout CloneApp (decompiled clone library)
         uses: actions/checkout@v4
         with:
@@ -96,12 +96,12 @@ jobs:
       - name: Check CloneApp files
         run: |
           D=clonelib-repo/clonelib/decompiled
-          for sub in jar res assets lib; do
+          for sub in dex res assets lib; do
             [ -d "$D/$sub" ] || { echo "::error::$D/$sub is missing: wrong CloneApp layout or CLONELIB_PAT cannot read the repo"; exit 1; }
           done
-          JARS=$(find "$D/jar" -maxdepth 1 -name '*.jar' | wc -l)
-          [ "$JARS" -gt 0 ] || { echo "::error::no jar files in $D/jar (run dex2jar in CloneApp first)"; exit 1; }
-          echo "CloneApp: $JARS jar files, $(find "$D/lib" -name '*.so' | wc -l) native libraries, $(du -sh "$D/res" | cut -f1) res"
+          DEXES=$(find "$D/dex" -maxdepth 1 -name 'classes*.dex' | wc -l)
+          [ "$DEXES" -gt 0 ] || { echo "::error::no classes*.dex in $D/dex (the original dex of the clone app is needed, the dex2jar jars are not used any more)"; exit 1; }
+          echo "CloneApp: $DEXES dex files, $(find "$D/lib" -name '*.so' | wc -l) native libraries, $(du -sh "$D/res" | cut -f1) res"
 
       # PPSSPP source + the 367 MB MAME core (copied several times while the APK is packed) + several native builds need a lot of disk: free the runner's unused big toolchains first.
       # The preinstalled Docker images are not needed either.
