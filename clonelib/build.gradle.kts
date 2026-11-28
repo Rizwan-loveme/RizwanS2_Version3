@@ -223,6 +223,15 @@ val cloneJar = tasks.register<Jar>("cloneMergedJar") {
     }
 }
 
+// AGP does not follow a task dependency that hides behind res.srcDir(provider): in runs #4 and #5 cloneSanitizeRes never ran, build/clone-res
+// stayed empty and :clonelib had NO resources (hence "resource style/X not found" for everything the manifest uses).
+// So every task that reads or packages resources (and preBuild) depends on it explicitly.
+tasks.named("preBuild") { dependsOn(cloneSanitizeRes) }
+tasks.matching {
+    it.name != "cloneSanitizeRes" &&
+        (it.name.endsWith("Resources") || it.name.contains("ResValues") || it.name.contains("SourceSetPaths") || it.name.endsWith("RFile"))
+}.configureEach { dependsOn(cloneSanitizeRes) }
+
 dependencies {
     // The clone manifest and layouts use appcompat / material styles (Theme.AppCompat.Light.Dialog, Theme.MaterialComponents.Light.NoActionBar ...).
     // :clonelib needs them to link its resources; same versions as :app, so nothing new is added to the apk.
