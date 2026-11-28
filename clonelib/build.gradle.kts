@@ -88,7 +88,8 @@ abstract class CloneSanitizeRes : DefaultTask() {
             val dest = File(out, rel).let { d -> targets[f]?.let { File(d.parentFile, it) } ?: d }
             dest.parentFile.mkdirs()
             val isXml = f.name.endsWith(".xml")
-            if (renames.isEmpty() || !isXml) {
+            val isValuesXml = isXml && f.parentFile.name.startsWith("values")
+            if (!isXml || (renames.isEmpty() && !isValuesXml)) {
                 Files.copy(f.toPath(), dest.toPath(), StandardCopyOption.REPLACE_EXISTING)
                 continue
             }
@@ -109,9 +110,35 @@ abstract class CloneSanitizeRes : DefaultTask() {
                     if (to == null) m.value else m.groupValues[1] + m.groupValues[2] + m.groupValues[3] + to + m.groupValues[5]
                 }
             }
+            if (isValuesXml) text = dropHostAttrs(text)
             dest.writeText(text, Charsets.UTF_8)
         }
         writeManifestStubs(out)
+    }
+
+    // apktool put the attr definitions of appcompat / material / core / constraintlayout / coordinatorlayout into the clone's values.
+    // The host gets the same attrs from the real libraries, and aapt2 cannot merge two enum/flag definitions of one attr
+    // ("Duplicate value for resource 'attr/X'" in :app:mergeReleaseResources, run #6). The clone's definition and its <public> line are dropped here;
+    // references (?attr/X, <declare-styleable> children) then resolve to the host library. New name in that error: add it to hostAttrs below.
+    private val hostAttrs = listOf(
+        "actionBarSize", "alphabeticModifiers", "animationMode", "autoSizeTextType", "backgroundTintMode", "badgeGravity",
+        "behavior_peekHeight", "buttonGravity", "buttonIconTintMode", "buttonTintMode", "checkMarkTintMode", "constraintRotate",
+        "cornerFamily", "endIconMode", "extendStrategy", "fabAlignmentMode", "fabSize", "fontProviderFetchStrategy", "fontStyle",
+        "iconGravity", "indeterminateAnimationType", "indicatorDirectionCircular", "labelVisibilityMode", "layout_anchorGravity",
+        "layout_collapseMode", "layout_scrollFlags", "menuGravity", "navigationMode", "showDividers", "tabIndicatorGravity",
+        "thumbTintMode", "tickMarkTintMode", "tintMode"
+    )
+
+    private fun dropHostAttrs(text: String): String {
+        if (!text.contains("<attr") && !text.contains("<public")) return text
+        val names = hostAttrs.joinToString("|") { Regex.escape(it) }
+        var t = text
+        // <attr name="X" ...> <enum/> <flag/> </attr>  (not self-closing)
+        t = Regex("[ \\t]*<attr\\s+name=\"($names)\"[^>/]*>.*?</attr>[ \\t]*\\r?\\n?", RegexOption.DOT_MATCHES_ALL).replace(t, "")
+        // <attr name="X" format="..." />  (a definition; a bare <attr name="X" /> inside declare-styleable is only a reference and stays)
+        t = Regex("[ \\t]*<attr\\s+name=\"($names)\"[^>]*\\bformat=[^>]*/>[ \\t]*\\r?\\n?").replace(t, "")
+        t = Regex("[ \\t]*<public\\s+type=\"attr\"\\s+name=\"($names)\"[^>]*/>[ \\t]*\\r?\\n?").replace(t, "")
+        return t
     }
 
     // The generated manifest points at styles/strings that the apktool res folder does not define (AAPT: "resource style/X not found",
@@ -237,6 +264,7 @@ dependencies {
     // :clonelib needs them to link its resources; same versions as :app, so nothing new is added to the apk.
     api("androidx.appcompat:appcompat:1.6.1")
     api("com.google.android.material:material:1.11.0")
+    api("androidx.constraintlayout:constraintlayout:2.1.4") // clone values reference ConstraintLayout attrs; same version as :app
     // api: the jar must reach :app's compile and runtime classpath
     api(files(cloneJar.flatMap { it.archiveFile }))
 }
