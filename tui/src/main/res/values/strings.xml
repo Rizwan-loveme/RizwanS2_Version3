@@ -1,0 +1,461 @@
+<resources>
+
+    <!-- various text -->
+    <string name="tui_app_name">T-UI</string>
+    <string name="tui_location_off">Turn on GPS</string>
+    <string name="tui_share_label">Share</string>
+    <string name="tui_output_about">Francesco Andreuzzi (Italy)\n\t-> Programmer
+        \n\nThanks to Luke Winward for his original idea</string>
+    <string name="tui_output_refresh">Refresh: apps, alias, music, contacts, rss feeds</string>
+    <string name="tui_output_rate">Thank you!</string>
+    <string name="tui_start_notification">T-UI started</string>
+    <string name="tui_running">T-UI is running</string>
+    <string name="tui_admin_permission">Lock the screen on double tap</string>
+    <string name="tui_reset">t-ui reset to default settings</string>
+    <string name="tui_copied">Copied:</string>
+    <string name="tui_busy">t-ui is busy, use \"ctrlc\" to stop the process</string>
+    <string name="tui_donate">Do you like my work? You can offer me a coffee (cmd: $ donate). Thank you!</string>
+    <string name="tui_open_file_chooser">Open file with...</string>
+
+    <!-- weather -->
+    <string name="tui_weather_cant_update">You can\'t perform a manual update with the default key. You have to create a custom key on the website</string>
+    <string name="tui_weather_error">The weather API is busy. Trying again at:</string>
+    <string name="tui_weather_disabled">Weather is not enabled</string>
+    <string name="tui_weather_updated">Weather updated at</string>
+
+    <!-- shortcuts -->
+    <string name="tui_shortcut_index_greater">The index is greater than the shortcuts count</string>
+
+    <!-- reload message -->
+    <string name="tui_theme_applied">Theme applied:</string>
+
+    <!-- reply -->
+    <string name="tui_reply_id_not_found">No bound app found with ID:</string>
+    <string name="tui_reply_notification_not_found">0 notifications from this app</string>
+
+    <!-- notifications menu -->
+    <string name="tui_exclude_notification">Exclude notification</string>
+    <string name="tui_exclude_app">Exclude app</string>
+    <string name="tui_reply_notification">Reply to the last notification</string>
+    <string name="tui_notification_service_not_running">The notification service is\'t running</string>
+
+    <!-- regex -->
+    <string name="tui_invalid_regex">Invalid regex:</string>
+
+    <!-- theme -->
+    <string name="tui_theme_not_found">Theme not found</string>
+    <string name="tui_theme_invalid">Invalid theme</string>
+    <string name="tui_theme_old_not_found">You don\'t have an old theme</string>
+    <string name="tui_theme_reverted">Reverted to the previous theme</string>
+    <string name="tui_theme_unable">Couldn\'t apply this theme</string>
+
+    <!-- files -->
+    <string name="tui_output_isdirectory">This is a directory</string>
+    <string name="tui_output_filenotfound">File not found</string>
+
+    <!-- notifications -->
+    <string name="tui_notification_reader">T-UI notification reader</string>
+    <string name="tui_no_notification_access">Unfortunately t-ui can\'t redirect you to the \"Notification access\" page of your system settings</string>
+    <string name="tui_notification_low_api">Notifications are supported on Android 4.3+ only. Use \'config -set show_notifications false\' to disable this message</string>
+
+    <!-- helps texts -->
+    <string name="tui_firsthelp_text">First time with t-ui?\n\ttutorial -> view the tutorial on GitHub\n\thelp     -> get a list of available commands</string>
+    <string name="tui_permissions_toast">You have to grant Storage permission</string>
+    <string name="tui_output_usedefapp">You can use \"apps -default_app\" instead</string>
+
+    <!-- tui folder not found -->
+    <string name="tui_tuinotfound_app">Your apps preferences couldn\'t be loaded because your \"t-ui\" folder is not readable at the moment (you should try to use the command \"restart\")</string>
+    <string name="tui_tuinotfound_rss">Your rss preferences couldn\'t be loaded because your \"t-ui\" folder is not readable at the moment (you should try to use the command \"restart\")</string>
+    <string name="tui_tuinotfound_notifications">Your notifications preferences couldn\'t be loaded because your \"t-ui\" folder is not readable at the moment (you should try to use the command \"restart\")</string>
+    <string name="tui_tuinotfound_xmlprefs">Your xml preferences couldn\'t be loaded because your \"t-ui\" folder is not readable at the moment (you should try to use the command \"restart\")</string>
+
+    <!-- hints -->
+    <string-array name="tui_hints">
+        <item name="hint_tutorial">Did you read the tutorial? (\"$ tutorial\")</item>
+        <item name="hint_theme">Did you know that you can easily switch your theme? Have a look at the cmd \"$ tuitheme\"</item>
+        <item name="hint_theme2">Did you know? You can create your custom theme and share it with other users. Have a look at the cmd \"$ tuitheme -create\"</item>
+        <item name="hint_help">Doubts about a command? Use \"$ help cmdName\"</item>
+        <item name="hint_music">Did you know? You can listen to music using t-ui. Have a look at the cmd \"$ music\"</item>
+        <item name="hint_appgroups">Did you know? t-ui 6.4 introduced App Groups.\nYou can get more details with the cmd \"$ apps -tutorial\"</item>
+        <item name="hint_notifications">Did you know? You can see your notifications inside t-ui. If you\'re interested, have a look at the tutorial: \"$ notifications -tutorial\"</item>
+        <item name="hint_clear">Are you sick of clearing your screen? Have a look at the options \"clear_after_cmds\", \"clear_after_seconds\" and \"maxlines\"</item>
+        <item name="hint_wallpaper">Do you want to use your wallpaper as t-ui background? Use the cmd: \"$ config -set system_wallpaper true\"</item>
+        <item name="hint_config">Doubts about any config option? Use the cmd \"$ config -info [option]\"table</item>
+        <item name="hint_alias">Did you know that t-ui supports aliases? For more info, use the cmd \"$ alias -tutorial\"</item>
+        <item name="hint_excludenotification">Did you know? You can exclude an unwanted notification by long-clicking on it</item>
+        <item name="hint_disable">You can disable this messages with the cmd \"$ config -set show_hints false\"</item>
+    </string-array>
+
+
+    <string-array name="tui_tutorial">
+        <item>Use the command \"help\" to get a list of available commands</item>
+        <item>If you want to get info about the behavior of a command, type \"help cmdName\"</item>
+        <item>Launch your apps typing their name</item>
+        <item>You can call your contacts with the cmd \"call contactName\"</item>
+        <item>t-ui is highly customizable. Check \"config -ls\" or use the cmd \"config -tutorial\" to see what you can change</item>
+        <item>You can choose within a large database of themes uploaded by t-ui users. Check the cmd \"tuitheme -view\"</item>
+    </string-array>
+
+    <!-- apps -->
+    <string name="tui_output_appnotfound">Application not found</string>
+    <string name="tui_activity_not_found">Activity not found</string>
+    <string name="tui_app_installed">App installed:</string>
+    <string name="tui_app_uninstalled">App uninstalled:</string>
+    <string name="tui_app_shortcut_not_found">Shortcut not found</string>
+
+    <!-- pending operation -->
+    <string name="tui_calling">Calling:</string>
+    <string name="tui_restarting">t-ui will be closed in some seconds. Click the home button to restart it</string>
+
+    <!-- various errors -->
+    <string name="tui_output_nopermissions">You didn\'t grant the permission</string>
+    <string name="tui_output_waitingpermission">Waiting permission</string>
+    <string name="tui_output_problemcamera">There was a problem while connecting to your device camera</string>
+    <string name="tui_output_invalidarg">Invalid argument</string>
+    <string name="tui_output_lessarg">Less arguments than expected</string>
+    <string name="tui_invalid_integer">Invalid integer</string>
+    <string name="tui_output_nothing_found">Not found</string>
+    <string name="tui_output_xmlproblem1">There was an XML problem with your file</string>
+    <string name="tui_output_xmlproblem2">, t-ui will use default values.\nFix or delete the file to recover your options</string>
+    <string name="tui_output_errorlabel">Error:</string>
+    <string name="tui_output_invalidcolor">Invalid color</string>
+    <string name="tui_output_groupnotfound">Group not found</string>
+    <string name="tui_output_groupexists">This group already exists</string>
+    <string name="tui_output_groupspace">Spaces are not allowed inside group names</string>
+    <string name="tui_output_notification_error">The notification service couldn\'t be started:</string>
+    <string name="tui_reply_app_not_found">Couldn\'t find bound app:</string>
+    <string name="tui_no_internet">No internet access</string>
+    <string name="tui_invalid_number">Invalid number</string>
+    <string name="tui_output_error">An unknown error occurred</string>
+    <string name="tui_internet_error">Internet error. Response code:</string>
+    <string name="tui_no_result">No results</string>
+    <string name="tui_unavailable_name">Name unavailable</string>
+    <string name="tui_invalid_name">Invalid name</string>
+    <string name="tui_api_low">Low Android version</string>
+    <string name="tui_invalid_datastoretype">Invalid type</string>
+    <string name="tui_location_error">Couldn\'t get your location</string>
+
+    <!-- note -->
+    <string name="tui_note_not_found">Note not found</string>
+    <string name="tui_row_used">This row is busy</string>
+    <string name="tui_note_max_reached">Your notes reached the value set in notes_max_lines. You can scroll to see them all, change the value, or disable this message (ui.xml: show_scroll_notes_message).</string>
+
+    <!-- id -->
+    <string name="tui_id_already">Busy ID</string>
+    <string name="tui_id_notfound">Invalid ID</string>
+
+    <!-- rss -->
+    <string name="tui_rss_not_found">Invalid ID: no RSS feed found</string>
+    <string name="tui_rss_never_checked">This RSS feed hasn\'t been checked yet</string>
+    <string name="tui_rss_invalid_timeformat">The time format couldn\'t be parsed</string>
+    <string name="tui_rss_invalid_date">Invalid publication date tag:</string>
+    <string name="tui_rss_invalid_entry_tag">Invalid entry tag:</string>
+    <string name="tui_rss_invalid_empty">Invalid RSS: the file is empty:</string>
+
+    <!-- alias -->
+    <string name="tui_output_aliasnotfound">Alias not found:</string>
+    <string name="tui_output_problemaddingalias">There was a problem with your alias</string>
+    <string name="tui_output_notaddingalias1">The name of your alias:</string>
+    <string name="tui_output_notaddingalias2">is equal to its value. This may lead to bad behaviors, so it has been excluded. You should edit the name to use it</string>
+    <string name="tui_output_notaddingalias3">is equal to the part of its value before the first space (i.e. aliasName=play ; aliasValue = play store). This may lead to crashes and freezes, so it has been excluded. You should edit the name to use it</string>
+
+    <!-- tuixt -->
+    <string name="tui_help_tuixt_help">Print the list of commands, or info about a command
+        \n\nUsage:
+        \nhelp [command]
+        \n\nExample:
+        \n$ help exit
+    </string>
+    <string name="tui_help_tuixt_exit">Exit from tuixt</string>
+    <string name="tui_help_tuixt_save">Save changes</string>
+    <string name="tui_tuixt_back_pressed">You pressed the back key</string>
+    <string name="tui_tuixt_saved">Saved</string>
+    <string name="tui_tuixt_reading">Reading</string>
+    <string name="tui_tuixt_label">TUIXT</string>
+    <string name="tui_tuixt_error">This file is too big, consider opening it with an other text editor</string>
+
+    <!-- phone -->
+    <string name="tui_output_wifi">WiFi active:</string>
+    <string name="tui_output_data">Mobile Data active:</string>
+    <string name="tui_output_bluetooth">Bluetooth active:</string>
+    <string name="tui_output_bluetooth_unavailable">Bluetooth is not available on this device</string>
+    <string name="tui_output_airplane">Airplane mode active:</string>
+
+    <!-- music -->
+    <string name="tui_output_playing">Playing:</string>
+    <string name="tui_output_stopped">Player stopped</string>
+    <string name="tui_output_songnotfound">Song not found</string>
+    <string name="tui_output_musicdisabled">enable_music is false</string>
+    <string name="tui_no_songs">0 songs found</string>
+
+    <!-- command/args -->
+    <string name="tui_output_commandnotfound">Command not found.\nTry to use \"$ help\" or \"$ tutorial\"</string>
+    <string name="tui_output_invalid_param">Invalid option:</string>
+
+    <!-- flash -->
+    <string name="tui_output_flashon">Flashlight ON</string>
+    <string name="tui_output_flashoff">Flashlight OFF</string>
+    <string name="tui_output_flashlightnotavailable">Your device doesn\'t support flashlight</string>
+
+    <!-- status -->
+    <string name="tui_battery_label">Battery:</string>
+    <string name="tui_mobile_data_label">Mobile data:</string>
+    <string name="tui_wifi_label">WiFi:</string>
+    <string name="tui_location_label">Location:</string>
+    <string name="tui_brightness_label">Brightness:</string>
+    <string name="tui_bluetooth_label">Bluetooth:</string>
+
+    <!-- contacts -->
+    <string name="tui_sms_hint">write your SMS or nothing to cancel</string>
+    <string name="tui_output_numbernotfound">Contact not found</string>
+    <string name="tui_output_smsnotsent">SMS not sent</string>
+    <string name="tui_output_smssent">SMS sent</string>
+
+
+    <string name="tui_help_airplane">Toggle airplane mode</string>
+    <string name="tui_help_alias">-add [aliasName] [alias content] -> add a new alias
+        \n-rm [aliasName] -> remove an existing alias
+        \n-ls -> list your aliases
+        \n-file -> open alias.xml
+    </string>
+    <string name="tui_help_apps">-ls -> list your apps
+        \n-lsh -> list your hidden apps
+        \n-show [appName] -> re-show an hidden app
+        \n-hide [appName] -> hide an app
+        \n-l [appName] -> show details about an app
+        \n-ps [appName] -> show Google Play Store page for an app
+        \n-st [appName] -> show Settings details for an app
+        \n-default_app [index] [appName or most_used or null] -> set the default_app at the specified index
+        \n-frc [appName] -> force t-ui to launch an app
+        \n-file -> open apps.xml
+        \n-reset [appName] -> reset the \"launched_times\" value of the given app to 0
+        \n-mkgp [groupName] -> create a new group with the given name
+        \n-rmgp [groupName] -> delete the group with the given name
+        \n-gpcolor [groupName] [color] -> set the color for the given group
+        \n-addtogp [groupName] [appName] -> add the given app to the given group
+        \n-rmfromgp [groupName] [appName] -> remove the given app from the given group
+        \n-lsgp [OPTIONAL: groupName] -> list your groups, or list the content of the given group
+    </string>
+    <string name="tui_help_bluetooth">Toggle bluetooth</string>
+    <string name="tui_help_brightness">Set the brightness of your device
+        \n$ brightness [0-100]</string>
+    <string name="tui_help_clear">Clear the screen</string>
+    <string name="tui_help_calc" formatted="false">Perform basic operations (+ - * / % ^ sqrt)
+        \nExample:
+        \n\n$ calc 4+2-5
+        \n1
+        \n\n$ calc 2 ^ (2*2)
+        \n16
+        \n\n$ calc sqrt25
+        \n5
+    </string>
+    <string name="tui_help_call">Call someone
+        \n\nUsage:
+        \n$ call [number] OR [contactName]
+    </string>
+    <string name="tui_help_changelog">Show the changelog of the current version</string>
+    <string name="tui_help_config">-set [option] [value] -> set the value of an option
+        \n-append [option] [value] -> append the given string to the value of the selected option
+        \n-file [file] -> open a config file (behavior.xml, ui.xml, theme.xml, ...)
+        \n-erase [option] -> set the value of an option to \"\"
+        \n-setr [option] [value] -> same to \"-set\", but restarts t-ui automatically
+        \n-get [option] -> get the value of an option
+        \n-fontsize [value] -> change the global font size
+        \n-reset [option] -> reset the value of an option
+        \n-info [option] -> request info about the given option
+        \n-apply [file] -> move a file to the t-ui directory
+        \n-tutorial -> open the tutorial page
+    </string>
+    <string name="tui_help_data">Toggle mobile data</string>
+    <string name="tui_help_devutils">There\'s nothing interesting there</string>
+    <string name="tui_help_donate">Offer a coffee to the developer (PayPal only)</string>
+    <string name="tui_help_flash">Toggle the flashlight</string>
+    <string name="tui_help_help">Print the available commands, or info about a command
+        \n\nUsage:
+        \n$ help [command]
+    </string>
+    <string name="tui_help_htmlextract">Extract text from HTML pages
+        \n-query [filter ID] [optional: format ID] [URL] -> parse the specified XPath entry with the specified URL
+        \n-add [type] [ID] [expression] -> add a new expression of the given type (json, xpath or format)
+        \n-rm [ID] -> remove an existing expression
+        \n-edit [ID] [expression] -> change an existing expression
+        \n-ls [type] -> shows the expressions of the given type
+        \n-tutorial -> show the tutorial on GitHub
+        \n-file -> open the file htmlextract.xml</string>
+    <string name="tui_help_music">-next -> play the next song
+        \n-previous -> play the previous song
+        \n-play -> play/pause the player
+        \n-stop -> stop the player
+        \n-ls -> list your tracks
+        \n-select [song] -> play the selected song
+        \n-info -> get info about the current song
+        \n-seekto [seconds] -> seek to the selected part of the current song</string>
+    <string name="tui_help_notes">-add [optional: lock {true/false}] [text] -> add a new note
+        \n-rm [row] OR [text] -> remove an existing note
+        \n-cp [row] OR [text] -> copy an existing note to clipboard
+        \n-ls -> list all your notes
+        \n-clear -> remove all notes (except the locked ones)
+        \n-lock [id] OR [text] -> lock an existing note
+        \n-unlock [id] OR [text] -> unlock an existing note
+        \n-tutorial -> open the tutorial page on GitHub</string>
+    <string name="tui_help_rate">Leave a feedback on the Play Store page</string>
+    <string name="tui_help_refresh">Refresh apps, alias, music, contacts</string>
+    <string name="tui_help_regex">-add [ID] [regex] -> add a new regex with the given ID
+        \n-rm [ID] -> remove the regex with the given ID
+        \n-test [ID] [string] -> test the corresponding regex over the given string</string>
+    <string name="tui_help_reply">-to [ID or packageName] [what] -> reply to the last notification from the application bound with the given ID
+        \n-bind [appName] -> bind the application
+        \n-unbind [appName] -> unbind the application
+        \n-ls -> show your bound applications
+        \n-check [ID or packageName] -> check the last notification from the application bound with the given ID
+        \n-tutorial -> open the tutorial page on GitHub</string>
+    <string name="tui_help_restart">Restart t-ui and load modified values</string>
+    <string name="tui_help_search">-gg [search this...] -> Google Search
+        \n-ps [search this...] -> Google Play Store
+        \n-u [URL] -> open the URL
+        \n-yt [search this...] -> YouTube
+        \n-dd [search this...] -> DuckDuck Go
+    </string>
+    <string name="tui_help_share">$ share [pathToFile]
+    </string>
+    <string name="tui_help_shortcut">-ls [appName] -> show the shortcuts of this app
+        \n-use [shortcutID OR shortcut index] [optional: appName] -> use the specified shortcut
+        \n-cp [index] [appName] -> copy to clipboard the nth shortcut of the selected app (first: 0)</string>
+    <string name="tui_help_status">Get info about battery charge, wifi status and mobile data</string>
+    <string name="tui_help_theme">-apply [path] -> apply a theme from a local file
+        \n-set [element] [color] -> manually set a color
+        \n-preset [name] -> apply a built-in preset (blue, red, green, pink, bw, cyberpunk)
+        \n-old -> re-apply the theme that was replaced by the current one
+        \n-standard -> apply the standard theme</string>
+    <string name="tui_help_time">Print the current time with the given format
+        \n\nUsage:
+        \n$ time [index] (index means the index of the desired time_format</string>
+    <string name="tui_help_tuixt">Open the text editor.
+        \n\nUsage:
+        \n$ tuixt [textFile]
+    </string>
+    <string name="tui_help_tui">-rm -> uninstall t-ui
+        \n-about -> show info about the developer and the current version
+        \n-reset -> removes the t-ui folder and resets default settings (restart required)
+        \n-log [fileName] -> log the text on screen to the file
+        \n-priority [command] [int] -> set the priority of the selected command
+        \n-sourcecode -> open the GitHub page
+        \n-folder -> print the path of the t-ui folder</string>
+    <string name="tui_help_tuinotes">-add [line] [text] -> add a new note at the specified line (the note will be appended if line is omitted)
+        \n-rm [line] -> remove the note at the specified line
+        \n-clear -> remove all the notes</string>
+    <string name="tui_help_tutorial">Open the tutorial page on GitHub</string>
+    <string name="tui_help_uninstall">Uninstall an application
+        \n\nUsage:
+        \n$ uninstall [appName]
+    </string>
+    <string name="tui_help_wifi">Toggle wifi</string>
+    <string name="tui_help_sms">Send an SMS.
+        \n\nUsage:
+        \n$ sms [contactName/number]
+        \n$ [text]
+    </string>
+    <string name="tui_help_vibrate">Make your device vibrate.
+        \n\nUsage:
+        \n$ vibrate [milliseconds]
+        \n$ vibrate [pattern: wait, vibrate, wait, vibrate, wait, ...]
+        \n\nExample:
+        \n$ vibrate 300
+        \n$ vibrate 0,300,500,300</string>
+    <string name="tui_help_volume">-set [stream] [volume: 0-100] -> set the volume for the selected stream
+        \n-profile [mode] -> set the profile mode
+        \n-get [stream] -> get info about the selected stream
+        \n\nstream:
+        \n\t* voice call -> 0
+        \n\t* system -> 1
+        \n\t* ringer -> 2
+        \n\t* media -> 3
+        \n\t* alarm -> 4
+        \n\t* notificaton -> 5
+        \n\nmode:
+        \n\t* silent -> 0
+        \n\t* vibrate -> 1
+        \n\t* normal -> 2</string>
+    <string name="tui_help_weather">- update -> perform a manual update (this won\'t work unless you set a custom weather key)
+        \n-enable -> enable weather
+        \n-disable -> disable weather
+        \n-tutorial -> open the weather tutorial webpage
+        \n-set_key [key] -> set a custom weather key</string>
+    <string name="tui_help_beep">Emit a \"beep\".
+        \n\nUsage:
+        \n$ beep</string>
+    <string name="tui_help_notifications">-inc [appName] -> include an application
+        \n-exc [appName] -> exclude an application
+        \n-color [color] [appName] -> set the color to be used for the application
+        \n-format [ID] [appName] -> apply the format with the given ID to the corresponding application
+        \n-add_filter [ID] [filter] -> create a new filter with the given ID
+        \n-add_format [ID] [format] -> create a new format with the given ID
+        \n-rm_filter [ID] -> delete the filter having the given ID
+        \n-rm_format [ID] -> delete the format having the given ID
+        \n-access -> show the system settings page dedicated to the Notification Access
+        \n-file -> open notifications.xml
+        \n-tutorial -> show the tutorial page</string>
+    <string name="tui_help_location">Show your current location</string>
+    <string name="tui_help_cntcts">-ls -> list your contacts
+        \n-l [contactName] -> show details about a contact
+        \n-add -> create a new contact
+        \n-edit [contactName] -> edit an existing contact
+        \n-rm [contactName] -> remove a contact</string>
+    <string name="tui_help_exit">Close the terminal and go back</string>
+    <string name="tui_exit_home">The terminal is your home screen, there is nothing to go back to.</string>
+    <!-- Win11 step 10: the `win11` command (launcher-theme switch, terminal side) -->
+    <string name="tui_help_win11">Switch the launcher theme to Win11: the Win11 screen opens and becomes your home screen, this terminal closes. (To come back to the terminal later: Win11 Start menu > user menu > Launcher theme.)</string>
+    <string name="tui_win11_switching">Switching to Win11...</string>
+    <string name="tui_win11_unavailable">The launcher theme cannot be switched from here.</string>
+    <!-- Win11 step 11: commands that share the launcher's lists and built-in apps (pinned, builtin, files, gallery, browser, sms) -->
+    <string name="tui_help_pinned">Your pinned apps of the Win11 launcher (Start menu > Pinned), same list and order
+        \n-ls -> list the pinned apps
+        \n-open [number] -> open the pinned app with that number
+        \n-add [appName] -> pin an app
+        \n-rm [appName] -> unpin an app
+        \nHidden apps (apps -hide, or Hide in the Win11 Start menu) are not in the list.
+    </string>
+    <string name="tui_pinned_empty">No pinned apps. Pin apps in the Win11 Start menu or use: pinned -add [appName]</string>
+    <string name="tui_pinned_nonumber">No pinned app with the number</string>
+    <string name="tui_help_builtin">List the built-in apps of Win11, or open one
+        \n$ builtin
+        \n$ builtin [name]
+    </string>
+    <string name="tui_builtin_unknown">No built-in app called</string>
+    <string name="tui_builtin_unavailable">The Win11 apps cannot be reached from here.</string>
+    <string name="tui_help_files">Open the Win11 file manager</string>
+    <string name="tui_help_gallery">Open the Win11 gallery</string>
+    <string name="tui_help_browser">Open the Win11 browser</string>
+    <string name="tui_help_win11_sms">Open the Win11 messages (SMS)</string>
+    <string name="tui_help_rss">-add [ID] [update_time_in_seconds] [url] -> add a new RSS feed. t-ui will try to get new contents every [update_time_in_seconds] seconds
+        \n-rm [ID] -> remove this RSS feed
+        \n-ls -> list your RSS feeds
+        \n-l [ID] -> show the whole content of the corresponding RSS feed
+        \n-show [ID] [boolean] -> toggle the [show] property of the given saved RSS feed
+        \n-update_time [ID] [update_time_in_seconds] -> set the update time of the corresponding RSS feed
+        \n-format [ID] [format] -> set the format of the corresponding RSS feed ([format] can be both a string or the ID of an existing format)
+        \n-color [ID] [color] -> set the base color of the corresponding RSS feed
+        \n-wifi_only [ID] [boolean] -> if [boolean] is true, the corresponding feed will be updated only if your device is connected to a WiFi network
+        \n-last_check [ID] -> show the last time t-ui checked this RSS feed
+        \n-entry_tag [ID] -> set the base tag for every single entry (default: \"item\")
+        \n-date_tag [ID] [tag] -> set the tag which holds info about the publication date (default: \"pubDate\")
+        \n-add_command [ID] [IDs (comma separated)] [regex] [cmd] -> create a new regex command that will be applied on the RSS feeds corresponding to IDs
+        \n-rm_command [ID] -> rm the corresponding regex command
+        \n-frc [ID] -> update the corresponding RSS feed
+        \n-info [ID] -> show info about the corresponding RSS feed settings
+        \n-include_if_matches [ID] [regex] -> if the given regex matches on an RSS feed item, it will be shown ([regex] can be both a string or the ID of a regex saved inside regex.xml)
+        \n-exclude_if_matches [ID] [regex] -> if the given regex matches on an RSS feed item, it won\'t be shown ([regex] can be both a string or the ID of a regex saved inside regex.xml)
+        \n-add_format [ID] [format] -> create a new format that you will be able to use for more than one RSS feed
+        \n-rm_format [ID] [format] -> remove an existing format
+        \n-file -> open the file rss.xml</string>
+
+    <!-- linux -->
+    <string name="tui_help_ctrlc">Interrupt the current shell process and create a new one</string>
+    <string name="tui_help_open">Open a file
+        \nUsage:
+        \n$ open [pathToFile]
+    </string>
+
+    <string name="tui_help_username">Change the username and device name: username [new_user] [new_device]</string>
+    <string name="tui_help_bbman">-install -> download and setup BusyBox\n-remove -> uninstall BusyBox</string>
+</resources>

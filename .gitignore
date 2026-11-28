@@ -1,0 +1,18 @@
+*.iml
+.idea/
+.gradle/
+.kotlin/
+build/
+.cxx/
+local.properties
+*.jks
+*.keystore
+# PPSSPP C++ core is fetched at build time (ppsspp/tools/fetch-upstream.sh)
+ppsspp/upstream/
+
+# MAME core + frontend source are fetched at build time (mame/tools/fetch-upstream.sh, step 3)
+mame/upstream/
+mame/core/
+
+# Python byte-code caches that the tool scripts leave next to themselves (seal/tools/*.py, ...) (step 10).
+**/tools/__pycache__/
