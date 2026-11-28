@@ -48,6 +48,11 @@ android {
             pickFirsts += "**/libc++_shared.so"
             // :j2me (Oboe from the Prefab package) and ffmpeg-kit / other libraries may each ship liboboe.so: one copy is kept
             pickFirsts += "**/liboboe.so"
+            // :clonelib ships the native libraries of the decompiled clone app (arm64-v8a only). Several of them (libmmkv.so from :seal, libc++_shared.so ...) exist in other modules too:
+            // without pickFirst the packaging step stops with "More than one file was found with OS independent path". The list is read from the folder, so nothing is typed by hand.
+            // If one library of :seal misbehaves afterwards (MMKV version mismatch), remove that name from the CloneApp lib folder instead of changing this block.
+            fileTree(rootProject.file("clonelib-repo/clonelib/decompiled/lib")) { include("**/*.so") }
+                .files.map { it.name }.distinct().forEach { pickFirsts += "**/$it" }
         }
         // :seal (Seal's libraries ship duplicate licence files; upstream excludes the same two)
         resources {
@@ -99,6 +104,8 @@ dependencies {
     implementation(project(":seal"))
     // TUI-ConsoleLauncher: Linux terminal launcher theme (package ohi.andre.consolelauncher, MIT). Step 2: the module is wired in (empty); sources, resources, manifest, terminal screen, theme switch follow, see README.md ("Two launcher themes")
     implementation(project(":tui"))
+    // Clone App: decompiled com.pengyou.cloneapp as a library (classes jar filtered, res, assets, .so). Opened from the "Launcher theme" dialog, CloneAppLauncher.kt. See docs/CLONELIB.md
+    implementation(project(":clonelib"))
     implementation("androidx.core:core-ktx:1.12.0")
     implementation("androidx.appcompat:appcompat:1.6.1")
 	implementation("androidx.webkit:webkit:1.11.0")

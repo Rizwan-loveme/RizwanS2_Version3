@@ -16,3 +16,7 @@ mame/core/
 
 # Python byte-code caches that the tool scripts leave next to themselves (seal/tools/*.py, ...) (step 10).
 **/tools/__pycache__/
+
+# Clone App decompiled files are checked out from Rizwan-loveme/CloneApp at build time (docs/CLONELIB.md)
+clonelib-repo/
+clonelib/build/

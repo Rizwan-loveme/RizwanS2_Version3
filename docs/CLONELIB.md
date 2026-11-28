@@ -1,0 +1,61 @@
+# :clonelib — Clone App (decompiled com.pengyou.cloneapp) host অ্যাপে
+
+## কোন ফাইল কোথায়
+| পথ | কাজ |
+|---|---|
+| `settings.gradle.kts` | `include(":clonelib")` যোগ |
+| `app/build.gradle.kts` | `implementation(project(":clonelib"))` + clone-এর `.so` নামগুলোর `pickFirsts` |
+| `clonelib/build.gradle.kts` | library module: `jar/*.jar` মিলিয়ে একটা jar, `res`, `assets`, `lib` (.so) |
+| `clonelib/src/main/AndroidManifest.xml` | `tools/make_clone_manifest.py` দিয়ে বানানো manifest (নিচে কী বদলায়) |
+| `tools/make_clone_manifest.py` | manifest আবার বানানোর স্ক্রিপ্ট |
+| `app/src/main/kotlin/com/srizwan/win11/CloneAppLauncher.kt` | `SplashActivity` খোলার কোড |
+| `app/src/main/kotlin/com/srizwan/win11/ThemeSwitchUi.kt` | "Launcher theme" dialog-এ তৃতীয় card "Clone App" |
+| `.gitignore` | `clonelib-repo/` যোগ |
+
+CloneApp রিপোর ফাইল (`decompiled/jar`, `res`, `assets`, `lib`) host রিপোতে commit হয় না। CI সেগুলো `clonelib-repo/` এ checkout করে।
+
+## CI (.github/workflows/UltimateBuild.yml) — হাতে একবার বদলান
+`unzip.yml` জিপের ভেতরের `.github` ফোল্ডার ইচ্ছা করেই বাদ দেয়, তাই workflow ফাইল জিপে নেই। ব্রাউজারে ফাইলটা edit করে
+**`Checkout Code` ধাপের ঠিক পরে** এই ধাপ বসান:
+
+```yaml
+      - name: Checkout CloneApp (decompiled clone library)
+        uses: actions/checkout@v4
+        with:
+          repository: Rizwan-loveme/CloneApp
+          token: ${{ secrets.CLONELIB_PAT }}
+          path: clonelib-repo
+          fetch-depth: 1
+```
+
+(ঐচ্ছিক, দ্রুত করতে) "Validate & Apply Package Rename" ধাপের দুটো `grep -rlF` কমান্ডে `--exclude-dir=.git` এর পাশে `--exclude-dir=clonelib-repo` যোগ করুন।
+
+Secret: repo Settings → Secrets and variables → Actions → `CLONELIB_PAT` (fine-grained token, শুধু CloneApp, Contents: Read-only)।
+
+## generated manifest-এ কী বদলায়
+- `<application>`-এর সব attribute বাদ: Application class, icon, label, theme host-এরই থাকে।
+- ১০টি `<activity-alias>` (disguise launcher icon) বাদ, সব `<activity>` থেকে `<intent-filter>` বাদ: দ্বিতীয় launcher icon বা deep link হবে না।
+- boot / package / network broadcast receiver এবং system-bound service বাদ।
+- ad / analytics init provider বাদ (`MobileAds`, `AppLovin`, `Firebase`, `Vungle`, `IronSource`, `Mbridge`, `androidx-startup`): এগুলো host process শুরুতেই চালাত, clone-এর নিজের Application না চলায় host crash করত।
+- `com.pengyou.cloneapp.<x>` authority ও custom permission → `${applicationId}.<x>` (আসল অ্যাপে applicationId = package ছিল, apktool সেটা literal করে দিয়েছে)।
+- `uses-feature` → `required="false"`।
+- 288 activity, 77 service, বাকি provider (`plugin_provider_0..49`) ও `:p0..:p49`, `:hs` process থাকে।
+
+CloneApp-এর manifest বদলালে: `python3 tools/make_clone_manifest.py clonelib-repo/clonelib/decompiled/AndroidManifest.xml clonelib/src/main/AndroidManifest.xml`
+
+## native lib
+- clone-এর ২৭টি `.so` শুধু `arm64-v8a`। `armeabi-v7a` ফোনে clone অংশ native lib পাবে না।
+- `libmmkv.so` ( :seal-এও আছে) ও `libc++_shared.so`-এর মতো একই নামের ফাইল `pickFirsts` দিয়ে একটা রাখা হয়। কোনটা জেতে তা নির্ধারিত নয়।
+
+## Build ভাঙলে কোথায় দেখবেন
+| error | কী করবেন |
+|---|---|
+| `Duplicate class X found in modules` / `Type X is defined multiple times` | X-এর package `clonelib/build.gradle.kts`-এর `hostOwnedPackages`-এ যোগ করুন |
+| `AAPT: error: resource ... not found` / `public symbol` | সাময়িক `-PcloneUseRes=false` দিয়ে দেখুন res-ই কারণ কিনা |
+| `No jar files in ...` | CloneApp checkout ধাপ নেই বা PAT ভুল |
+| `More than one file was found ... lib/arm64-v8a/libX.so` | নতুন নাম, CloneApp/`lib` থেকে ঐ ফাইল সরান |
+
+## জানা সীমা (আমি build/run করে দেখিনি)
+- clone-এর `BLYApplication` চলে না। এটাই runtime crash-এর সবচেয়ে সম্ভাব্য কারণ।
+- resource id: dex-এ পুরনো সংখ্যা বসানো, `res/values/public.xml` সেগুলো ধরে রাখার চেষ্টা করে। না মিললে resource-নির্ভর screen crash করবে।
+- host-এ আগে থেকেই BlackBox engine (`:Bcore`) আছে, clone-এর নিজের hooking engine (`libchaos.so`, pine) একই process-এ চললে সংঘাত হতে পারে।

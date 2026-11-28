@@ -61,3 +61,7 @@ include(":seal")
 // Upstream: https://github.com/fandreuz/TUI-ConsoleLauncher (MIT), see NOTICE-TUI.md and the "Two launcher themes" section of README.md.
 // Only the Java sources, resources (prefix "tui_") and a trimmed library manifest are in the project; :app stays the only HOME activity. Built step by step, see README.md (all 13 steps done: module, dependencies, sources, resources, Java references, manifest + licence, terminal screen as a normal activity, saved theme + routing, switch UI, shared lists + built-in apps, polish, final check; always part of every build, not an optional module).
 include(":tui")
+// Clone App (decompiled com.pengyou.cloneapp) as the library module :clonelib. Only the build file + a generated manifest live in THIS repo (clonelib/);
+// the decompiled files (jar / res / assets / lib) are read from clonelib-repo/clonelib/decompiled/, which the CI checks out from Rizwan-loveme/CloneApp (see docs/CLONELIB.md).
+// Opened from: Start menu > user menu > "Launcher theme" dialog (third card "Clone App"), CloneAppLauncher.kt.
+include(":clonelib")
