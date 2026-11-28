@@ -80,6 +80,15 @@ abstract class CloneSanitizeRes : DefaultTask() {
         }
         renames.forEach { (k, v) -> logger.lifecycle("clone res: renamed $k -> $v") }
 
+        // attr definitions with enum/flag children (see dropEnumAttrs)
+        val enumAttrs = HashSet<String>()
+        for (f in files) {
+            if (f.name.endsWith(".xml") && f.parentFile.parentFile == src && f.parentFile.name.startsWith("values")) {
+                findEnumAttrs(f.readText(Charsets.UTF_8), enumAttrs)
+            }
+        }
+        logger.lifecycle("clone res: dropped ${enumAttrs.size} enum/flag attr definitions (the host libraries define them)")
+
         // pass 2: copy, rewrite references in xml
         val refRegex = Regex("([@?]\\+?)([a-z]+)/([^\\s\"'<>;,()\\[\\]{}]+)")
         val publicRegex = Regex("(<public\\s+type=\")([a-z]+)(\"\\s+name=\")([^\"]+)(\")")
@@ -110,7 +119,7 @@ abstract class CloneSanitizeRes : DefaultTask() {
                     if (to == null) m.value else m.groupValues[1] + m.groupValues[2] + m.groupValues[3] + to + m.groupValues[5]
                 }
             }
-            if (isValuesXml) text = dropHostAttrs(text)
+            if (isValuesXml) text = dropEnumAttrs(text, enumAttrs)
             dest.writeText(text, Charsets.UTF_8)
         }
         writeManifestStubs(out)
@@ -118,25 +127,28 @@ abstract class CloneSanitizeRes : DefaultTask() {
 
     // apktool put the attr definitions of appcompat / material / core / constraintlayout / coordinatorlayout into the clone's values.
     // The host gets the same attrs from the real libraries, and aapt2 cannot merge two enum/flag definitions of one attr
-    // ("Duplicate value for resource 'attr/X'" in :app:mergeReleaseResources, run #6). The clone's definition and its <public> line are dropped here;
-    // references (?attr/X, <declare-styleable> children) then resolve to the host library. New name in that error: add it to hostAttrs below.
-    private val hostAttrs = listOf(
-        "actionBarSize", "alphabeticModifiers", "animationMode", "autoSizeTextType", "backgroundTintMode", "badgeGravity",
-        "behavior_peekHeight", "buttonGravity", "buttonIconTintMode", "buttonTintMode", "checkMarkTintMode", "constraintRotate",
-        "cornerFamily", "endIconMode", "extendStrategy", "fabAlignmentMode", "fabSize", "fontProviderFetchStrategy", "fontStyle",
-        "iconGravity", "indeterminateAnimationType", "indicatorDirectionCircular", "labelVisibilityMode", "layout_anchorGravity",
-        "layout_collapseMode", "layout_scrollFlags", "menuGravity", "navigationMode", "showDividers", "tabIndicatorGravity",
-        "thumbTintMode", "tickMarkTintMode", "tintMode"
-    )
+    // ("Duplicate value for resource 'attr/X'" in :app:mergeReleaseResources, runs #6 and #7; aapt2 lists only a few per run).
+    // So EVERY attr definition with <enum>/<flag> children is dropped from the clone's values together with its <public> line; references
+    // (?attr/X, <declare-styleable> children) then resolve to the host library. Attrs with only a format (no enum/flag) merge fine and stay.
+    // If the clone has an enum/flag attr of its own (the link then says "attr/X not found"), keep it: -PcloneKeepAttrs=X,Y or keepAttrs below.
+    @get:Input
+    abstract val keepAttrs: SetProperty<String>
 
-    private fun dropHostAttrs(text: String): String {
-        if (!text.contains("<attr") && !text.contains("<public")) return text
-        val names = hostAttrs.joinToString("|") { Regex.escape(it) }
+    private fun findEnumAttrs(text: String, into: MutableSet<String>) {
+        if (!text.contains("<attr")) return
+        Regex("<attr\\s+name=\"([^\"]+)\"[^>/]*>(.*?)</attr>", RegexOption.DOT_MATCHES_ALL).findAll(text).forEach { m ->
+            val body = m.groupValues[2]
+            val name = m.groupValues[1]
+            if ((body.contains("<enum") || body.contains("<flag")) && !name.startsWith("android:") && !keepAttrs.get().contains(name)) into.add(name)
+        }
+    }
+
+    private fun dropEnumAttrs(text: String, removed: Set<String>): String {
+        if (removed.isEmpty() || (!text.contains("<attr") && !text.contains("<public"))) return text
+        val names = removed.joinToString("|") { Regex.escape(it) }
         var t = text
-        // <attr name="X" ...> <enum/> <flag/> </attr>  (not self-closing)
+        // <attr name="X" ...> <enum/> <flag/> </attr>  (not self-closing); a bare <attr name="X" /> in declare-styleable is a reference and stays
         t = Regex("[ \\t]*<attr\\s+name=\"($names)\"[^>/]*>.*?</attr>[ \\t]*\\r?\\n?", RegexOption.DOT_MATCHES_ALL).replace(t, "")
-        // <attr name="X" format="..." />  (a definition; a bare <attr name="X" /> inside declare-styleable is only a reference and stays)
-        t = Regex("[ \\t]*<attr\\s+name=\"($names)\"[^>]*\\bformat=[^>]*/>[ \\t]*\\r?\\n?").replace(t, "")
         t = Regex("[ \\t]*<public\\s+type=\"attr\"\\s+name=\"($names)\"[^>]*/>[ \\t]*\\r?\\n?").replace(t, "")
         return t
     }
@@ -189,6 +201,7 @@ val cloneSanitizeRes = tasks.register<CloneSanitizeRes>("cloneSanitizeRes") {
     srcFiles.from(fileTree(File(cloneRoot, "res")))
     srcRoot.set(File(cloneRoot, "res"))
     manifestFile.set(layout.projectDirectory.file("src/main/AndroidManifest.xml"))
+    keepAttrs.set(((findProperty("cloneKeepAttrs") as String?) ?: "").split(",").map { it.trim() }.filter { it.isNotEmpty() })
     outDir.set(layout.buildDirectory.dir("clone-res"))
 }
 
