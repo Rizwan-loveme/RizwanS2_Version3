@@ -1,3 +1,7 @@
+import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+
 plugins {
     id("com.android.application")
     // AGP 8.13.2 (needed by the BlackBox engine): Kotlin is NOT built in, so the plugin is applied.
@@ -162,8 +166,8 @@ tasks.matching { t ->
         }
         var next = (have.maxOfOrNull { cloneDexIndex(it.name) } ?: 0) + 1
         for (f in src) {
-            val target = java.io.File(outDir, if (next == 1) "classes.dex" else "classes$next.dex")
-            java.nio.file.Files.copy(f.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            val target = File(outDir, if (next == 1) "classes.dex" else "classes$next.dex")
+            Files.copy(f.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
             next++
         }
         logger.lifecycle("cloneInjectOriginalDex: ${src.size} clone dex file(s) added to ${outDir.path} (after the host's ${have.size})")

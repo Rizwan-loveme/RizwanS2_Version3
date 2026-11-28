@@ -32,3 +32,7 @@ Counted in the original dex (androguard): **1491 such places in 917 classes**. S
 No Android SDK / AGP could be downloaded in the sandbox, so the Gradle hook was written against the documented task names and NOT run. After the CI run check:
 (1) the log has `cloneInjectOriginalDex: 5 clone dex file(s) added`; (2) the apk has more `classesN.dex` than before (unzip -l); (3) Start menu > user menu shows "Clone App"; (4) tapping it opens the splash screen without VerifyError.
 If the log line is missing, the dex folder name of the task differs: send the `:app:mergeDexRelease` lines of the log.
+
+## Run #12 fix (build log)
+`:app` script compilation failed: `Unresolved reference: io` / `nio` (build.gradle.kts 165:31, 166:18). Inside the task lambda the name `java` is the Gradle `java` extension, so
+`java.io.File` / `java.nio.file.Files` did not resolve. Fixed with imports at the top of `app/build.gradle.kts` (`File`, `Files`, `StandardCopyOption`) and the short names in the hook.
