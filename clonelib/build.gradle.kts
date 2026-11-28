@@ -31,6 +31,11 @@ abstract class CloneSanitizeRes : DefaultTask() {
     @get:Internal
     abstract val srcRoot: DirectoryProperty
 
+    // clonelib/src/main/AndroidManifest.xml: its @style/@string/@color references must all resolve inside :clonelib (verifyReleaseResources)
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val manifestFile: RegularFileProperty
+
     @get:OutputDirectory
     abstract val outDir: DirectoryProperty
 
@@ -106,6 +111,48 @@ abstract class CloneSanitizeRes : DefaultTask() {
             }
             dest.writeText(text, Charsets.UTF_8)
         }
+        writeManifestStubs(out)
+    }
+
+    // The generated manifest points at styles/strings that the apktool res folder does not define (AAPT: "resource style/X not found",
+    // run #4). Names that appcompat / material provide are resolved by the dependencies of :clonelib; every other missing name gets a small
+    // stub here, in its own file, so nothing the clone really defines is overridden.
+    private fun writeManifestStubs(out: File) {
+        val manifest = manifestFile.get().asFile
+        if (!manifest.isFile) return
+        val refs = Regex("@(style|string|color)/([A-Za-z0-9_.]+)").findAll(manifest.readText(Charsets.UTF_8))
+            .map { it.groupValues[1] to it.groupValues[2] }.toSortedSet(compareBy<Pair<String, String>>({ it.first }, { it.second }))
+        val defined = HashSet<String>()
+        val defRegex = Regex("<(style|string|color)\\s+name=\"([^\"]+)\"")
+        out.listFiles { f -> f.isDirectory && f.name.startsWith("values") }?.forEach { dir ->
+            dir.listFiles { f -> f.isFile && f.name.endsWith(".xml") }?.forEach { f ->
+                defRegex.findAll(f.readText(Charsets.UTF_8)).forEach { defined.add(it.groupValues[1] + "/" + it.groupValues[2]) }
+            }
+        }
+        val libOwned = listOf("Theme.AppCompat.", "Theme.MaterialComponents.", "Theme.Material3.", "Widget.AppCompat.", "Widget.MaterialComponents.", "TextAppearance.")
+        val sb = StringBuilder("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n")
+        var n = 0
+        for ((type, name) in refs) {
+            if (defined.contains("$type/$name")) continue
+            if (type == "style" && libOwned.any { name.startsWith(it) }) continue
+            n++
+            logger.lifecycle("clone res: stub $type/$name (missing in CloneApp res)")
+            when (type) {
+                "style" -> {
+                    val parent = if (name.contains("Dialog", ignoreCase = true) || name.contains("Alert", ignoreCase = true))
+                        "Theme.AppCompat.Light.Dialog" else "Theme.AppCompat.Light.NoActionBar"
+                    sb.append("    <style name=\"$name\" parent=\"$parent\" />\n")
+                }
+                "string" -> sb.append("    <string name=\"$name\" translatable=\"false\">" + (if (name == "calculator") "Calculator" else "0") + "</string>\n")
+                "color" -> sb.append("    <color name=\"$name\">#00000000</color>\n")
+            }
+        }
+        sb.append("</resources>\n")
+        if (n > 0) {
+            val valuesDir = File(out, "values")
+            valuesDir.mkdirs()
+            File(valuesDir, "zz_clone_manifest_stubs.xml").writeText(sb.toString(), Charsets.UTF_8)
+        }
     }
 }
 
@@ -114,6 +161,7 @@ val cloneSanitizeRes = tasks.register<CloneSanitizeRes>("cloneSanitizeRes") {
     description = "Copies CloneApp res/ to build/clone-res and renames resource files whose names Android rejects (e.g. \$avd_show_password__2.xml)"
     srcFiles.from(fileTree(File(cloneRoot, "res")))
     srcRoot.set(File(cloneRoot, "res"))
+    manifestFile.set(layout.projectDirectory.file("src/main/AndroidManifest.xml"))
     outDir.set(layout.buildDirectory.dir("clone-res"))
 }
 
@@ -176,6 +224,10 @@ val cloneJar = tasks.register<Jar>("cloneMergedJar") {
 }
 
 dependencies {
+    // The clone manifest and layouts use appcompat / material styles (Theme.AppCompat.Light.Dialog, Theme.MaterialComponents.Light.NoActionBar ...).
+    // :clonelib needs them to link its resources; same versions as :app, so nothing new is added to the apk.
+    api("androidx.appcompat:appcompat:1.6.1")
+    api("com.google.android.material:material:1.11.0")
     // api: the jar must reach :app's compile and runtime classpath
     api(files(cloneJar.flatMap { it.archiveFile }))
 }

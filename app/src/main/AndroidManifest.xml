@@ -5,9 +5,12 @@
     <!-- ───────────── PERMISSIONS ───────────── -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <!-- Host gets the widest permission: no maxSdkVersion on storage permissions. :clonelib (32), :gallery and :camera (28) cap them,
+         tools:remove strips every cap from the merged manifest (also fixes the manifest merger error of run #4) -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
+        tools:remove="android:maxSdkVersion" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
-        android:maxSdkVersion="28" />
+        tools:remove="android:maxSdkVersion" />
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
 
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
@@ -35,8 +38,8 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
     <!-- Bluetooth on/off (Android 12+ asks for "Nearby devices" the first time) -->
-    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
-    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <!-- Optional: lets the Location tile switch GPS directly. Not grantable from the UI;
          one-time: adb shell pm grant com.srizwan.win11 android.permission.WRITE_SECURE_SETTINGS -->
