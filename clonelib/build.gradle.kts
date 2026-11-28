@@ -201,7 +201,13 @@ val cloneSanitizeRes = tasks.register<CloneSanitizeRes>("cloneSanitizeRes") {
     srcFiles.from(fileTree(File(cloneRoot, "res")))
     srcRoot.set(File(cloneRoot, "res"))
     manifestFile.set(layout.projectDirectory.file("src/main/AndroidManifest.xml"))
-    keepAttrs.set(((findProperty("cloneKeepAttrs") as String?) ?: "").split(",").map { it.trim() }.filter { it.isNotEmpty() })
+    // enum/flag attrs that only the clone has (checked against the real CloneApp res and the host dependencies: no host library defines them):
+    //   mbridge_report (mbridge ads), vvFrameGravity / vvLabelTextLocation / vvLaserStyle / vvViewfinderStyle (clone's viewfinder view; two layouts use them),
+    //   buttonSize / colorScheme / imageAspectRatioAdjust (play-services; the host has no play-services)
+    keepAttrs.set(
+        listOf("mbridge_report", "vvFrameGravity", "vvLabelTextLocation", "vvLaserStyle", "vvViewfinderStyle", "buttonSize", "colorScheme", "imageAspectRatioAdjust") +
+            ((findProperty("cloneKeepAttrs") as String?) ?: "").split(",").map { it.trim() }.filter { it.isNotEmpty() }
+    )
     outDir.set(layout.buildDirectory.dir("clone-res"))
 }
 

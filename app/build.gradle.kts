@@ -104,8 +104,6 @@ dependencies {
     implementation(project(":seal"))
     // TUI-ConsoleLauncher: Linux terminal launcher theme (package ohi.andre.consolelauncher, MIT). Step 2: the module is wired in (empty); sources, resources, manifest, terminal screen, theme switch follow, see README.md ("Two launcher themes")
     implementation(project(":tui"))
-    // Clone App: decompiled com.pengyou.cloneapp as a library (classes jar filtered, res, assets, .so). Opened from the "Launcher theme" dialog, CloneAppLauncher.kt. See docs/CLONELIB.md
-    implementation(project(":clonelib"))
     implementation("androidx.core:core-ktx:1.12.0")
     implementation("androidx.appcompat:appcompat:1.6.1")
 	implementation("androidx.webkit:webkit:1.11.0")
@@ -116,6 +114,10 @@ dependencies {
     implementation("androidx.recyclerview:recyclerview:1.3.2")
     // Media Grabber step 5: HTML parsing for the Page Grabber crawler (links, <video>/<source>, <a href>); same version as :tui
     implementation("org.jsoup:jsoup:1.17.2")
+    // Clone App: decompiled com.pengyou.cloneapp as a library (classes jar filtered, res, assets, .so). Opened from the "Launcher theme" dialog, CloneAppLauncher.kt. See docs/CLONELIB.md
+    // Declared LAST on purpose: when two libraries define the same resource the one listed first wins, and the clone's res (apktool merged copies of old
+    // appcompat / material styles, 541 styles) must never override the host's own libraries.
+    implementation(project(":clonelib"))
     // Desugaring for :youtube
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
 }
