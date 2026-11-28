@@ -6,6 +6,9 @@
 //
 // The dex files are NOT converted again at build time: CloneApp already has decompiled/jar/classes*.jar (dex2jar output of classes*.dex).
 // Those jars are merged into ONE jar here, and every package that the host already ships is left out, otherwise D8 stops with "Type ... is defined multiple times".
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+
 plugins {
     id("com.android.library")
 }
@@ -14,6 +17,105 @@ val cloneRoot = rootProject.file("clonelib-repo/clonelib/decompiled")
 
 // -PcloneUseRes=false builds without the apktool resources (use it only to find out whether res is what breaks the build).
 val useRes = (findProperty("cloneUseRes") as String?)?.trim()?.toBooleanStrictOrNull() ?: true
+
+// Android only accepts file-based resource names made of a-z, 0-9 and "_" (the name is everything before the first dot).
+// The decompiled res folder (apktool output) has files such as drawable/$avd_show_password__2.xml, and packageReleaseResources stops with
+//   "'$' is not a valid file-based resource name character".
+// CloneApp is a separate repo that this build must not edit, so this task copies res/ into build/clone-res/, renames every bad file there
+// and rewrites the references (@type/name, ?type/name, <public type= name=>) in the copied xml files. The copy is what :clonelib uses as res.
+abstract class CloneSanitizeRes : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val srcFiles: ConfigurableFileCollection
+
+    @get:Internal
+    abstract val srcRoot: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val outDir: DirectoryProperty
+
+    private fun cleanBase(base: String): String {
+        var n = base.lowercase().replace(Regex("[^a-z0-9_]"), "_")
+        if (n.isEmpty()) n = "res"
+        return n
+    }
+
+    @TaskAction
+    fun sanitize() {
+        val src = srcRoot.get().asFile
+        val out = outDir.get().asFile
+        out.deleteRecursively()
+        out.mkdirs()
+        if (!src.isDirectory) return
+
+        // pass 1: decide the new name of every bad file-based resource
+        // key "type/oldName" -> newName, type = folder name without qualifiers (drawable-v21 -> drawable)
+        val renames = HashMap<String, String>()
+        val targets = HashMap<File, String>() // source file -> new file name
+        val used = HashSet<String>()           // "folder/fileName" already taken
+        val files = src.walkTopDown().filter { it.isFile }.toList()
+        for (f in files) used.add(f.parentFile.name + "/" + f.name)
+        for (f in files) {
+            val dir = f.parentFile
+            if (dir.parentFile != src) continue
+            if (dir.name.startsWith("values")) continue
+            val dot = f.name.indexOf('.')
+            val base = if (dot < 0) f.name else f.name.substring(0, dot)
+            val ext = if (dot < 0) "" else f.name.substring(dot)
+            if (base.matches(Regex("[a-z0-9_]+"))) continue
+            var newBase = cleanBase(base)
+            var i = 2
+            while (used.contains(dir.name + "/" + newBase + ext)) {
+                newBase = cleanBase(base) + "_" + i
+                i++
+            }
+            used.add(dir.name + "/" + newBase + ext)
+            targets[f] = newBase + ext
+            renames[dir.name.substringBefore('-') + "/" + base] = newBase
+        }
+        renames.forEach { (k, v) -> logger.lifecycle("clone res: renamed $k -> $v") }
+
+        // pass 2: copy, rewrite references in xml
+        val refRegex = Regex("([@?]\\+?)([a-z]+)/([^\\s\"'<>;,()\\[\\]{}]+)")
+        val publicRegex = Regex("(<public\\s+type=\")([a-z]+)(\"\\s+name=\")([^\"]+)(\")")
+        for (f in files) {
+            val rel = f.relativeTo(src).path
+            val dest = File(out, rel).let { d -> targets[f]?.let { File(d.parentFile, it) } ?: d }
+            dest.parentFile.mkdirs()
+            val isXml = f.name.endsWith(".xml")
+            if (renames.isEmpty() || !isXml) {
+                Files.copy(f.toPath(), dest.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                continue
+            }
+            val bytes = f.readBytes()
+            // compiled (binary) xml starts with 0x03 0x00: leave it alone
+            if (bytes.size >= 2 && bytes[0].toInt() == 3 && bytes[1].toInt() == 0) {
+                Files.copy(f.toPath(), dest.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                continue
+            }
+            var text = String(bytes, Charsets.UTF_8)
+            if (renames.keys.any { text.contains(it.substringAfter('/')) }) {
+                text = refRegex.replace(text) { m ->
+                    val to = renames[m.groupValues[2] + "/" + m.groupValues[3]]
+                    if (to == null) m.value else m.groupValues[1] + m.groupValues[2] + "/" + to
+                }
+                text = publicRegex.replace(text) { m ->
+                    val to = renames[m.groupValues[2] + "/" + m.groupValues[4]]
+                    if (to == null) m.value else m.groupValues[1] + m.groupValues[2] + m.groupValues[3] + to + m.groupValues[5]
+                }
+            }
+            dest.writeText(text, Charsets.UTF_8)
+        }
+    }
+}
+
+val cloneSanitizeRes = tasks.register<CloneSanitizeRes>("cloneSanitizeRes") {
+    group = "clone"
+    description = "Copies CloneApp res/ to build/clone-res and renames resource files whose names Android rejects (e.g. \$avd_show_password__2.xml)"
+    srcFiles.from(fileTree(File(cloneRoot, "res")))
+    srcRoot.set(File(cloneRoot, "res"))
+    outDir.set(layout.buildDirectory.dir("clone-res"))
+}
 
 android {
     // R of the clone app lives in this package. The dex2jar classes carry the old numeric ids; res/values/public.xml (apktool) pins the same ids.
@@ -27,7 +129,8 @@ android {
     sourceSets["main"].apply {
         jniLibs.srcDir(File(cloneRoot, "lib"))
         assets.srcDir(File(cloneRoot, "assets"))
-        if (useRes) res.srcDir(File(cloneRoot, "res"))
+        // res comes from the sanitized copy (cloneSanitizeRes), not straight from CloneApp
+        if (useRes) res.srcDir(cloneSanitizeRes.flatMap { it.outDir })
         // manifest: src/main/AndroidManifest.xml (default location, generated file)
     }
 }
