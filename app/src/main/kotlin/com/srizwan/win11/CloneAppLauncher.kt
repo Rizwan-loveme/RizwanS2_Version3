@@ -8,9 +8,9 @@ import android.widget.Toast
 
 // =====================================================================
 // Clone App = the :clonelib module (decompiled com.pengyou.cloneapp, classes / res / assets / native libraries from the CloneApp repo, see docs/CLONELIB.md).
-// Opened from: the "Launcher theme" dialog (ThemeSwitchUi.kt, third card "Clone App").
+// Opened from: Start menu > user menu > "Clone App" (Win11Shell.showUserMenu, between Settings and Launcher theme). It is a menu item, not a theme card.
 // The entry screen is started with an EXPLICIT intent built from a class NAME (no compile-time reference), so :app still builds when :clonelib is empty,
-// and the card is only shown when the merged manifest really contains the activity (isCloneAppAvailable).
+// and the menu item is only shown when the merged manifest really contains the activity (isCloneAppAvailable).
 // The clone's own Application class (com.bly.chaosapp.application.BLYApplication) does NOT run: this app keeps its own App.kt. If the clone screen closes at once,
 // read the log (AppLog / DebugLogActivity) first: a missing initialisation of that class is the most likely reason.
 // =====================================================================

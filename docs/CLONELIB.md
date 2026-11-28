@@ -5,14 +5,15 @@
 |---|---|
 | `settings.gradle.kts` | `include(":clonelib")` যোগ |
 | `app/build.gradle.kts` | `implementation(project(":clonelib"))` + clone-এর `.so` নামগুলোর `pickFirsts` |
-| `clonelib/build.gradle.kts` | library module: `jar/*.jar` মিলিয়ে একটা jar, `res`, `assets`, `lib` (.so) |
+| `clonelib/build.gradle.kts` | library module: `res`, `assets`, `lib` (.so), manifest। এখানে আর কোনো class/jar নেই |
+| `app/build.gradle.kts` (শেষে `cloneInjectOriginalDex`) | `decompiled/dex/classes*.dex` (আসল dex) হুবহু apk-তে host-এর dex-এর পরে যোগ করে |
 | `clonelib/src/main/AndroidManifest.xml` | `tools/make_clone_manifest.py` দিয়ে বানানো manifest (নিচে কী বদলায়) |
 | `tools/make_clone_manifest.py` | manifest আবার বানানোর স্ক্রিপ্ট |
 | `app/src/main/kotlin/com/srizwan/win11/CloneAppLauncher.kt` | `SplashActivity` খোলার কোড |
-| `app/src/main/kotlin/com/srizwan/win11/ThemeSwitchUi.kt` | "Launcher theme" dialog-এ তৃতীয় card "Clone App" |
+| `app/src/main/kotlin/com/srizwan/win11/Win11Shell.kt` (`showUserMenu`) | Start menu > user menu-তে "Clone App" মেন্যু আইটেম (Settings ও Launcher theme-এর মাঝখানে)। এটা theme card নয় |
 | `.gitignore` | `clonelib-repo/` যোগ |
 
-CloneApp রিপোর ফাইল (`decompiled/jar`, `res`, `assets`, `lib`) host রিপোতে commit হয় না। CI সেগুলো `clonelib-repo/` এ checkout করে।
+CloneApp রিপোর ফাইল (`decompiled/dex`, `res`, `assets`, `lib`) host রিপোতে commit হয় না। CI সেগুলো `clonelib-repo/` এ checkout করে।
 
 ## CI (.github/workflows/UltimateBuild.yml) — হাতে একবার বদলান
 `unzip.yml` জিপের ভেতরের `.github` ফোল্ডার ইচ্ছা করেই বাদ দেয়, তাই workflow ফাইল জিপে নেই। ব্রাউজারে ফাইলটা edit করে
@@ -50,8 +51,9 @@ CloneApp-এর manifest বদলালে: `python3 tools/make_clone_manifest.
 ## Build ভাঙলে কোথায় দেখবেন
 | error | কী করবেন |
 |---|---|
-| `Duplicate class X found in modules` / `Type X is defined multiple times` | X-এর package `clonelib/build.gradle.kts`-এর `hostOwnedPackages`-এ যোগ করুন |
-| `Duplicate class` (`:app:checkReleaseDuplicateClasses`) rhino / webkit / ffmpegkit / mmkv / gson | এই package গুলো `hostOwnedPackages`-এ যোগ করা আছে (run #3)। নতুন X এলে তার package ঐ তালিকায় যোগ করুন |
+| `Duplicate class` / `Type X is defined multiple times` | clone-এর class এখন Gradle-এ যায়ই না (আসল dex সরাসরি apk-তে), তাই এই error clone থেকে আসার কথা নয় |
+| `java.lang.VerifyError: Rejecting class com.pengyou.cloneapp.SplashActivity ... 'this' argument Reference java.lang.Object not instance of Reference: yt1` (run #11, runtime) | কারণ: dex2jar জায়গায় জায়গায় `new-instance Le61;` + `Object.<init>` কে `new java/lang/Object` বানাত (১৪৯১ জায়গা, ৯১৭ class)। সমাধান: jar আর ব্যবহার হয় না, আসল `classes*.dex` apk-তে যায় (`cloneInjectOriginalDex`)। build log-এ `cloneInjectOriginalDex: 5 clone dex file(s) added ...` লাইন দেখা না গেলে hook চলেনি |
+| `No classes*.dex in ...clonelib-repo/clonelib/decompiled/dex` | CloneApp checkout ধাপ নেই বা PAT ভুল |
 | `Attribute uses-permission#...WRITE_EXTERNAL_STORAGE@maxSdkVersion` (`:app:processReleaseMainManifest`) | host-এ সর্বোচ্চ permission: `app/src/main/AndroidManifest.xml`-এ `READ/WRITE_EXTERNAL_STORAGE`-এ `tools:remove="android:maxSdkVersion"` আছে, তাই clone/gallery/camera-র কোনো `maxSdkVersion` সীমা merged manifest-এ থাকে না; `BLUETOOTH`/`BLUETOOTH_ADMIN`-এর `maxSdkVersion=30`-ও সরানো হয়েছে |
 | `AAPT: error: resource style/X (aka com.pengyou.cloneapp:style/X) not found` (`:clonelib:verifyReleaseResources`) | appcompat/material `:clonelib`-এর dependency (`Theme.AppCompat.*`, `Theme.MaterialComponents.*` এর জন্য)। বাকি যেসব style/string/color manifest-এ আছে কিন্তু CloneApp res-এ নেই, `cloneSanitizeRes` সেগুলোর জন্য `values/zz_clone_manifest_stubs.xml` বানায়; log-এ `clone res: stub ...` লাইন দেখা যায় (run #4) |
 | `AAPT: error: resource style/X ... not found` আবার, অথচ log-এ `:clonelib:cloneSanitizeRes` task নেই | task চলেনি, তাই `build/clone-res` খালি। `clonelib/build.gradle.kts`-এ এখন `preBuild` ও সব `*Resources` task `cloneSanitizeRes`-এর উপর নির্ভর করে (run #5) |
@@ -60,7 +62,6 @@ CloneApp-এর manifest বদলালে: `python3 tools/make_clone_manifest.
 | `Zip file ...apk already contains entry 'assets/dexopt/baseline.prof', cannot overwrite` (`:app:packageRelease`, run #10) | clone-এর `assets/dexopt/baseline.prof(m)` ও host-এর নিজের profile একই path-এ। `cloneCopyAssets` task clone-এর assets `build/clone-assets/`-এ কপি করে `dexopt/` বাদ দিয়ে, `:clonelib` সেই কপি ব্যবহার করে। অন্য নামের duplicate asset এলে তার path `cloneCopyAssets`-এর `exclude(...)`-এ যোগ করুন |
 | `AAPT: error: resource ... not found` / `public symbol` | সাময়িক `-PcloneUseRes=false` দিয়ে দেখুন res-ই কারণ কিনা |
 | `'$' is not a valid file-based resource name character` (`:clonelib:packageReleaseResources`) | কিছু করতে হবে না: `cloneSanitizeRes` task (`clonelib/build.gradle.kts`) res কপি করে `build/clone-res/`-এ খারাপ নামের ফাইল (যেমন `$avd_show_password__2.xml` → `_avd_show_password__2.xml`) rename করে এবং `@type/name` ও `public.xml`-এর রেফারেন্স ঠিক করে। কোনটা বদলেছে তা build log-এ `clone res: renamed ...` লাইনে দেখা যায়। CloneApp রিপো বদলানো হয় না |
-| `No jar files in ...` | CloneApp checkout ধাপ নেই বা PAT ভুল |
 | `More than one file was found ... lib/arm64-v8a/libX.so` | নতুন নাম, CloneApp/`lib` থেকে ঐ ফাইল সরান |
 
 ## জানা সীমা (আমি build/run করে দেখিনি)

@@ -770,10 +770,16 @@ class Win11Shell(
     private fun showUserMenu(anchor: View) {
         val menu = GlassMenu(ctx, anchor)
         menu.menu.add(0, 1, 0, "Settings")
+        // Clone App is a menu item of its own (NOT a theme card): shown only when the :clonelib module is in the build (CloneAppLauncher.kt)
+        if (isCloneAppAvailable(ctx)) menu.menu.add(0, 3, 1, CLONE_NAME)
         // Terminal step 10: the two theme cards (ThemeSwitchUi.kt)
-        menu.menu.add(0, 2, 1, "Launcher theme")
+        menu.menu.add(0, 2, 2, "Launcher theme")
         menu.setOnMenuItemClickListener { item ->
             when (item.itemId) {
+                3 -> {
+                    closeStart(animated = false)
+                    ctx.openCloneApp()
+                }
                 2 -> {
                     closeStart(animated = false)
                     ThemeSwitchUi.show(ctx)

@@ -114,10 +114,58 @@ dependencies {
     implementation("androidx.recyclerview:recyclerview:1.3.2")
     // Media Grabber step 5: HTML parsing for the Page Grabber crawler (links, <video>/<source>, <a href>); same version as :tui
     implementation("org.jsoup:jsoup:1.17.2")
-    // Clone App: decompiled com.pengyou.cloneapp as a library (classes jar filtered, res, assets, .so). Opened from the "Launcher theme" dialog, CloneAppLauncher.kt. See docs/CLONELIB.md
+    // Clone App: decompiled com.pengyou.cloneapp as a library (res, assets, .so, manifest; its classes come from the ORIGINAL dex, see cloneInjectOriginalDex at the end of this file).
+    // Opened from Start menu > user menu > "Clone App", CloneAppLauncher.kt. See docs/CLONELIB.md
     // Declared LAST on purpose: when two libraries define the same resource the one listed first wins, and the clone's res (apktool merged copies of old
     // appcompat / material styles, 541 styles) must never override the host's own libraries.
     implementation(project(":clonelib"))
     // Desugaring for :youtube
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
+}
+
+// =====================================================================================================================
+// Clone App classes: the ORIGINAL dex files of the clone app go into the apk unchanged (run #11).
+// The dex2jar jars of CloneApp are not usable: dex2jar writes `new java/lang/Object` where the R8-optimised original dex has `new-instance Le61;` + `invoke-direct Object.<init>`
+// (1491 places in 917 classes), and the app then dies with java.lang.VerifyError (SplashActivity -> BaseActivity.onCreate: 'this' argument Reference java.lang.Object not instance of
+// Reference: yt1). decompiled/dex/classes*.dex is what really ran inside the original apk, so it is copied next to the host's own dex files (classesN+1.dex ...).
+//   * The host's dex files stay first in the class path, so every class that both sides have (androidx, kotlin, material, okhttp, protobuf ...) is the HOST's version, as before.
+//     The clone's R8-renamed classes (default package: yt1, om4, e61 ...) exist only in the clone dex.
+//   * Hooked into the task that writes the final dex folder: mergeDex<Variant> (release / minified) and mergeProjectDex<Variant> (debug). The tests' tasks are left alone.
+//   * dex format 035 / 037 is fine for minSdk 26.
+//   * The task fails the build when the clone dex folder is empty or when the dex output folder cannot be found, so a silent "no clone classes" apk cannot happen.
+// =====================================================================================================================
+val cloneOriginalDexDir = rootProject.file("clonelib-repo/clonelib/decompiled/dex")
+val cloneDexNameRegex = Regex("classes(\\d*)\\.dex")
+fun cloneDexIndex(name: String): Int = cloneDexNameRegex.matchEntire(name)?.groupValues?.get(1)?.let { if (it.isEmpty()) 1 else it.toInt() } ?: 0
+
+tasks.matching { t ->
+    (t.name.startsWith("mergeDex") || t.name.startsWith("mergeProjectDex")) &&
+        !t.name.contains("AndroidTest") && !t.name.contains("UnitTest")
+}.configureEach {
+    // changing the clone dex re-runs the merge (and keeps the build cache honest)
+    inputs.files(fileTree(cloneOriginalDexDir) { include("classes*.dex") }).withPropertyName("cloneOriginalDex")
+    doLast {
+        val src = (cloneOriginalDexDir.listFiles() ?: emptyArray())
+            .filter { it.isFile && cloneDexNameRegex.matches(it.name) }
+            .sortedBy { cloneDexIndex(it.name) }
+        if (src.isEmpty()) throw GradleException(
+            "No classes*.dex in ${cloneOriginalDexDir.path}. The CI must check out Rizwan-loveme/CloneApp into clonelib-repo/ first (docs/CLONELIB.md)."
+        )
+        val outDir = outputs.files.files.firstOrNull { it.isDirectory && (it.listFiles() ?: emptyArray()).any { f -> cloneDexNameRegex.matches(f.name) } }
+            ?: throw GradleException("cloneInjectOriginalDex: ${name} has no output folder with classes*.dex (outputs: ${outputs.files.files})")
+        // guard: never add the clone dex twice to one folder (an incremental re-run may keep the files of the last run)
+        val have = (outDir.listFiles() ?: emptyArray()).filter { cloneDexNameRegex.matches(it.name) }
+        val first = src.first()
+        if (have.any { it.length() == first.length() && it.readBytes().contentEquals(first.readBytes()) }) {
+            logger.lifecycle("cloneInjectOriginalDex: ${outDir.path} already has the clone dex, nothing to do")
+            return@doLast
+        }
+        var next = (have.maxOfOrNull { cloneDexIndex(it.name) } ?: 0) + 1
+        for (f in src) {
+            val target = java.io.File(outDir, if (next == 1) "classes.dex" else "classes$next.dex")
+            java.nio.file.Files.copy(f.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            next++
+        }
+        logger.lifecycle("cloneInjectOriginalDex: ${src.size} clone dex file(s) added to ${outDir.path} (after the host's ${have.size})")
+    }
 }

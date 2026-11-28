@@ -22,8 +22,7 @@ import android.widget.Toast
 // Step 12: show(ctx, firstRun = true) is the first-run choice (title "Choose your launcher", button "Keep Win11", MainActivity.maybeAskTheme()); closing it in any way counts as
 // seen (ThemeManager.markChosen). The content is in a ScrollView and the two cards stack when the dialog is narrower than 300 dp, so a small screen (or a short one) still
 // shows everything.
-// Clone App: when the :clonelib module is in the build (isCloneAppAvailable), a third full-width card "Clone App" sits under the two theme cards. It is NOT a theme: it has no
-// "Current" state, a tap closes the dialog and opens the clone app (CloneAppLauncher.kt).
+// Clone App is NOT here any more: it is a menu item of the Start menu > user menu (Win11Shell.showUserMenu, CloneAppLauncher.kt), next to Settings and Launcher theme.
 // Everything is drawn in code (no new resources): the two previews are small views, the terminal one uses the monospace font and the green on black of T-UI.
 // =====================================================================
 
@@ -65,15 +64,6 @@ object ThemeSwitchUi {
 
             val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
             col.addView(row)
-            if (isCloneAppAvailable(ctx)) {
-                col.addView(
-                    card(ctx, CLONE_NAME, "Parallel apps from the built-in clone app", false, clonePreview(ctx), actionText = "Tap to open") {
-                        dialog.dismiss()
-                        ctx.openCloneApp()
-                    },
-                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(ctx, 10) }
-                )
-            }
             col.addView(TextView(ctx).apply {
                 text = "The chosen theme answers the Home button, the launcher icon and the start after a restart. " +
                     "Back to Win11 from the terminal: type  win11."
@@ -195,30 +185,5 @@ object ThemeSwitchUi {
                 setStroke(dp(ctx, 1), Color.parseColor("#33FFFFFF"))
             }
         }
-    }
-
-    /** Mini clone screen: dark panel with a 2 x 2 grid of app tiles (the "parallel apps" idea), accent on the first tile. */
-    private fun clonePreview(ctx: Context): View {
-        val f = FrameLayout(ctx).apply {
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.parseColor("#2B2F3A"), Color.parseColor("#14161C"))).apply {
-                cornerRadius = dp(ctx, 6).toFloat()
-                setStroke(dp(ctx, 1), Color.parseColor("#33FFFFFF"))
-            }
-        }
-        val grid = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
-        repeat(2) { r ->
-            val line = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-            repeat(2) { c ->
-                line.addView(View(ctx).apply {
-                    background = GradientDrawable().apply {
-                        cornerRadius = dp(ctx, 5).toFloat()
-                        setColor(if (r == 0 && c == 0) ACCENT else Color.parseColor("#E6FFFFFF"))
-                    }
-                }, LinearLayout.LayoutParams(dp(ctx, 22), dp(ctx, 22)).apply { setMargins(dp(ctx, 4), dp(ctx, 4), dp(ctx, 4), dp(ctx, 4)) })
-            }
-            grid.addView(line)
-        }
-        f.addView(grid, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        return f
     }
 }
