@@ -134,7 +134,9 @@ dependencies {
 // Reference: yt1). decompiled/dex/classes*.dex is what really ran inside the original apk, so it is copied next to the host's own dex files (classesN+1.dex ...).
 //   * The host's dex files stay first in the class path, so every class that both sides have (androidx, kotlin, material, okhttp, protobuf ...) is the HOST's version, as before.
 //     The clone's R8-renamed classes (default package: yt1, om4, e61 ...) exist only in the clone dex.
-//   * Hooked into the task that writes the final dex folder: mergeDex<Variant> (release / minified) and mergeProjectDex<Variant> (debug). The tests' tasks are left alone.
+//   * Run #12: copying inside mergeDex<Variant> made :app:l8DexDesugarLibRelease fail ("Type androidx.profileinstaller.ProfileInstallReceiver is defined multiple times: classes10.dex, classes3.dex"):
+//     the L8 / desugar-library task reads the whole merged dex folder, and the clone dex repeats androidx classes. So the copy now happens LATE, in its own task
+//     cloneInjectOriginalDex<Variant>, that runs after l8DexDesugarLib / art-profile tasks and right before package<Variant> (package depends on it). Only debug / release exist here.
 //   * dex format 035 / 037 is fine for minSdk 26.
 //   * The task fails the build when the clone dex folder is empty or when the dex output folder cannot be found, so a silent "no clone classes" apk cannot happen.
 // =====================================================================================================================
@@ -142,34 +144,43 @@ val cloneOriginalDexDir = rootProject.file("clonelib-repo/clonelib/decompiled/de
 val cloneDexNameRegex = Regex("classes(\\d*)\\.dex")
 fun cloneDexIndex(name: String): Int = cloneDexNameRegex.matchEntire(name)?.groupValues?.get(1)?.let { if (it.isEmpty()) 1 else it.toInt() } ?: 0
 
-tasks.matching { t ->
-    (t.name.startsWith("mergeDex") || t.name.startsWith("mergeProjectDex")) &&
-        !t.name.contains("AndroidTest") && !t.name.contains("UnitTest")
-}.configureEach {
-    // changing the clone dex re-runs the merge (and keeps the build cache honest)
-    inputs.files(fileTree(cloneOriginalDexDir) { include("classes*.dex") }).withPropertyName("cloneOriginalDex")
-    doLast {
-        val src = (cloneOriginalDexDir.listFiles() ?: emptyArray())
-            .filter { it.isFile && cloneDexNameRegex.matches(it.name) }
-            .sortedBy { cloneDexIndex(it.name) }
-        if (src.isEmpty()) throw GradleException(
-            "No classes*.dex in ${cloneOriginalDexDir.path}. The CI must check out Rizwan-loveme/CloneApp into clonelib-repo/ first (docs/CLONELIB.md)."
-        )
-        val outDir = outputs.files.files.firstOrNull { it.isDirectory && (it.listFiles() ?: emptyArray()).any { f -> cloneDexNameRegex.matches(f.name) } }
-            ?: throw GradleException("cloneInjectOriginalDex: ${name} has no output folder with classes*.dex (outputs: ${outputs.files.files})")
-        // guard: never add the clone dex twice to one folder (an incremental re-run may keep the files of the last run)
-        val have = (outDir.listFiles() ?: emptyArray()).filter { cloneDexNameRegex.matches(it.name) }
-        val first = src.first()
-        if (have.any { it.length() == first.length() && it.readBytes().contentEquals(first.readBytes()) }) {
-            logger.lifecycle("cloneInjectOriginalDex: ${outDir.path} already has the clone dex, nothing to do")
-            return@doLast
+for (variant in listOf("Debug", "Release")) {
+    val inject = tasks.register("cloneInjectOriginalDex$variant") {
+        group = "clone"
+        description = "Adds the original clone dex files to the merged dex folder of $variant, after every task that reads that folder and before package$variant"
+        inputs.files(fileTree(cloneOriginalDexDir) { include("classes*.dex") }).withPropertyName("cloneOriginalDex")
+        // the folder is changed in place, so this task must always run (also after a build-cache hit of the merge task)
+        outputs.upToDateWhen { false }
+        // it needs the merged folder; mergeDex<Variant> (release) or mergeProjectDex<Variant> (debug) writes it
+        dependsOn(tasks.matching { it.name == "mergeDex$variant" || it.name == "mergeProjectDex$variant" })
+        // never before the tasks that read the merged dex folder (L8 desugar library, ART profile tasks)
+        mustRunAfter(tasks.matching { it.name == "l8DexDesugarLib$variant" || (it.name.contains("ArtProfile") && it.name.endsWith(variant)) })
+        doLast {
+            val src = (cloneOriginalDexDir.listFiles() ?: emptyArray())
+                .filter { it.isFile && cloneDexNameRegex.matches(it.name) }
+                .sortedBy { cloneDexIndex(it.name) }
+            if (src.isEmpty()) throw GradleException(
+                "No classes*.dex in ${cloneOriginalDexDir.path}. The CI must check out Rizwan-loveme/CloneApp into clonelib-repo/ first (docs/CLONELIB.md)."
+            )
+            val mergeTask = project.tasks.findByName("mergeDex$variant") ?: project.tasks.findByName("mergeProjectDex$variant")
+                ?: throw GradleException("cloneInjectOriginalDex$variant: no mergeDex$variant / mergeProjectDex$variant task")
+            val outDir = mergeTask.outputs.files.files.firstOrNull { it.isDirectory && (it.listFiles() ?: emptyArray()).any { f -> cloneDexNameRegex.matches(f.name) } }
+                ?: throw GradleException("cloneInjectOriginalDex$variant: ${mergeTask.name} has no output folder with classes*.dex (outputs: ${mergeTask.outputs.files.files})")
+            // guard: never add the clone dex twice to one folder
+            val have = (outDir.listFiles() ?: emptyArray()).filter { cloneDexNameRegex.matches(it.name) }
+            val first = src.first()
+            if (have.any { it.length() == first.length() && it.readBytes().contentEquals(first.readBytes()) }) {
+                logger.lifecycle("cloneInjectOriginalDex$variant: ${outDir.path} already has the clone dex, nothing to do")
+                return@doLast
+            }
+            var next = (have.maxOfOrNull { cloneDexIndex(it.name) } ?: 0) + 1
+            for (f in src) {
+                val target = File(outDir, if (next == 1) "classes.dex" else "classes$next.dex")
+                Files.copy(f.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                next++
+            }
+            logger.lifecycle("cloneInjectOriginalDex$variant: ${src.size} clone dex file(s) added to ${outDir.path} (after the host's ${have.size})")
         }
-        var next = (have.maxOfOrNull { cloneDexIndex(it.name) } ?: 0) + 1
-        for (f in src) {
-            val target = File(outDir, if (next == 1) "classes.dex" else "classes$next.dex")
-            Files.copy(f.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
-            next++
-        }
-        logger.lifecycle("cloneInjectOriginalDex: ${src.size} clone dex file(s) added to ${outDir.path} (after the host's ${have.size})")
     }
+    tasks.matching { it.name == "package$variant" }.configureEach { dependsOn(inject) }
 }

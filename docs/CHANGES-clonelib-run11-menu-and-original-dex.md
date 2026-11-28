@@ -36,3 +36,11 @@ If the log line is missing, the dex folder name of the task differs: send the `:
 ## Run #12 fix (build log)
 `:app` script compilation failed: `Unresolved reference: io` / `nio` (build.gradle.kts 165:31, 166:18). Inside the task lambda the name `java` is the Gradle `java` extension, so
 `java.io.File` / `java.nio.file.Files` did not resolve. Fixed with imports at the top of `app/build.gradle.kts` (`File`, `Files`, `StandardCopyOption`) and the short names in the hook.
+
+## Run #13 fix (second build log)
+Run #12 got past script compilation and the hook ran (`cloneInjectOriginalDex: 5 clone dex file(s) added ... (after the host's 7)`), then
+`:app:l8DexDesugarLibRelease FAILED: Type androidx.profileinstaller.ProfileInstallReceiver is defined multiple times: classes10.dex, classes3.dex`.
+The L8 (core library desugaring) task reads the WHOLE merged dex folder, and the clone dex repeats androidx classes.
+Fix: the copy no longer happens inside `mergeDex<Variant>`. New tasks `cloneInjectOriginalDexRelease` / `...Debug` (app/build.gradle.kts, end): depend on the merge task, run after
+`l8DexDesugarLib<Variant>` and the ART profile tasks, and `package<Variant>` depends on them. So only the packager sees the clone dex.
+Check in the next log: `cloneInjectOriginalDexRelease: 5 clone dex file(s) added` appears AFTER `:app:l8DexDesugarLibRelease`.
