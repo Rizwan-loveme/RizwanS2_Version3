@@ -51,6 +51,7 @@ CloneApp-এর manifest বদলালে: `python3 tools/make_clone_manifest.
 | error | কী করবেন |
 |---|---|
 | `Duplicate class X found in modules` / `Type X is defined multiple times` | X-এর package `clonelib/build.gradle.kts`-এর `hostOwnedPackages`-এ যোগ করুন |
+| `Duplicate class` (`:app:checkReleaseDuplicateClasses`) rhino / webkit / ffmpegkit / mmkv / gson | এই package গুলো `hostOwnedPackages`-এ যোগ করা আছে (run #3)। নতুন X এলে তার package ঐ তালিকায় যোগ করুন |
 | `AAPT: error: resource ... not found` / `public symbol` | সাময়িক `-PcloneUseRes=false` দিয়ে দেখুন res-ই কারণ কিনা |
 | `'$' is not a valid file-based resource name character` (`:clonelib:packageReleaseResources`) | কিছু করতে হবে না: `cloneSanitizeRes` task (`clonelib/build.gradle.kts`) res কপি করে `build/clone-res/`-এ খারাপ নামের ফাইল (যেমন `$avd_show_password__2.xml` → `_avd_show_password__2.xml`) rename করে এবং `@type/name` ও `public.xml`-এর রেফারেন্স ঠিক করে। কোনটা বদলেছে তা build log-এ `clone res: renamed ...` লাইনে দেখা যায়। CloneApp রিপো বদলানো হয় না |
 | `No jar files in ...` | CloneApp checkout ধাপ নেই বা PAT ভুল |

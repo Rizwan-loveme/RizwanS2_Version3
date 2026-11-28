@@ -144,6 +144,11 @@ val hostOwnedPackages = listOf(
     "com/google/protobuf/**",          // :youtube has protobuf-javalite
     "okhttp3/**", "okio/**",           // :youtube / :seal have okhttp 4.12
     "org/jetbrains/**", "org/intellij/**",
+    "org/mozilla/javascript/**",       // :app has rhino 1.8.1 (checkReleaseDuplicateClasses, run #3)
+    "org/chromium/support_lib_boundary/**", // androidx.webkit 1.11.0
+    "com/arthenica/ffmpegkit/**",      // ffmpeg-kit 6.0.LTS (:app / :video)
+    "com/tencent/mmkv/**",             // mmkv 1.3.12 (:seal)
+    "com/google/gson/**",              // gson 2.14.0
     "META-INF/**", "module-info.class", "**/module-info.class"
 )
 
