@@ -232,6 +232,22 @@ val cloneSanitizeRes = tasks.register<CloneSanitizeRes>("cloneSanitizeRes") {
     outDir.set(layout.buildDirectory.dir("clone-res"))
 }
 
+// Run #10: ":app:packageRelease ... Zip file app-release-unsigned.apk already contains entry 'assets/dexopt/baseline.prof', cannot overwrite".
+// The apktool output of the clone has assets/dexopt/baseline.prof + baseline.profm (the clone app's own ART baseline profile); AGP writes the host's own
+// assets/dexopt/baseline.prof(m) into the apk too, and the packager cannot take two files with one name (assets have no pickFirst).
+// The clone's profile only describes the clone's old dex anyway (it is a startup hint for ART, not code), so it is left out of this copy.
+// Everything else in assets/ is copied unchanged.
+val cloneCopyAssets = tasks.register<Sync>("cloneCopyAssets") {
+    group = "clone"
+    description = "Copies CloneApp assets/ to build/clone-assets without dexopt/ (baseline profile clashes with the host's in :app:packageRelease)"
+    from(File(cloneRoot, "assets")) {
+        exclude("dexopt/**")
+    }
+    into(layout.buildDirectory.dir("clone-assets"))
+}
+// same reason as cloneSanitizeRes: AGP does not follow a dependency that hides behind assets.srcDir(provider)
+tasks.matching { it.name != "cloneCopyAssets" && it.name.contains("Assets") }.configureEach { dependsOn(cloneCopyAssets) }
+
 android {
     // R of the clone app lives in this package. The dex2jar classes carry the old numeric ids; res/values/public.xml (apktool) pins the same ids.
     namespace = "com.pengyou.cloneapp"
@@ -243,7 +259,8 @@ android {
 
     sourceSets["main"].apply {
         jniLibs.srcDir(File(cloneRoot, "lib"))
-        assets.srcDir(File(cloneRoot, "assets"))
+        // assets come from a filtered copy (cloneCopyAssets): the clone's assets/dexopt/baseline.prof(m) are dropped, see cloneCopyAssets
+        assets.srcDir(cloneCopyAssets.map { it.destinationDir })
         // res comes from the sanitized copy (cloneSanitizeRes), not straight from CloneApp
         if (useRes) res.srcDir(cloneSanitizeRes.flatMap { it.outDir })
         // manifest: src/main/AndroidManifest.xml (default location, generated file)
