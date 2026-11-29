@@ -1821,3 +1821,9 @@ Nothing of the Win11 theme was changed in this step. No Android SDK, Gradle, `ja
 - **Name clash in commands**: upstream already has a `theme` command (its own colour themes, `ThemeManager`). The launcher-theme switch command therefore needs another name (decided in step 10).
 - **Theme routing design**: only `MainActivity` keeps the HOME filter and forwards to the terminal screen when the saved theme is TERMINAL. Enabling / disabling HOME components at run time is not used, because it can reset the user's default-launcher choice.
 - **Still to check in step 7 / 8** (not read in step 1): where TUI keeps its config (`Tuils.getFolder()`), its `Application` / static-context use, and how it behaves with `targetSdk = 28` of `:app`.
+
+
+## Debug log + crash screen
+
+If the app opens white and closes, no PC / adb is needed any more: a crash opens an on-screen report (own process `:crash`), the second launcher icon **"RizwanS2 Log"** shows the logs without starting the main app,
+and **Save ALL** writes everything into one `.txt` in Downloads. Details: `docs/DEBUG-LOG.md` (`CrashLog.kt`, `CrashActivity.kt`, `AppLog.kt`, `App.kt`).

@@ -101,6 +101,29 @@
             android:exported="false"
             android:label="Debug log" />
 
+        <!-- Crash / debug screen. Own process (":crash") so it can open while the main process is dead; App.kt starts no engine in that process.
+             Opened by the crash handler, at the next start after a native crash / ANR, and by hand from the second launcher icon below. -->
+        <activity
+            android:name=".CrashActivity"
+            android:process=":crash"
+            android:exported="false"
+            android:taskAffinity="${applicationId}.crashlog"
+            android:excludeFromRecents="true"
+            android:label="Debug log"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+        <!-- Second launcher icon "RizwanS2 Log": opens the log screen even when the main app closes at once. Remove this alias to hide the icon. -->
+        <activity-alias
+            android:name=".LogViewerLauncher"
+            android:targetActivity=".CrashActivity"
+            android:exported="true"
+            android:label="RizwanS2 Log"
+            android:icon="@mipmap/ic_launcher">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
         <!-- Windows-style Quick Settings and Notification Center -->
         <activity
             android:name=".QuickControlsActivity"
