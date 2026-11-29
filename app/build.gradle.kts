@@ -259,3 +259,79 @@ for (variant in listOf("Debug", "Release")) {
         }
     }
 }
+
+// Clone App resource ids (run #14, logcat of the installed apk):
+//   java.lang.NullPointerException: Missing required view with ID: ...:id/force_opacity_for_offscreen_keys_toggle   (com.pengyou.cloneapp.SplashActivity, binding b8.a)
+// The ORIGINAL clone dex has the old numbers baked in (layout activity_splash_activity = 0x7f0d0062, id iv_loading = 0x7f0a01ff, iv_splash_logo = 0x7f0a0239 ...).
+// clonelib's values/public.xml lists them with id="0x7f..", but Gradle's resource merger drops the id attribute of <public>, so aapt2 numbered everything freshly and 0x7f0a01ff
+// became :j2me's id/force_opacity_for_offscreen_keys_toggle. Fix: aapt2 gets the same numbers through --stable-ids.
+//   cloneStableIds       writes build/clone-stable-ids.txt ("<namespace>:type/name = 0xID") from :clonelib's sanitized values/public.xml (build/clone-res, so renamed resources match)
+//   androidResources     passes "--stable-ids <that file>" to aapt2 link (process<Variant>Resources depends on cloneStableIds)
+//   cloneVerifyIds       after process<Variant>Resources, compares the ids of the app's R.txt with that file; a difference FAILS the build (no more "build ok, crash at start")
+val cloneStableIdsFile = layout.buildDirectory.file("clone-stable-ids.txt")
+val cloneStableIds = tasks.register("cloneStableIds") {
+    group = "clone"
+    description = "Writes aapt2 --stable-ids lines (clone resource name = old id) from :clonelib build/clone-res/values/public.xml"
+    dependsOn(":clonelib:cloneSanitizeRes")
+    val publicXml = project(":clonelib").layout.buildDirectory.file("clone-res/values/public.xml")
+    val outFile = cloneStableIdsFile
+    val pkg = android.namespace ?: "com.srizwan.win11"
+    inputs.files(publicXml)
+    inputs.property("namespace", pkg)
+    outputs.file(outFile)
+    doLast {
+        val src = publicXml.get().asFile
+        if (!src.isFile) throw GradleException("cloneStableIds: ${src.path} does not exist (:clonelib:cloneSanitizeRes did not produce values/public.xml)")
+        val rx = Regex("<public\\s+type=\"([a-z]+)\"\\s+name=\"([^\"]+)\"\\s+id=\"0x([0-9a-fA-F]+)\"")
+        val lines = LinkedHashMap<String, String>()
+        for (m in rx.findAll(src.readText())) {
+            val key = m.groupValues[1] + "/" + m.groupValues[2]
+            lines[key] = pkg + ":" + key + " = 0x" + m.groupValues[3].lowercase()
+        }
+        if (lines.isEmpty()) throw GradleException("cloneStableIds: no <public ... id=...> entry in ${src.path}")
+        val out = outFile.get().asFile
+        out.parentFile.mkdirs()
+        out.writeText(lines.values.joinToString("\n") + "\n")
+        logger.lifecycle("cloneStableIds: ${lines.size} clone resource ids pinned for aapt2 (--stable-ids ${out.name}, package $pkg)")
+    }
+}
+
+android {
+    androidResources {
+        additionalParameters.addAll(listOf("--stable-ids", cloneStableIdsFile.get().asFile.absolutePath))
+    }
+}
+
+for (variant in listOf("Debug", "Release")) {
+    tasks.matching { it.name == "process${variant}Resources" }.configureEach {
+        dependsOn(cloneStableIds)
+        doLast {
+            val ids = cloneStableIdsFile.get().asFile
+            val wanted = HashMap<String, String>() // "type/name" -> "0x7f..."
+            for (l in ids.readLines()) {
+                val p = l.split(" = ")
+                if (p.size == 2) wanted[p[0].substringAfter(":")] = p[1].trim()
+            }
+            val symDir = layout.buildDirectory.get().asFile.resolve("intermediates/runtime_symbol_list/" + variant.replaceFirstChar { it.lowercase() })
+            val rTxt = if (symDir.isDirectory) symDir.walkTopDown().firstOrNull { it.isFile && it.name == "R.txt" } else null
+            if (rTxt == null) {
+                logger.lifecycle("cloneVerifyIds$variant: WARNING no R.txt under ${symDir.path}, the final ids were not checked")
+                return@doLast
+            }
+            var checked = 0
+            val wrong = ArrayList<String>()
+            for (l in rTxt.readLines()) {
+                val p = l.split(" ")
+                if (p.size != 4 || p[0] != "int") continue
+                val exp = wanted[p[1] + "/" + p[2]] ?: continue
+                checked++
+                if (!p[3].equals(exp, ignoreCase = true)) wrong.add(p[1] + "/" + p[2] + " is " + p[3] + ", the clone code expects " + exp)
+            }
+            if (wrong.isNotEmpty()) {
+                throw GradleException("cloneVerifyIds$variant: ${wrong.size} of $checked clone resources got another id than the clone dex expects, e.g.\n  " +
+                    wrong.take(10).joinToString("\n  ") + "\nThe clone screens would crash (\"Missing required view with ID\"). Check that --stable-ids reached aapt2 (build/clone-stable-ids.txt).")
+            }
+            logger.lifecycle("cloneVerifyIds$variant: $checked clone resource ids have the number the clone dex expects - ok")
+        }
+    }
+}

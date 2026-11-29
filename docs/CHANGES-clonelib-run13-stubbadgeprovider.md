@@ -13,3 +13,7 @@ Not built or run here (no Gradle / SDK / phone).
 `e: app/build.gradle.kts:222:32 Unresolved reference: net`, `223:22 Unresolved reference: nio`, `223:96 Cannot infer a type for this parameter`.
 Cause: in a Gradle Kotlin script `java.net.URI` / `java.nio.file...` is read as the `java` extension. Fix: `import java.net.URI`, `java.nio.file.FileSystems`, `java.nio.file.Path` at the top of the file and the short names in the `cloneVerify<Variant>` hook. Nothing else changed.
 
+## Run #14 (logcat): `SplashActivity` NullPointerException "Missing required view with ID"
+Cause: the clone dex has the old resource numbers; Gradle drops the `id` of `<public>`, so aapt2 renumbered (0x7f0a01ff became `:j2me` id/force_opacity_for_offscreen_keys_toggle).
+Changed: `app/build.gradle.kts` only (appended: `cloneStableIds`, `--stable-ids` via `androidResources.additionalParameters`, `cloneVerifyIds<Variant>`), plus `README.md` and `docs/CLONELIB.md` notes. Not built or run here.
+

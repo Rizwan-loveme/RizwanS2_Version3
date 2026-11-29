@@ -77,3 +77,12 @@ CloneApp-এর manifest বদলালে: `python3 tools/make_clone_manifest.
 - CI log-এ দেখুন: `cloneInjectOriginalDexRelease:` ও `cloneVerifyRelease:`। `WARNING ... had no clone classes` দেখালে injection task ঠিক করতে হবে।
 - আমি build/run করে দেখিনি।
 
+## Run #14 (logcat): `SplashActivity` - `Missing required view with ID` (resource id মিলছে না)
+
+- লক্ষণ: app চালু হয় (`Application.onCreate finished`), কিন্তু clone-এর প্রথম screen `com.pengyou.cloneapp.SplashActivity`-তে crash: `NullPointerException: Missing required view with ID: ...:id/force_opacity_for_offscreen_keys_toggle` (এটা `:j2me`-র id)।
+- কারণ: clone-এর original dex-এ পুরনো resource নম্বর বসানো (layout `activity_splash_activity` = `0x7f0d0062`, `iv_loading` = `0x7f0a01ff` ...)। `public.xml`-এ নম্বরগুলো আছে, কিন্তু Gradle resource merge-এ `<public>`-এর `id` বাদ যায়, aapt2 নতুন নম্বর দেয়।
+- সমাধান (`app/build.gradle.kts`-এর শেষে): `cloneStableIds` task `build/clone-stable-ids.txt` বানায় (৬৩৬৮ লাইন), `--stable-ids` দিয়ে aapt2-কে দেওয়া হয়, `cloneVerifyIds<Variant>` build-এর পর `R.txt`-র নম্বর মিলিয়ে দেখে; না মিললে build fail।
+- CI log-এ দেখুন: `cloneStableIds:` ও `cloneVerifyIds<Variant>:`।
+- আলাদা, fatal নয়: `Seal init failed` (`libmmkv.so`: Bad JNI version -4, `SealInit.init`)।
+- আমি build/run করে দেখিনি।
+

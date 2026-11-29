@@ -237,6 +237,19 @@ did not reach the APK that was installed. Nothing proved before that `cloneInjec
   If the CI log shows `WARNING ... had no clone classes after packageRelease`, the injection task is the part to fix next.
 - Build fix (run #13b): the first version of the hook did not compile (`Unresolved reference: net / nio` at `app/build.gradle.kts` 222-223, because `java.net...` is read as the `java` extension in a Gradle Kotlin script). `URI`, `FileSystems`, `Path` are imported at the top of the file now.
 
+### Clone App crash fix (logcat run #14): `Missing required view with ID` in `com.pengyou.cloneapp.SplashActivity`
+
+After the run #13 fix the app starts (`Application.onCreate finished`), but the clone's first screen crashes:
+`NullPointerException: Missing required view with ID: com.konasl.nagad:id/force_opacity_for_offscreen_keys_toggle` (binding `b8.a`, called from `SplashActivity.q`).
+- Cause: the ORIGINAL clone dex has the old resource numbers baked in (layout `activity_splash_activity` = `0x7f0d0062`, ids `iv_loading` = `0x7f0a01ff`, `iv_splash_logo` = `0x7f0a0239`, `loading_progress` = `0x7f0a035b` ...).
+  `clonelib` res has `values/public.xml` with those numbers, but the Gradle resource merger drops the `id` attribute of `<public>`, so aapt2 numbered everything freshly and `0x7f0a01ff` became `:j2me`'s `id/force_opacity_for_offscreen_keys_toggle`.
+- **`app/build.gradle.kts`, appended at the end** (nothing else changed): `cloneStableIds` writes `build/clone-stable-ids.txt` (`<namespace>:type/name = 0xID`, 6368 lines) from `:clonelib`'s sanitized `build/clone-res/values/public.xml`;
+  `android { androidResources { additionalParameters ... "--stable-ids" ... } }` gives it to aapt2 link; `cloneVerifyIds<Variant>` (after `process<Variant>Resources`) compares the ids of the app's `R.txt` with that file and FAILS the build on a difference.
+  Log lines to look for: `cloneStableIds:` and `cloneVerifyIds<Variant>:`.
+- Checked here: the 6368 entries of CloneApp's `public.xml` have no duplicate id or name, and each resource type has exactly one type byte (what aapt2 requires of stable ids). Not built or run here (no Gradle / SDK / phone).
+- Not part of this fix (seen in the same logcat, not fatal): `E/App: Seal init failed ... UnsatisfiedLinkError: Bad JNI version returned from JNI_OnLoad in .../lib/arm64/libmmkv.so: -4` (`SealInit.init`, `App.kt:117`, caught, the app keeps running).
+- Next crash candidates once the splash screen opens: clone's `BLYApplication` does not run (see docs/CLONELIB.md, "known limits").
+
 
 ### Popup controls, controller buttons, title overlap (v2.5.3) — `:video` and `:youtube`
 
