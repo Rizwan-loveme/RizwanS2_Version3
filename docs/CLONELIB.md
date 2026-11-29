@@ -68,3 +68,12 @@ CloneApp-এর manifest বদলালে: `python3 tools/make_clone_manifest.
 - clone-এর `BLYApplication` চলে না। এটাই runtime crash-এর সবচেয়ে সম্ভাব্য কারণ।
 - resource id: dex-এ পুরনো সংখ্যা বসানো, `res/values/public.xml` সেগুলো ধরে রাখার চেষ্টা করে। না মিললে resource-নির্ভর screen crash করবে।
 - host-এ আগে থেকেই BlackBox engine (`:Bcore`) আছে, clone-এর নিজের hooking engine (`libchaos.so`, pine) একই process-এ চললে সংঘাত হতে পারে।
+
+## Run #13: `StubBadgeProvider` ClassNotFoundException (app শুরুতেই crash)
+
+- কারণ: `clonelib/src/main/AndroidManifest.xml`-এ `com.bly.chaos.plugin.hook.android.content.provider.StubBadgeProvider` declare করা আছে (provider app শুরুতেই load হয়), class-টা CloneApp-এর `decompiled/dex/classes.dex`-এ আছে, কিন্তু install করা APK-র dex-এ ছিল না।
+- `app/build.gradle.kts`-এর শেষে `cloneVerify<Variant>`: `package<Variant>`-এর পর APK খুলে দেখে। class না থাকলে (unsigned release) clone dex APK-তে সরাসরি যোগ করে আবার check করে; signed (debug) বা তবুও না থাকলে build fail।
+- `UltimateBuild.yml`-এ নতুন step "Check Clone App classes in the APK": manifest-এর ৫৫টি `com.bly.*` provider APK-র dex-এ না থাকলে run বন্ধ। অন্য component না থাকলে শুধু warning (`InappBillingServiceStub` original dex-এও নেই)।
+- CI log-এ দেখুন: `cloneInjectOriginalDexRelease:` ও `cloneVerifyRelease:`। `WARNING ... had no clone classes` দেখালে injection task ঠিক করতে হবে।
+- আমি build/run করে দেখিনি।
+

@@ -184,3 +184,74 @@ for (variant in listOf("Debug", "Release")) {
     }
     tasks.matching { it.name == "package$variant" }.configureEach { dependsOn(inject) }
 }
+
+// Clone App classes, safety net (run #13: the installed apk crashed at start with
+//   ClassNotFoundException: com.bly.chaos.plugin.hook.android.content.provider.StubBadgeProvider  (declared in :clonelib's manifest, the class is in CloneApp's classes.dex)).
+// cloneInjectOriginalDex<Variant> above should put the clone dex into the apk, but nothing proved that it really did. This hook runs right AFTER package<Variant> and looks INSIDE the finished apk:
+//   * some classes*.dex of the apk contains the probe class  -> fine, only a log line.
+//   * no dex has it and the apk is unsigned (release as built by CI, signing happens later in the workflow) -> the clone dex files are added to the apk as classesN+1.dex ... right here,
+//     then the apk is checked again.
+//   * no dex has it and the apk is already signed (debug) -> the build FAILS with a clear message (changing a signed apk would break its signature).
+//   * still missing after the repair -> the build FAILS. A "build ok, crash at start" apk can no longer come out of this project.
+val cloneProbeClass = "Lcom/bly/chaos/plugin/hook/android/content/provider/StubBadgeProvider;".toByteArray(Charsets.ISO_8859_1)
+
+fun cloneBytesContain(hay: ByteArray, needle: ByteArray): Boolean {
+    if (needle.isEmpty() || hay.size < needle.size) return false
+    val first = needle[0]
+    var i = 0
+    val last = hay.size - needle.size
+    while (i <= last) {
+        if (hay[i] == first) {
+            var j = 1
+            while (j < needle.size && hay[i + j] == needle[j]) j++
+            if (j == needle.size) return true
+        }
+        i++
+    }
+    return false
+}
+
+for (variant in listOf("Debug", "Release")) {
+    tasks.matching { it.name == "package$variant" }.configureEach {
+        doLast {
+            val apks = outputs.files.files.flatMap { f ->
+                if (f.isDirectory) f.walkTopDown().filter { it.isFile && it.name.endsWith(".apk") }.toList() else listOf(f)
+            }.filter { it.isFile && it.name.endsWith(".apk") }
+            if (apks.isEmpty()) throw GradleException("cloneVerify$variant: package$variant produced no .apk (outputs: ${outputs.files.files})")
+            for (apk in apks) {
+                val uri = java.net.URI.create("jar:" + apk.toURI())
+                java.nio.file.FileSystems.newFileSystem(uri, mapOf("create" to "false")).use { fs ->
+                    fun apkDex(): List<java.nio.file.Path> = Files.list(fs.getPath("/")).use { s ->
+                        s.filter { cloneDexNameRegex.matches(it.fileName.toString()) }.toList()
+                    }.sortedBy { cloneDexIndex(it.fileName.toString()) }
+                    fun hasProbe(): Boolean = apkDex().any { cloneBytesContain(Files.readAllBytes(it), cloneProbeClass) }
+
+                    if (hasProbe()) {
+                        logger.lifecycle("cloneVerify$variant: ${apk.name} has the clone classes (${apkDex().size} dex files) - ok")
+                        return@use
+                    }
+                    val signed = Files.exists(fs.getPath("/META-INF")) && Files.list(fs.getPath("/META-INF")).use { s ->
+                        s.anyMatch { val n = it.fileName.toString().uppercase(); n.endsWith(".RSA") || n.endsWith(".DSA") || n.endsWith(".EC") || n.endsWith(".SF") }
+                    }
+                    if (signed) {
+                        throw GradleException("cloneVerify$variant: ${apk.name} is signed and none of its ${apkDex().size} dex files has StubBadgeProvider, so the clone dex was not injected. " +
+                            "Build release (assembleRelease, unsigned) or check cloneInjectOriginalDex$variant in the log.")
+                    }
+                    val src = (cloneOriginalDexDir.listFiles() ?: emptyArray())
+                        .filter { it.isFile && cloneDexNameRegex.matches(it.name) }
+                        .sortedBy { cloneDexIndex(it.name) }
+                    if (src.isEmpty()) throw GradleException("cloneVerify$variant: no classes*.dex in ${cloneOriginalDexDir.path}, cannot repair ${apk.name}")
+                    var next = (apkDex().maxOfOrNull { cloneDexIndex(it.fileName.toString()) } ?: 0) + 1
+                    logger.lifecycle("cloneVerify$variant: WARNING ${apk.name} had no clone classes after package$variant; adding ${src.size} clone dex file(s) from classes${next}.dex")
+                    for (f in src) {
+                        val name = if (next == 1) "classes.dex" else "classes$next.dex"
+                        Files.copy(f.toPath(), fs.getPath("/$name"), StandardCopyOption.REPLACE_EXISTING)
+                        next++
+                    }
+                    if (!hasProbe()) throw GradleException("cloneVerify$variant: ${apk.name} still has no StubBadgeProvider after the repair; the CloneApp dex does not contain it")
+                    logger.lifecycle("cloneVerify$variant: repaired ${apk.name}, now ${apkDex().size} dex files")
+                }
+            }
+        }
+    }
+}

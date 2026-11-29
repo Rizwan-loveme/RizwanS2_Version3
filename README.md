@@ -221,6 +221,22 @@ Gradle build was **not** run; build once on your side with `./gradlew :app:assem
 `build.gradle.kts` forces one coroutines version (1.8.1) for all modules, and `:video` declares
 `kotlinx-coroutines-android:1.8.1` explicitly. No source code changed. Version 2.5.3 (code 120).
 
+### Clone App crash fix (CI run #13): `StubBadgeProvider` ClassNotFoundException
+
+The installed APK crashed at process start: `Unable to get provider com.bly.chaos.plugin.hook.android.content.provider.StubBadgeProvider: ClassNotFoundException ... base.apk`
+(TECNO KN3, Android 15). The provider is declared in `clonelib/src/main/AndroidManifest.xml` (line 395) and the class exists in CloneApp's `decompiled/dex/classes.dex`, so the clone dex
+did not reach the APK that was installed. Nothing proved before that `cloneInjectOriginalDex<Variant>` really put it in.
+- **`app/build.gradle.kts`, hook `cloneVerify<Variant>`** (appended at the end of the file, nothing else changed): runs right after `package<Variant>`, opens the finished APK and looks for the probe class
+  in its `classes*.dex`. Found = log line. Missing + unsigned APK (release as built by CI) = the clone dex files are added to the APK as `classesN+1.dex ...` and checked again. Missing + signed APK (debug) or
+  still missing after the repair = the build fails with a message.
+- **`.github/workflows/UltimateBuild.yml`, new step "Check Clone App classes in the APK"** (after "Locate Unsigned APK"): second, independent check on the file that is signed and uploaded. Every `com.bly.*`
+  provider in the clone manifest (55, `StubBadgeProvider` included) must exist in an APK dex, otherwise the run stops. Other components (service / activity / receiver) only give a warning:
+  `com.bly.chaos.plugin.stub.service.InappBillingServiceStub` is declared in the manifest but is not in the original clone dex either (it is only loaded when something starts that service).
+- Not changed on purpose: the manifest, the clone dex, the injection task, the package-rename step. Log lines to look for in the CI log: `cloneInjectOriginalDexRelease:` and `cloneVerifyRelease:`.
+- Not verified here: no Gradle / SDK / GitHub / phone, so the hook and the CI step were checked only by reading and by running the check logic against the real CloneApp dex (all 55 providers found).
+  If the CI log shows `WARNING ... had no clone classes after packageRelease`, the injection task is the part to fix next.
+
+
 ### Popup controls, controller buttons, title overlap (v2.5.3) — `:video` and `:youtube`
 
 **Popup window (`FloatingPlayer`, both modules)**
