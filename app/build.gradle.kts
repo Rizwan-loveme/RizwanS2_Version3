@@ -1,5 +1,8 @@
 import java.io.File
+import java.net.URI
+import java.nio.file.FileSystems
 import java.nio.file.Files
+import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 
 plugins {
@@ -193,6 +196,7 @@ for (variant in listOf("Debug", "Release")) {
 //     then the apk is checked again.
 //   * no dex has it and the apk is already signed (debug) -> the build FAILS with a clear message (changing a signed apk would break its signature).
 //   * still missing after the repair -> the build FAILS. A "build ok, crash at start" apk can no longer come out of this project.
+// (Build error of run #13b: inside a Gradle Kotlin script "java.net.URI" / "java.nio..." is read as the `java` extension -> "Unresolved reference: net / nio", so these classes are imported at the top of the file.)
 val cloneProbeClass = "Lcom/bly/chaos/plugin/hook/android/content/provider/StubBadgeProvider;".toByteArray(Charsets.ISO_8859_1)
 
 fun cloneBytesContain(hay: ByteArray, needle: ByteArray): Boolean {
@@ -219,9 +223,9 @@ for (variant in listOf("Debug", "Release")) {
             }.filter { it.isFile && it.name.endsWith(".apk") }
             if (apks.isEmpty()) throw GradleException("cloneVerify$variant: package$variant produced no .apk (outputs: ${outputs.files.files})")
             for (apk in apks) {
-                val uri = java.net.URI.create("jar:" + apk.toURI())
-                java.nio.file.FileSystems.newFileSystem(uri, mapOf("create" to "false")).use { fs ->
-                    fun apkDex(): List<java.nio.file.Path> = Files.list(fs.getPath("/")).use { s ->
+                val uri = URI.create("jar:" + apk.toURI())
+                FileSystems.newFileSystem(uri, mapOf("create" to "false")).use { fs ->
+                    fun apkDex(): List<Path> = Files.list(fs.getPath("/")).use { s ->
                         s.filter { cloneDexNameRegex.matches(it.fileName.toString()) }.toList()
                     }.sortedBy { cloneDexIndex(it.fileName.toString()) }
                     fun hasProbe(): Boolean = apkDex().any { cloneBytesContain(Files.readAllBytes(it), cloneProbeClass) }

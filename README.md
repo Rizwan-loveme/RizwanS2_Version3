@@ -235,6 +235,7 @@ did not reach the APK that was installed. Nothing proved before that `cloneInjec
 - Not changed on purpose: the manifest, the clone dex, the injection task, the package-rename step. Log lines to look for in the CI log: `cloneInjectOriginalDexRelease:` and `cloneVerifyRelease:`.
 - Not verified here: no Gradle / SDK / GitHub / phone, so the hook and the CI step were checked only by reading and by running the check logic against the real CloneApp dex (all 55 providers found).
   If the CI log shows `WARNING ... had no clone classes after packageRelease`, the injection task is the part to fix next.
+- Build fix (run #13b): the first version of the hook did not compile (`Unresolved reference: net / nio` at `app/build.gradle.kts` 222-223, because `java.net...` is read as the `java` extension in a Gradle Kotlin script). `URI`, `FileSystems`, `Path` are imported at the top of the file now.
 
 
 ### Popup controls, controller buttons, title overlap (v2.5.3) — `:video` and `:youtube`

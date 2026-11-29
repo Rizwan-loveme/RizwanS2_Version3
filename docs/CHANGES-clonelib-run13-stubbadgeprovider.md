@@ -8,3 +8,8 @@ Changed files (nothing else):
 - `README.md`, `docs/CLONELIB.md`: notes.
 
 Not built or run here (no Gradle / SDK / phone).
+
+## Build fix (run #13b): `app/build.gradle.kts` did not compile
+`e: app/build.gradle.kts:222:32 Unresolved reference: net`, `223:22 Unresolved reference: nio`, `223:96 Cannot infer a type for this parameter`.
+Cause: in a Gradle Kotlin script `java.net.URI` / `java.nio.file...` is read as the `java` extension. Fix: `import java.net.URI`, `java.nio.file.FileSystems`, `java.nio.file.Path` at the top of the file and the short names in the `cloneVerify<Variant>` hook. Nothing else changed.
+
