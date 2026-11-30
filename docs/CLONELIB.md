@@ -86,3 +86,10 @@ CloneApp-এর manifest বদলালে: `python3 tools/make_clone_manifest.
 - আলাদা, fatal নয়: `Seal init failed` (`libmmkv.so`: Bad JNI version -4, `SealInit.init`)।
 - আমি build/run করে দেখিনি।
 
+## Run #14 (চলছে): `SplashActivity`/`BaseActivity` - `NoSuchMethodError` (fix করিনি)
+
+- `BaseActivity.onCreate` `getOnBackPressedDispatcher()` call করে, যেটার return type আসল nagad build নিজেই `androidx.activity.a`-তে rename করে রেখেছে।
+- host-এর নিজের real (rename-না-করা) `androidx.activity.ComponentActivity` জেতে - **ইচ্ছাকৃতভাবে** (দেখুন `app/build.gradle.kts`-এর run #11/#12 comment): YouTube/Video/Gallery/file-picker/PPSSPP এই একই real API ব্যবহার করে। উল্টো করলে ওগুলো ভাঙবে।
+- আমার কাছে dex bytecode edit করার tool নেই, তাই এই crash **ঠিক করিনি**। শুধু একটা non-blocking report যোগ করেছি (`cloneCheckOverlap<Variant>`, `app/build.gradle.kts`-এর শেষে): clone আর host-এর dex-এ common androidx/kotlin/material class-গুলো `build/clone-overlap-<Variant>.txt`-এ লেখে।
+- বিস্তারিত ও বাকি option: README.md-এ "Logcat run #14 continued" অংশ দেখুন।
+

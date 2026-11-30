@@ -250,6 +250,21 @@ After the run #13 fix the app starts (`Application.onCreate finished`), but the 
 - Not part of this fix (seen in the same logcat, not fatal): `E/App: Seal init failed ... UnsatisfiedLinkError: Bad JNI version returned from JNI_OnLoad in .../lib/arm64/libmmkv.so: -4` (`SealInit.init`, `App.kt:117`, caught, the app keeps running).
 - Next crash candidates once the splash screen opens: clone's `BLYApplication` does not run (see docs/CLONELIB.md, "known limits").
 
+### Logcat run #14 continued: `NoSuchMethodError` in `SplashActivity` / `BaseActivity` - NOT fixed, read before trying to fix it yourself
+
+`com.pengyou.cloneapp.BaseActivity.onCreate` calls `ComponentActivity.getOnBackPressedDispatcher()` expecting a return type the ORIGINAL nagad build itself renamed to `androidx.activity.a`
+(its own R8 run). `app/build.gradle.kts` (the existing `cloneInjectOriginalDex<Variant>` task, run #11/#12) keeps the HOST's own real, un-renamed `androidx.activity.ComponentActivity` winning
+for every class both sides define - **on purpose**, because `YouTube`, `Video`, `Gallery`, the file-picker and `PPSSPP` activities in this project all call the same real dispatcher API by its
+real name. Making the clone's copy win instead would fix this one call site and break every one of those screens the same way, in reverse.
+I found no way to fix only this one call site without editing compiled dex bytecode (no dex editor/smali tool is available in this environment), so **I have not changed this**.
+What I added instead, appended to `app/build.gradle.kts`, right after `cloneInjectOriginalDex<Variant>`, is a non-blocking report, `cloneCheckOverlap<Variant>`: it lists every
+`androidx` / `kotlin` / `kotlinx` / `com.google.android.material` class name the clone dex and the host's own compiled dex both define, written to `build/clone-overlap-<Variant>.txt`
+(398 such type references exist in the clone dex; the file lists which of them the host's compiled dex also defines - CI only has the host dex after a real build, so this report
+only exists after a CI run, not in this zip). It changes nothing and never fails the build; it only gives a traceable list the next time a screen crashes like this one.
+Real options from here, in case you want to pursue one: (1) accept that `SplashActivity` cannot start this way and find the clone's non-back-press entry point if it has one,
+(2) get a real dex editor into the build (e.g. baksmali/smali) so only `BaseActivity`'s one call site is rewritten to the real method name, (3) build the clone as a genuinely
+separate installed package (own classloader, own dex, no sharing with the host at all) - a much bigger change to how `:app`/`:Bcore` package and launch it.
+
 
 ### Popup controls, controller buttons, title overlap (v2.5.3) — `:video` and `:youtube`
 

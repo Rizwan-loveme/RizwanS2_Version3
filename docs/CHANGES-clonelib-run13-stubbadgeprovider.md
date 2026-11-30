@@ -17,3 +17,8 @@ Cause: in a Gradle Kotlin script `java.net.URI` / `java.nio.file...` is read as 
 Cause: the clone dex has the old resource numbers; Gradle drops the `id` of `<public>`, so aapt2 renumbered (0x7f0a01ff became `:j2me` id/force_opacity_for_offscreen_keys_toggle).
 Changed: `app/build.gradle.kts` only (appended: `cloneStableIds`, `--stable-ids` via `androidResources.additionalParameters`, `cloneVerifyIds<Variant>`), plus `README.md` and `docs/CLONELIB.md` notes. Not built or run here.
 
+## Run #14 continued: NOT fixed - `NoSuchMethodError` in SplashActivity/BaseActivity
+Confirmed cause (see README.md for the full writeup): the host deliberately keeps its own real androidx.activity.ComponentActivity (YouTube/Video/Gallery/file-picker/PPSSPP depend on it by its
+real name), so the clone's call site expecting its own R8-renamed `androidx.activity.a` return type fails. No dex editor is available here to patch only that one call site, so this is
+not fixed. Added only: a non-blocking report task `cloneCheckOverlap<Variant>` in `app/build.gradle.kts` (writes `build/clone-overlap-<Variant>.txt`, never fails the build).
+

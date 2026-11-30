@@ -335,3 +335,47 @@ for (variant in listOf("Debug", "Release")) {
         }
     }
 }
+
+// Clone/host class overlap report (run #14 continued): logcat showed
+//   NoSuchMethodError: No virtual method getOnBackPressedDispatcher()Landroidx/activity/a; in class Landroidx.activity.ComponentActivity
+//   at com.pengyou.cloneapp.BaseActivity.onCreate (SplashActivity screen)
+// Cause, confirmed by reading this file's own run #11/#12 comments above: cloneInjectOriginalDex<Variant> keeps the HOST's own compiled classes first on purpose
+// ("every class that both sides have ... is the HOST's version"), so :app's own real, unminified androidx.activity.ComponentActivity is used everywhere, including by
+// the clone's BaseActivity. The ORIGINAL nagad build renamed ComponentActivity's own OnBackPressedDispatcher type to "androidx.activity.a" (its own R8 run), so the
+// clone's call site asks for a method returning "androidx.activity.a" that the host's real (un-renamed) class does not have. This project's host code calls the SAME
+// real dispatcher API directly (YouTube, Video, Gallery, file-picker and PPSSPP activities all use addCallback / OnBackPressedDispatcher by its real name), so making
+// the clone's copy win instead would break every one of those screens the same way, in reverse - NOT done here.
+// I have not found a way to fix this one call site without editing compiled dex bytecode (no such tool in this environment), so this task only REPORTS the risk:
+// it lists every androidx / kotlin / material / google clone class name that the host's own merged dex ALSO defines, so a crash like this one can be traced to a
+// specific overlapping class before it reaches a phone, instead of only showing up as a runtime NoSuchMethodError / NoClassDefFoundError. It never fails the build.
+for (variant in listOf("Debug", "Release")) {
+    tasks.matching { it.name == "cloneInjectOriginalDex$variant" }.configureEach {
+        doLast {
+            val typeNameRegex = Regex("L((?:androidx|kotlin|kotlinx|com/google/android/material)/[A-Za-z0-9_$/]+);")
+            fun typesIn(f: File): Set<String> {
+                val bytes = f.readBytes()
+                val text = String(bytes, Charsets.ISO_8859_1)
+                return typeNameRegex.findAll(text).map { it.groupValues[1].replace('/', '.') }.toSet()
+            }
+            val cloneTypes = (cloneOriginalDexDir.listFiles() ?: emptyArray())
+                .filter { it.isFile && cloneDexNameRegex.matches(it.name) }
+                .flatMap { typesIn(it) }.toSet()
+            val mergeTask = project.tasks.findByName("mergeDex$variant") ?: project.tasks.findByName("mergeProjectDex$variant")
+            val outDir = mergeTask?.outputs?.files?.files?.firstOrNull { it.isDirectory }
+            val hostFiles = (outDir?.listFiles() ?: emptyArray()).filter { cloneDexNameRegex.matches(it.name) }
+            if (hostFiles.isEmpty() || cloneTypes.isEmpty()) {
+                logger.lifecycle("cloneCheckOverlap$variant: skipped (no host dex folder yet or no clone types found)")
+                return@doLast
+            }
+            val hostTypes = hostFiles.flatMap { typesIn(it) }.toSet()
+            val overlap = cloneTypes.intersect(hostTypes).sorted()
+            val reportFile = layout.buildDirectory.get().asFile.resolve("clone-overlap-$variant.txt")
+            reportFile.parentFile.mkdirs()
+            reportFile.writeText(
+                "androidx/kotlin/kotlinx/material classes present in BOTH the clone dex and the host's own compiled dex (${overlap.size} of ${cloneTypes.size} clone library types):\n" +
+                    overlap.joinToString("\n")
+            )
+            logger.lifecycle("cloneCheckOverlap$variant: ${overlap.size} overlapping library classes (host's version wins for all of them) - see ${reportFile.path}")
+        }
+    }
+}
