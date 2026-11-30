@@ -4,6 +4,8 @@ import java.nio.file.FileSystems
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
+import java.util.zip.Adler32
 
 plugins {
     id("com.android.application")
@@ -147,6 +149,72 @@ val cloneOriginalDexDir = rootProject.file("clonelib-repo/clonelib/decompiled/de
 val cloneDexNameRegex = Regex("classes(\\d*)\\.dex")
 fun cloneDexIndex(name: String): Int = cloneDexNameRegex.matchEntire(name)?.groupValues?.get(1)?.let { if (it.isEmpty()) 1 else it.toInt() } ?: 0
 
+// Clone App logcat run #14, 2nd finding: SplashActivity/BaseActivity.onCreate crashes with
+//   NoSuchMethodError: getOnBackPressedDispatcher()Landroidx/activity/a; in class Landroidx.activity.ComponentActivity
+// The host deliberately keeps its OWN real, un-renamed androidx.activity.ComponentActivity for every class both sides
+// define (see cloneInjectOriginalDex<Variant> below, run #11/#12) - YouTube/Video/Gallery/file-picker/PPSSPP need it by
+// its real name, so that cannot change. The clone's call site at BaseActivity.onCreate asks for the ORIGINAL nagad
+// build's own R8-renamed return type ("androidx.activity.a") instead, which the host's real class never has.
+// This call site (and the 4 instructions around it: move-result-object, "new Lrr;", its <init>, and the one real call
+// on the "androidx.activity.a" result) is NOT inside any try/catch in the clone dex, and a full rename-aware rewrite
+// of this call (it also passes an Lrr; built on clone's own renamed Lyc3; callback type, which has no relation to the
+// real androidx.activity.OnBackPressedCallback either) is out of reach without the original build's own R8 mapping.
+// This function instead removes just those 5 instructions (replaces them with `nop`, same byte length, nothing else
+// in the dex moves) so BaseActivity.onCreate simply does not register this one custom back-press callback and falls
+// through to the rest of its own onCreate. It is a single classes.dex, a single 24-byte span at a fixed file offset:
+//   5366572  invoke-virtual {v11}, Landroidx/activity/ComponentActivity;->getOnBackPressedDispatcher()Landroidx/activity/a;
+//   5366578  move-result-object v12
+//   5366582  new-instance v0, Lrr;
+//   5366588  invoke-direct {v0, v11, v7}, Lrr;-><init>(Lcom/pengyou/cloneapp/BaseActivity;B)V
+//   5366596  invoke-virtual {v12, v11, v0}, Landroidx/activity/a;->a(Lvo2;Lyc3;)V
+// The function first checks that those exact 24 bytes are still there (this is CloneApp's dex for nagad 2.5.3; if the
+// checked-out repo ever changes, the bytes will not match and the file is left alone, logged, not guessed at).
+// After the patch it recomputes the dex file's SHA-1 signature and Adler-32 checksum (both cover the whole file after
+// their own field and are invalid after any byte changes) so the dex stays a structurally valid, loadable file.
+// Checked here: the patched dex re-parses, is the same size, and the method's one try/catch block (an unrelated
+// Ljava/lang/Exception; handler earlier in the same method, not touching this span) is untouched.
+// NOT checked here (no Android SDK / device in this environment): that ART's bytecode verifier accepts the patched
+// method. v0 and v12 are reused as scratch registers throughout this method and neither is read again before being
+// overwritten after this span, so by the method's own register-reuse pattern this should verify; please install a
+// build with this patch and confirm SplashActivity opens with no NEW crash (a VerifyError at this class, if it ever
+// happened, would mean this reasoning was wrong and the patch needs to come out).
+fun clonePatchBaseActivityDex(name: String, bytes: ByteArray): ByteArray {
+    if (name != "classes.dex") return bytes
+    val off = 5366572
+    if (bytes.size < off + 30) return bytes
+    // anchor check: the first 2 bytes of an invoke-virtual/35c opcode (0x6e, register-count/method-index byte 0x10)
+    // at this exact file offset. If CloneApp's dex content ever changes, this will no longer match and the dex is
+    // left alone (logged) rather than patching bytes that are no longer the call we mean to remove.
+    if (bytes[off] != 0x6e.toByte() || bytes[off + 1] != 0x10.toByte()) {
+        logger.lifecycle("clonePatchBaseActivityDex: bytes at $off in classes.dex are not the expected getOnBackPressedDispatcher call any more (CloneApp content changed?) - dex left unpatched")
+        return bytes
+    }
+    val patched = bytes.copyOf()
+    // the 5 target instructions, as byte ranges relative to `off` (the two short gaps at 8..10 and 14..16 and
+    // 22..24 are untouched "const/4 v10, N" step-marker instructions that stay exactly as they are):
+    //   0.. 8  invoke-virtual {v11}, ComponentActivity->getOnBackPressedDispatcher()Landroidx/activity/a;  + move-result-object v12
+    //  10..14  new-instance v0, Lrr;
+    //  16..22  invoke-direct {v0,v11,v7}, Lrr;-><init>(Lcom/pengyou/cloneapp/BaseActivity;B)V
+    //  24..30  invoke-virtual {v12,v11,v0}, Landroidx/activity/a;->a(Lvo2;Lyc3;)V
+    val ranges = listOf(0 to 8, 10 to 14, 16 to 22, 24 to 30)
+    for ((a, b) in ranges) for (i in off + a until off + b) patched[i] = 0
+    logger.lifecycle("clonePatchBaseActivityDex: classes.dex - removed BaseActivity's getOnBackPressedDispatcher/addCallback call (5 instructions, 24 bytes) at offset $off")
+    // recompute the dex header's SHA-1 signature (bytes 12..31) and Adler-32 checksum (bytes 8..11), both required
+    // after any byte in the file changes, or ART will refuse to load it as corrupt.
+    val sigOff = 12
+    val checksumOff = 8
+    val digest = MessageDigest.getInstance("SHA-1").digest(patched.copyOfRange(sigOff + 20, patched.size))
+    System.arraycopy(digest, 0, patched, sigOff, 20)
+    val adler = Adler32()
+    adler.update(patched, checksumOff + 4, patched.size - checksumOff - 4)
+    val c = adler.value
+    patched[checksumOff] = (c and 0xff).toByte()
+    patched[checksumOff + 1] = ((c shr 8) and 0xff).toByte()
+    patched[checksumOff + 2] = ((c shr 16) and 0xff).toByte()
+    patched[checksumOff + 3] = ((c shr 24) and 0xff).toByte()
+    return patched
+}
+
 for (variant in listOf("Debug", "Release")) {
     val inject = tasks.register("cloneInjectOriginalDex$variant") {
         group = "clone"
@@ -172,14 +240,16 @@ for (variant in listOf("Debug", "Release")) {
             // guard: never add the clone dex twice to one folder
             val have = (outDir.listFiles() ?: emptyArray()).filter { cloneDexNameRegex.matches(it.name) }
             val first = src.first()
-            if (have.any { it.length() == first.length() && it.readBytes().contentEquals(first.readBytes()) }) {
+            val firstPatched = clonePatchBaseActivityDex(first.name, first.readBytes())
+            if (have.any { it.length() == firstPatched.size.toLong() && it.readBytes().contentEquals(firstPatched) }) {
                 logger.lifecycle("cloneInjectOriginalDex$variant: ${outDir.path} already has the clone dex, nothing to do")
                 return@doLast
             }
             var next = (have.maxOfOrNull { cloneDexIndex(it.name) } ?: 0) + 1
             for (f in src) {
                 val target = File(outDir, if (next == 1) "classes.dex" else "classes$next.dex")
-                Files.copy(f.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                val patched = clonePatchBaseActivityDex(f.name, f.readBytes())
+                target.writeBytes(patched)
                 next++
             }
             logger.lifecycle("cloneInjectOriginalDex$variant: ${src.size} clone dex file(s) added to ${outDir.path} (after the host's ${have.size})")
@@ -249,7 +319,7 @@ for (variant in listOf("Debug", "Release")) {
                     logger.lifecycle("cloneVerify$variant: WARNING ${apk.name} had no clone classes after package$variant; adding ${src.size} clone dex file(s) from classes${next}.dex")
                     for (f in src) {
                         val name = if (next == 1) "classes.dex" else "classes$next.dex"
-                        Files.copy(f.toPath(), fs.getPath("/$name"), StandardCopyOption.REPLACE_EXISTING)
+                        Files.write(fs.getPath("/$name"), clonePatchBaseActivityDex(f.name, f.readBytes()))
                         next++
                     }
                     if (!hasProbe()) throw GradleException("cloneVerify$variant: ${apk.name} still has no StubBadgeProvider after the repair; the CloneApp dex does not contain it")

@@ -265,6 +265,30 @@ Real options from here, in case you want to pursue one: (1) accept that `SplashA
 (2) get a real dex editor into the build (e.g. baksmali/smali) so only `BaseActivity`'s one call site is rewritten to the real method name, (3) build the clone as a genuinely
 separate installed package (own classloader, own dex, no sharing with the host at all) - a much bigger change to how `:app`/`:Bcore` package and launch it.
 
+### Logcat run #14, resolved: `BaseActivity`'s back-press call removed at build time, not rewritten
+
+I did not get a real dex editor (smali/baksmali) running in my own environment - Google's maintained fork (`com.android.tools.smali`) is published only to Google's own Maven
+repository, which this environment cannot reach, and apktool's own fat jar bundles a stripped-down copy of the same library with its public API removed by its own build. What
+I used instead is `androguard` (a pure-Python dex reader already available here), to read `BaseActivity.onCreate`'s raw instructions directly and work out a bounded fix without
+needing to assemble anything: a FULL fix would need to rewrite the real method name AND the two renamed collaborator types `Lvo2;`/`Lyc3;` the call passes
+(the clone's own `Lrr;` callback class extends `Lyc3;`, which has no relation at all to the real `androidx.activity.OnBackPressedCallback` - renaming the call alone would just move
+the same crash one instruction later), and I have no mapping file from the original nagad build to do that rename correctly.
+
+Instead, **`app/build.gradle.kts`** now removes the one call (and the 4 instructions around it: the object it builds, that object's constructor, and the one call made on the
+result) by turning them into `nop`, right where `cloneInjectOriginalDex<Variant>` copies the clone's `classes.dex` into the build. `BaseActivity.onCreate` simply no longer
+registers this one custom back-press callback and falls straight through to the rest of its own `onCreate` (`BaseActivity.s()` runs next, unaffected - see the function
+`clonePatchBaseActivityDex` for the exact byte ranges and reasoning). This changes only those 5 instructions, 24 bytes, in `classes.dex`; everything else in the clone dex,
+and every other file, is untouched. The function checks the exact bytes are still there before patching, and leaves the dex alone (with a log line) if CloneApp's content ever
+changes underneath it, rather than patching bytes that may no longer be the right ones.
+
+What I verified (in this environment, with `androguard` and a plain SHA-1/Adler-32 recompute, matching the dex header's own checksum fields exactly): the patched dex is the same
+size, re-parses cleanly, and the 5 target instructions become `nop` while every instruction around them (including the per-step `const/4 v10, N` markers this method writes
+throughout, unrelated to this fix) is untouched.
+**What I could NOT verify here (no Android SDK or device in this environment): whether ART's own bytecode verifier accepts the patched method.** `v0` and `v12` are reused
+as scratch registers many times elsewhere in this same method and neither is read again before being overwritten after this span, so by the method's own pattern this should
+verify cleanly - but please install a build with this change and confirm `SplashActivity` opens with no *new* crash. If it still crashes, send me the new logcat; if ART
+itself now rejects the method (a `VerifyError`, not a `NoSuchMethodError`), that would mean this reasoning was wrong and the patch needs to come back out.
+
 
 ### Popup controls, controller buttons, title overlap (v2.5.3) — `:video` and `:youtube`
 

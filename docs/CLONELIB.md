@@ -93,3 +93,11 @@ CloneApp-এর manifest বদলালে: `python3 tools/make_clone_manifest.
 - আমার কাছে dex bytecode edit করার tool নেই, তাই এই crash **ঠিক করিনি**। শুধু একটা non-blocking report যোগ করেছি (`cloneCheckOverlap<Variant>`, `app/build.gradle.kts`-এর শেষে): clone আর host-এর dex-এ common androidx/kotlin/material class-গুলো `build/clone-overlap-<Variant>.txt`-এ লেখে।
 - বিস্তারিত ও বাকি option: README.md-এ "Logcat run #14 continued" অংশ দেখুন।
 
+## Run #14, সমাধান: `BaseActivity`-র back-press call bytecode থেকে বাদ দেওয়া হয়েছে (rewrite নয়)
+
+- আসল smali/baksmali tool (Google-এর maintained version) শুধু Google Maven-এ আছে, এখান থেকে পৌঁছানো যায় না। apktool-এর নিজের jar-এও এর public API ছাঁটা।
+- তাই `androguard` (Python library, এখানে আগে থেকেই আছে) দিয়ে সরাসরি `BaseActivity.onCreate`-এর raw bytecode পড়েছি।
+- পুরো rewrite করতে গেলে `Lvo2;`/`Lyc3;`-এর মতো আরও rename-করা class লাগবে, আর original nagad build-এর নিজের mapping ছাড়া সেটা নিরাপদে করা যায় না।
+- তার বদলে: `app/build.gradle.kts`-এ (`clonePatchBaseActivityDex`) ৫টা instruction (২৪ byte, একটা fixed offset-এ) `nop` করে দেওয়া হয়েছে - `BaseActivity` এখন এই back-press callback register না করেই `onCreate`-এর বাকি অংশে চলে যায়।
+- আমি dex structurally valid কিনা (size, class count, checksum) যাচাই করেছি। কিন্তু ART-এর আসল bytecode verifier এখানে নেই, তাই ফোনে test করে দেখা দরকার - `SplashActivity` খুলছে কিনা, আর নতুন কোনো crash (বিশেষ করে `VerifyError`) আসছে কিনা।
+

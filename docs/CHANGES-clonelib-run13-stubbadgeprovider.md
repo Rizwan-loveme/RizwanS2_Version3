@@ -22,3 +22,10 @@ Confirmed cause (see README.md for the full writeup): the host deliberately keep
 real name), so the clone's call site expecting its own R8-renamed `androidx.activity.a` return type fails. No dex editor is available here to patch only that one call site, so this is
 not fixed. Added only: a non-blocking report task `cloneCheckOverlap<Variant>` in `app/build.gradle.kts` (writes `build/clone-overlap-<Variant>.txt`, never fails the build).
 
+## Run #14, resolved: BaseActivity's back-press call removed (nop-patch), not rewritten
+No real smali/baksmali tool reachable here (Google Maven only; apktool's own jar has its API stripped). Used `androguard` to read BaseActivity.onCreate's raw instructions and
+confirmed the full rewrite needs more renamed collaborator types than can be done safely without the original build's own R8 mapping. `app/build.gradle.kts`
+(`clonePatchBaseActivityDex`, wired into `cloneInjectOriginalDex<Variant>` and `cloneVerify<Variant>`'s repair branch): removes the 5 instructions of the
+getOnBackPressedDispatcher/addCallback call (24 bytes) via nop, recomputes the dex SHA-1/Adler-32. Verified dex structure (size, class count, re-parse) here; NOT verified
+against ART's own bytecode verifier (no SDK/device here) - please test on device.
+
