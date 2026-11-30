@@ -5,12 +5,9 @@
     <!-- ───────────── PERMISSIONS ───────────── -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Host gets the widest permission: no maxSdkVersion on storage permissions. :clonelib (32), :gallery and :camera (28) cap them,
-         tools:remove strips every cap from the merged manifest (also fixes the manifest merger error of run #4) -->
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
-        tools:remove="android:maxSdkVersion" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
-        tools:remove="android:maxSdkVersion" />
+        android:maxSdkVersion="28" />
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
 
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
@@ -38,8 +35,8 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
     <!-- Bluetooth on/off (Android 12+ asks for "Nearby devices" the first time) -->
-    <uses-permission android:name="android.permission.BLUETOOTH" />
-    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <!-- Optional: lets the Location tile switch GPS directly. Not grantable from the UI;
          one-time: adb shell pm grant com.srizwan.win11 android.permission.WRITE_SECURE_SETTINGS -->
@@ -100,29 +97,6 @@
             android:name=".DebugLogActivity"
             android:exported="false"
             android:label="Debug log" />
-
-        <!-- Crash / debug screen. Own process (":crash") so it can open while the main process is dead; App.kt starts no engine in that process.
-             Opened by the crash handler, at the next start after a native crash / ANR, and by hand from the second launcher icon below. -->
-        <activity
-            android:name=".CrashActivity"
-            android:process=":crash"
-            android:exported="false"
-            android:taskAffinity="${applicationId}.crashlog"
-            android:excludeFromRecents="true"
-            android:label="Debug log"
-            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
-        <!-- Second launcher icon "RizwanS2 Log": opens the log screen even when the main app closes at once. Remove this alias to hide the icon. -->
-        <activity-alias
-            android:name=".LogViewerLauncher"
-            android:targetActivity=".CrashActivity"
-            android:exported="true"
-            android:label="RizwanS2 Log"
-            android:icon="@mipmap/ic_launcher">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
 
         <!-- Windows-style Quick Settings and Notification Center -->
         <activity

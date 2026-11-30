@@ -22,7 +22,6 @@ import android.widget.Toast
 // Step 12: show(ctx, firstRun = true) is the first-run choice (title "Choose your launcher", button "Keep Win11", MainActivity.maybeAskTheme()); closing it in any way counts as
 // seen (ThemeManager.markChosen). The content is in a ScrollView and the two cards stack when the dialog is narrower than 300 dp, so a small screen (or a short one) still
 // shows everything.
-// Clone App is NOT here any more: it is a menu item of the Start menu > user menu (Win11Shell.showUserMenu, CloneAppLauncher.kt), next to Settings and Launcher theme.
 // Everything is drawn in code (no new resources): the two previews are small views, the terminal one uses the monospace font and the green on black of T-UI.
 // =====================================================================
 
@@ -106,7 +105,7 @@ object ThemeSwitchUi {
             }
         }
 
-    private fun card(ctx: Context, title: String, subtitle: String, selected: Boolean, preview: View, actionText: String = "Tap to switch", onClick: () -> Unit): View {
+    private fun card(ctx: Context, title: String, subtitle: String, selected: Boolean, preview: View, onClick: () -> Unit): View {
         val box = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(ctx, 10), dp(ctx, 10), dp(ctx, 10), dp(ctx, 10))
@@ -136,7 +135,7 @@ object ThemeSwitchUi {
             setPadding(0, dp(ctx, 2), 0, 0)
         })
         box.addView(TextView(ctx).apply {
-            text = if (selected) "✓ Current" else actionText
+            text = if (selected) "✓ Current" else "Tap to switch"
             setTextColor(if (selected) ACCENT else Color.parseColor("#808080"))
             textSize = 12f
             typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
