@@ -23,10 +23,6 @@ name: Android Release Build (Signed)
 # Optional input "apk_abis" (default empty = nothing is filtered): e.g. arm64-v8a,armeabi-v7a keeps only these ABIs in the APK (passes -PapkAbis to Gradle, see app/build.gradle.kts).
 # It is the largest size saving available (drops the x86 / x86_64 copies), but it changes every module's packaged output, so it is off by default. arm64-v8a must stay in the list.
 #
-# Clone App (:clonelib): the decompiled clone app (dex / res / assets / lib) lives in the separate repo Rizwan-loveme/CloneApp and is checked out into clonelib-repo/ right after
-# the main checkout (secret CLONELIB_PAT: fine-grained token, only CloneApp, Contents: Read-only). Nothing of it is committed to this repo. The run fails early (before the
-# long native builds) if the checkout has no decompiled/dex/classes*.dex (the original dex files go into the apk unchanged, app/build.gradle.kts cloneInjectOriginalDex). See docs/CLONELIB.md.
-#
 # Package rename: the old -> new replacement happens only inside this run's
 # temporary checkout. Nothing is committed or pushed, so your repo is untouched.
 #
@@ -83,25 +79,6 @@ jobs:
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
-
-      # Clone App library files (decompiled/dex, res, assets, lib). Private repo: needs the CLONELIB_PAT secret.
-      - name: Checkout CloneApp (decompiled clone library)
-        uses: actions/checkout@v4
-        with:
-          repository: Rizwan-loveme/CloneApp
-          token: ${{ secrets.CLONELIB_PAT }}
-          path: clonelib-repo
-          fetch-depth: 1
-
-      - name: Check CloneApp files
-        run: |
-          D=clonelib-repo/clonelib/decompiled
-          for sub in dex res assets lib; do
-            [ -d "$D/$sub" ] || { echo "::error::$D/$sub is missing: wrong CloneApp layout or CLONELIB_PAT cannot read the repo"; exit 1; }
-          done
-          DEXES=$(find "$D/dex" -maxdepth 1 -name 'classes*.dex' | wc -l)
-          [ "$DEXES" -gt 0 ] || { echo "::error::no classes*.dex in $D/dex (the original dex of the clone app is needed, the dex2jar jars are not used any more)"; exit 1; }
-          echo "CloneApp: $DEXES dex files, $(find "$D/lib" -name '*.so' | wc -l) native libraries, $(du -sh "$D/res" | cut -f1) res"
 
       # PPSSPP source + the 367 MB MAME core (copied several times while the APK is packed) + several native builds need a lot of disk: free the runner's unused big toolchains first.
       # The preinstalled Docker images are not needed either.
@@ -176,7 +153,7 @@ jobs:
             --include="*.gradle" --include="*.gradle.kts" \
             --include="*.properties" --include="*.json" --include="*.pro" \
             --include="*.h" --include="*.hpp" --include="*.c" --include="*.cpp" \
-            --exclude-dir=.git --exclude-dir=.gradle --exclude-dir=build --exclude-dir=clonelib-repo \
+            --exclude-dir=.git --exclude-dir=.gradle --exclude-dir=build \
             . || true)
 
           if [ -z "$FILE_LIST" ]; then
@@ -197,7 +174,7 @@ jobs:
             --include="*.gradle" --include="*.gradle.kts" \
             --include="*.properties" --include="*.json" --include="*.pro" \
             --include="*.h" --include="*.hpp" --include="*.c" --include="*.cpp" \
-            --exclude-dir=.git --exclude-dir=.gradle --exclude-dir=build --exclude-dir=clonelib-repo \
+            --exclude-dir=.git --exclude-dir=.gradle --exclude-dir=build \
             . || true)
 
           if [ -n "$REMAINING" ]; then
@@ -449,46 +426,6 @@ jobs:
       # Optional and safe: prints only lengths and whitespace flags, never secret
       # characters (the old hex-dump step leaked the last 4 characters of each
       # secret, because masking does not apply to transformed output).
-
-      # Clone App classes must really be inside the APK (run #13: the installed APK crashed at start with
-      # ClassNotFoundException ...StubBadgeProvider, because the clone dex was not in it). app/build.gradle.kts (cloneVerifyRelease) already repairs / fails this;
-      # this step is the second, independent check on the file that is really signed and uploaded: every com.bly.* component named in
-      # clonelib/src/main/AndroidManifest.xml must exist in some classes*.dex of the unsigned APK.
-      - name: Check Clone App classes in the APK
-        env:
-          UNSIGNED_APK: ${{ steps.find_apk.outputs.unsigned_apk }}
-        run: |
-          python3 - <<'PY'
-          import os, re, sys, zipfile
-          apk = os.environ["UNSIGNED_APK"]
-          z = zipfile.ZipFile(apk)
-          dex = sorted(n for n in z.namelist() if re.fullmatch(r"classes\d*\.dex", n))
-          print(f"{apk}: {len(dex)} dex files: {', '.join(dex)}")
-          blobs = {n: z.read(n) for n in dex}
-          man = open("clonelib/src/main/AndroidManifest.xml", encoding="utf-8").read()
-          names = sorted(set(re.findall(r'android:name="(com\.bly\.[A-Za-z0-9_.$]+)"', man)))
-          if "com.bly.chaos.plugin.hook.android.content.provider.StubBadgeProvider" not in names:
-              print("::error::StubBadgeProvider is not declared in clonelib/src/main/AndroidManifest.xml any more (check changed?)")
-              sys.exit(1)
-          # providers are created at process start (a missing class = crash before anything runs), so they are fatal;
-          # services / activities / receivers are created only when started, so a missing one (the original clone dex has no
-          # com.bly.chaos.plugin.stub.service.InappBillingServiceStub, although its manifest declares it) is a warning
-          providers = set(re.findall(r'<provider\b[^>]*?android:name="(com\.bly\.[A-Za-z0-9_.$]+)"', man))
-          missing = []
-          for n in names:
-              needle = ("L" + n.replace(".", "/") + ";").encode("latin-1")
-              if not any(needle in b for b in blobs.values()):
-                  missing.append(n)
-          print(f"{len(names)} com.bly.* components in the clone manifest ({len(providers)} providers), {len(missing)} not found in the APK dex files")
-          fatal = [n for n in missing if n in providers]
-          for n in missing:
-              if n in providers:
-                  print(f"::error::provider missing in APK dex: {n}")
-              else:
-                  print(f"::warning::component missing in APK dex (not started at launch): {n}")
-          if fatal:
-              sys.exit(1)
-          PY
       - name: Diagnose signing secrets (optional)
         if: ${{ inputs.debug_signing }}
         env:
