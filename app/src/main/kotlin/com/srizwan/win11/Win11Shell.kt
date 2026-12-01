@@ -348,7 +348,8 @@ class Win11Shell(
         val avail = ctx.resources.displayMetrics.widthPixels - dp(60) - dp(74)
         itemSize = minOf(dp(46), avail / 5 - dp(2))
         center.addView(makeItem("start", VectorIconView.START))
-        center.addView(makeItem("files", VectorIconView.FILES))
+        // Files removed from the taskbar (still opens from Start / other places)
+        // center.addView(makeItem("files", VectorIconView.FILES))
         center.addView(makeItem("browser", VectorIconView.BROWSER))
         center.addView(makeItem("dialer", VectorIconView.PHONE))
         center.addView(makeItem("sms", VectorIconView.MESSAGES))
@@ -1499,24 +1500,25 @@ class Win11Shell(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
             )
         }
-        column.addView(desktopIcon(VectorIconView.PC, "This PC", "files"))
-        column.addView(desktopIcon(VectorIconView.BROWSER, "Browser", "browser"))
-        column.addView(desktopIcon(VectorIconView.PHONE, "Phone", "dialer"))
-        column.addView(desktopIcon(VectorIconView.MESSAGES, "Messages", "sms"))
+        // Desktop is intentionally empty: all desktop icons below are disabled (commented out, not deleted).
+        // column.addView(desktopIcon(VectorIconView.PC, "This PC", "files"))
+        // column.addView(desktopIcon(VectorIconView.BROWSER, "Browser", "browser"))
+        // column.addView(desktopIcon(VectorIconView.PHONE, "Phone", "dialer"))
+        // column.addView(desktopIcon(VectorIconView.MESSAGES, "Messages", "sms"))
         // Home screen icon of the built-in Video app (:video module)
-        column.addView(desktopIcon(VectorIconView.VIDEO, "Video", "video"))
+        // column.addView(desktopIcon(VectorIconView.VIDEO, "Video", "video"))
         // Home screen icon of the built-in Gallery app (:gallery module)
-        column.addView(desktopIcon(VectorIconView.GALLERY, "Gallery", "gallery"))
+        // column.addView(desktopIcon(VectorIconView.GALLERY, "Gallery", "gallery"))
         // Home screen icon of the built-in Camera app (:camera module)
-        column.addView(desktopIcon(VectorIconView.CAMERA, "Camera", "camera"))
+        // column.addView(desktopIcon(VectorIconView.CAMERA, "Camera", "camera"))
         // Home screen icon of the built-in J2ME app (:j2me module, J2ME Loader)
-        column.addView(desktopIcon(VectorIconView.J2ME, "J2ME", "j2me"))
+        // column.addView(desktopIcon(VectorIconView.J2ME, "J2ME", "j2me"))
         // Home screen icon of the built-in PPSSPP app (:ppsspp module)
-        column.addView(desktopIcon(VectorIconView.PPSSPP, "PPSSPP", "ppsspp"))
+        // column.addView(desktopIcon(VectorIconView.PPSSPP, "PPSSPP", "ppsspp"))
         // Home screen icon of the built-in Downloader app (:seal module = Seal; shown as "Downloader")
-        column.addView(desktopIcon(VectorIconView.SEAL, SEAL_NAME, "seal"))
+        // column.addView(desktopIcon(VectorIconView.SEAL, SEAL_NAME, "seal"))
         // Home screen icon of the built-in MAME app (:mame module, MAME4droid); 64-bit ARM phones only
-        if (isMameSupported()) column.addView(desktopIcon(VectorIconView.MAME, "MAME", "mame"))
+        // if (isMameSupported()) column.addView(desktopIcon(VectorIconView.MAME, "MAME", "mame"))
         // Seven icons no longer always fit under each other on a short screen (landscape, split screen): the column scrolls.
         desktop.addView(android.widget.ScrollView(ctx).apply {
             isVerticalScrollBarEnabled = false
