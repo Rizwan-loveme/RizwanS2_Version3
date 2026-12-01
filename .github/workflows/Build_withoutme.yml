@@ -336,16 +336,21 @@ jobs:
         run: |
           set -e
           python3 - <<'PY'
-          import os
-          K = 'app/src/main/kotlin/com/srizwan/win11/'
+          import os, glob
+          # The package rename step above may have moved app/src/main/kotlin/com/srizwan/win11/ to the new package folder: find each file by name.
+          def find(fn):
+              hits = glob.glob('app/src/main/kotlin/**/' + fn, recursive=True) + glob.glob('app/src/main/java/**/' + fn, recursive=True)
+              assert len(hits) == 1, fn + ': expected exactly 1 file under app/src/main, found %d' % len(hits)
+              return hits[0]
           def patch(fn, sig, name, toast):
-              t = open(K + fn, encoding='utf-8').read()
+              path = find(fn)
+              t = open(path, encoding='utf-8').read()
               assert t.count(sig) == 1, fn + ': ' + sig + ' not found exactly once'
               if toast:
                   ins = '\n    if (true) { Toast.makeText(this, "%s is not included in this build", Toast.LENGTH_SHORT).show(); return }' % name
               else:
                   ins = '\n    if (true) return false'
-              open(K + fn, 'w', encoding='utf-8').write(t.replace(sig, sig + ins))
+              open(path, 'w', encoding='utf-8').write(t.replace(sig, sig + ins))
           off = []
           if os.environ['INC_PPSSPP'] != 'true':
               off.append('ppsspp')
@@ -362,7 +367,7 @@ jobs:
               patch('SealLauncher.kt', 'internal fun isSealUrl(url: String?): Boolean {', 'Downloader', False)
               patch('SealLauncher.kt', 'internal fun MainActivity.openSeal() {', 'Downloader', True)
               patch('SealLauncher.kt', 'internal fun MainActivity.openSealWithUrl(url: String?) {', 'Downloader', True)
-          S = K + 'StartApps.kt'
+          S = find('StartApps.kt')
           t = open(S, encoding='utf-8').read()
           sig = '    private fun builtInApps(): List<AppEntry> = listOf('
           assert t.count(sig) == 1, 'builtInApps() not found exactly once'
