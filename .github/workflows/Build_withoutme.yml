@@ -1,14 +1,25 @@
-name: Android Release Build (Signed, without MAME)
+name: Android Release Build (Signed, choose modules)
 
-# Build_withoutme.yml = UltimateBuild.yml with ONE difference: the MAME module (:mame, the arcade emulator) is left out of the build by default.
-#   * The 367 MB MAME core + 64 MB files.zip are NOT downloaded (the "Fetch MAME core" step and the :mame:fetchMameCore Gradle task are skipped), so the run is faster
-#     and the APK is about 170 MB smaller.
-#   * :mame still has to compile (MainHelper.java reads R.raw.mm_files), so a tiny empty placeholder mame/core/res/raw/mm_files.zip is created, and in this run's temporary
-#     checkout MameLaunch.isSupported() is changed to return false: the MAME icon / Start entry / rizwans2://mame stay hidden or show the "not supported" message instead of crashing.
-#   * The "MAME in the APK" check is skipped (it would fail); instead a warning is printed if a MAME core is found in the APK anyway.
-#   * Tick the input "include_mame" to get the normal MAME build again (then this file behaves exactly like UltimateBuild.yml).
-#   * The release tag / name get a "withoutme" marker so they never clash with UltimateBuild.yml's releases (both count their own run numbers).
-# Everything else (package rename, PPSSPP, Seal, T-UI, signing, error log) is unchanged.
+# Build_withoutme.yml = UltimateBuild.yml plus four tick boxes that decide which big built-in apps go into the APK:
+#   include_mame    (default OFF)  MAME arcade emulator (:mame)
+#   include_ppsspp  (default ON)   PPSSPP PSP emulator (:ppsspp)
+#   include_j2me    (default ON)   J2ME Loader (:j2me + :j2me-dexlib)
+#   include_seal    (default ON)   Seal = "Downloader" (:seal + :seal-color)
+# With all four ticked this file behaves exactly like UltimateBuild.yml. Nothing is committed: every change below happens only in this run's temporary checkout.
+#
+# What an UNTICKED box does (the modules always stay in the Gradle build, because :app's Kotlin code uses their classes directly; removing them would break compilation):
+#   MAME    : the 367 MB core + 64 MB files.zip are not downloaded (the "Fetch MAME core" step and the :mame:fetchMameCore task are skipped; APK about 170 MB smaller). A tiny empty
+#             placeholder mame/core/res/raw/mm_files.zip lets :mame compile (MainHelper.java reads R.raw.mm_files), and MameLaunch.isSupported() returns false, so the Start entry /
+#             Home icon / rizwans2://mame stay hidden or show the "not supported" message instead of crashing. The "MAME in the APK" check is skipped (a warning is printed if a core is found anyway).
+#   PPSSPP  : the C++ source is not cloned or cached, ccache is not installed, and in ppsspp/build.gradle.kts the two externalNativeBuild (CMake) blocks and the upstream/assets source dir are
+#             removed, together with :ppsspp:fetchPpssppUpstream (-x). This skips the long native build, so it is the biggest time saving. The "PPSSPP in the APK" check is skipped.
+#   J2ME    : the app is switched off at run time only (its code is small, the APK size hardly changes): hidden in the Start menu, J2ME file types are no longer handed to it, open calls show
+#             "J2ME is not included in this build".
+#   Seal    : switched off at run time only: hidden in the Start menu, the browser / page-grabber "Download with Downloader" links are no longer offered (isSealUrl() = false), open calls show
+#             a "not included" message. The yt-dlp engine libraries are still packaged (they are Maven libraries that :seal's sources import), so the APK size does NOT shrink; the two Seal APK
+#             checks are skipped.
+#   (For J2ME / Seal / PPSSPP the Start menu entry is removed by a filter in StartApps.builtInApps(); the launcher functions in J2meLauncher.kt / SealLauncher.kt / PpssppLauncher.kt are patched.)
+# The release tag / name carry a "withoutme" marker so they never clash with UltimateBuild.yml's releases (both count their own run numbers); the release text lists which modules were included.
 
 # Builds a signed release APK and publishes it to GitHub Releases.
 #
@@ -67,6 +78,21 @@ on:
         description: 'Include the MAME module (downloads the 367 MB core, APK +170 MB). Off = build without MAME (default)'
         required: false
         default: false
+        type: boolean
+      include_ppsspp:
+        description: 'Include PPSSPP (PSP emulator). Off = skips the C++ clone + native build (fastest saving)'
+        required: false
+        default: true
+        type: boolean
+      include_j2me:
+        description: 'Include J2ME (Java ME games). Off = app hidden and disabled at run time'
+        required: false
+        default: true
+        type: boolean
+      include_seal:
+        description: 'Include Seal / Downloader (yt-dlp). Off = app hidden and disabled at run time (APK size unchanged)'
+        required: false
+        default: true
         type: boolean
       debug_signing:
         description: 'Run signing diagnostics (no secrets are printed)'
@@ -262,10 +288,95 @@ jobs:
           echo "== Installed platforms =="
           ls "$ANDROID_HOME/platforms"
 
+      # Build without PPSSPP (include_ppsspp off): drop the CMake native build + the cloned assets from :ppsspp, and skip the clone task in Gradle.
+      - name: Prepare build without PPSSPP
+        if: ${{ !inputs.include_ppsspp }}
+        run: |
+          set -e
+          python3 - <<'PY'
+          p = 'ppsspp/build.gradle.kts'
+          t = open(p, encoding='utf-8').read()
+          key = 'externalNativeBuild {'
+          n = 0
+          while key in t:
+              i = t.index(key)
+              k = t.index('{', i)
+              d = 0
+              while True:
+                  c = t[k]
+                  if c == '{':
+                      d += 1
+                  elif c == '}':
+                      d -= 1
+                      if d == 0:
+                          break
+                  k += 1
+              ls = t.rfind('\n', 0, i) + 1
+              le = t.index('\n', k) + 1
+              t = t[:ls] + t[le:]
+              n += 1
+          assert n == 2, 'expected 2 externalNativeBuild blocks in ppsspp/build.gradle.kts, found %d' % n
+          a = '            assets.srcDir("upstream/assets")\n'
+          assert t.count(a) == 1, 'assets.srcDir line not found exactly once'
+          t = t.replace(a, '')
+          open(p, 'w', encoding='utf-8').write(t)
+          print('ppsspp/build.gradle.kts: removed %d externalNativeBuild blocks and the upstream/assets dir' % n)
+          PY
+          echo "PPSSPP_SKIP=-x :ppsspp:fetchPpssppUpstream" >> "$GITHUB_ENV"
+          echo "Building WITHOUT PPSSPP: no clone, no CMake build"
+
+      # Switch off the built-in apps whose box is unticked (PPSSPP / J2ME / Seal): launcher functions return early (toast), file / url checks return false,
+      # and the Start menu list is filtered. MAME is handled by the "Prepare build without MAME" step.
+      - name: Turn off unticked built-in apps (Start menu + launchers)
+        if: ${{ !inputs.include_ppsspp || !inputs.include_j2me || !inputs.include_seal }}
+        env:
+          INC_PPSSPP: ${{ inputs.include_ppsspp }}
+          INC_J2ME: ${{ inputs.include_j2me }}
+          INC_SEAL: ${{ inputs.include_seal }}
+        run: |
+          set -e
+          python3 - <<'PY'
+          import os
+          K = 'app/src/main/kotlin/com/srizwan/win11/'
+          def patch(fn, sig, name, toast):
+              t = open(K + fn, encoding='utf-8').read()
+              assert t.count(sig) == 1, fn + ': ' + sig + ' not found exactly once'
+              if toast:
+                  ins = '\n    if (true) { Toast.makeText(this, "%s is not included in this build", Toast.LENGTH_SHORT).show(); return }' % name
+              else:
+                  ins = '\n    if (true) return false'
+              open(K + fn, 'w', encoding='utf-8').write(t.replace(sig, sig + ins))
+          off = []
+          if os.environ['INC_PPSSPP'] != 'true':
+              off.append('ppsspp')
+              patch('PpssppLauncher.kt', 'internal fun isPpssppFile(name: String): Boolean {', 'PPSSPP', False)
+              patch('PpssppLauncher.kt', 'internal fun MainActivity.openPpsspp() {', 'PPSSPP', True)
+              patch('PpssppLauncher.kt', 'internal fun MainActivity.openPpssppFile(file: File) {', 'PPSSPP', True)
+          if os.environ['INC_J2ME'] != 'true':
+              off.append('j2me')
+              patch('J2meLauncher.kt', 'internal fun isJ2meFile(name: String): Boolean {', 'J2ME', False)
+              patch('J2meLauncher.kt', 'internal fun MainActivity.openJ2me() {', 'J2ME', True)
+              patch('J2meLauncher.kt', 'internal fun MainActivity.openJ2meFile(file: File) {', 'J2ME', True)
+          if os.environ['INC_SEAL'] != 'true':
+              off.append('seal')
+              patch('SealLauncher.kt', 'internal fun isSealUrl(url: String?): Boolean {', 'Downloader', False)
+              patch('SealLauncher.kt', 'internal fun MainActivity.openSeal() {', 'Downloader', True)
+              patch('SealLauncher.kt', 'internal fun MainActivity.openSealWithUrl(url: String?) {', 'Downloader', True)
+          S = K + 'StartApps.kt'
+          t = open(S, encoding='utf-8').read()
+          sig = '    private fun builtInApps(): List<AppEntry> = listOf('
+          assert t.count(sig) == 1, 'builtInApps() not found exactly once'
+          secs = ', '.join('"%s"' % x for x in off)
+          new = '    private fun builtInApps(): List<AppEntry> = builtInAppsAll().filter { it.section !in setOf(%s) }\n\n    private fun builtInAppsAll(): List<AppEntry> = listOf(' % secs
+          open(S, 'w', encoding='utf-8').write(t.replace(sig, new))
+          print('Turned off built-in apps:', ', '.join(off))
+          PY
+
       # PPSSPP (:ppsspp module): the C++ core and assets are not in the repo, they are cloned at the tag pinned in
       # ppsspp/UPSTREAM_VERSION (ppsspp/tools/fetch-upstream.sh). Cached between runs; the Gradle task fetchPpssppUpstream
       # does the same clone by itself when this folder is missing, so this step only saves time (and shows clone errors early).
       - name: Cache PPSSPP source
+        if: ${{ inputs.include_ppsspp }}
         id: ppsspp_src
         uses: actions/cache@v4
         with:
@@ -273,6 +384,7 @@ jobs:
           key: ppsspp-upstream-${{ hashFiles('ppsspp/UPSTREAM_VERSION', 'ppsspp/tools/fetch-upstream.sh') }}
 
       - name: Fetch PPSSPP source
+        if: ${{ inputs.include_ppsspp }}
         run: |
           set -e
           bash ppsspp/tools/fetch-upstream.sh
@@ -313,6 +425,7 @@ jobs:
       # ccache for the PPSSPP C++ build (the -PppssppCcache property adds the compiler launcher to :ppsspp's CMake arguments).
       # The NDK is installed fresh on every run, so compilers are compared by content, not by modification time.
       - name: Set up ccache for PPSSPP
+        if: ${{ inputs.include_ppsspp }}
         run: |
           sudo apt-get install -y --no-install-recommends ccache
           ccache --version | head -n 1
@@ -322,6 +435,7 @@ jobs:
           echo "ORG_GRADLE_PROJECT_ppssppCcache=true" >> "$GITHUB_ENV"
 
       - name: Cache ccache
+        if: ${{ inputs.include_ppsspp }}
         uses: actions/cache@v4
         with:
           path: ~/.cache/ccache
@@ -371,12 +485,14 @@ jobs:
         shell: bash
         run: |
           # pipefail (via shell: bash) keeps gradle's exit code through tee
-          ./gradlew assembleRelease $MAME_SKIP --stacktrace 2>&1 | tee -a "$RUNNER_TEMP/build-raw.log"
+          ./gradlew assembleRelease $MAME_SKIP $PPSSPP_SKIP --stacktrace 2>&1 | tee -a "$RUNNER_TEMP/build-raw.log"
 
       - name: Locate Unsigned APK
         id: find_apk
         env:
           INCLUDE_MAME: ${{ inputs.include_mame }}
+          INCLUDE_PPSSPP: ${{ inputs.include_ppsspp }}
+          INCLUDE_SEAL: ${{ inputs.include_seal }}
         run: |
           UNSIGNED_APK=$(find app/build/outputs/apk/release -name "*-unsigned.apk" | head -n 1)
           if [ -z "$UNSIGNED_APK" ]; then
@@ -391,16 +507,20 @@ jobs:
 
           # PPSSPP must really be inside the APK (native library + runtime assets), otherwise the app opens but PPSSPP cannot start.
           # (the listing goes to a file first: "unzip | grep -q" would fail under pipefail when grep stops reading early)
-          echo "== PPSSPP in the APK =="
-          unzip -l "$UNSIGNED_APK" > "$RUNNER_TEMP/apk-list.txt"
-          grep -E "libppsspp_jni\.so|assets/ppge_atlas\.zim|assets/flash0/" "$RUNNER_TEMP/apk-list.txt" | head -n 6 || true
-          if ! grep -q "lib/arm64-v8a/libppsspp_jni\.so" "$RUNNER_TEMP/apk-list.txt"; then
-            echo "::error::lib/arm64-v8a/libppsspp_jni.so is not in the APK (PPSSPP native build missing)"
-            exit 1
-          fi
-          if ! grep -q "assets/ppge_atlas\.zim" "$RUNNER_TEMP/apk-list.txt"; then
-            echo "::error::PPSSPP assets are not in the APK"
-            exit 1
+          if [ "$INCLUDE_PPSSPP" = "true" ]; then
+            echo "== PPSSPP in the APK =="
+            unzip -l "$UNSIGNED_APK" > "$RUNNER_TEMP/apk-list.txt"
+            grep -E "libppsspp_jni\.so|assets/ppge_atlas\.zim|assets/flash0/" "$RUNNER_TEMP/apk-list.txt" | head -n 6 || true
+            if ! grep -q "lib/arm64-v8a/libppsspp_jni\.so" "$RUNNER_TEMP/apk-list.txt"; then
+              echo "::error::lib/arm64-v8a/libppsspp_jni.so is not in the APK (PPSSPP native build missing)"
+              exit 1
+            fi
+            if ! grep -q "assets/ppge_atlas\.zim" "$RUNNER_TEMP/apk-list.txt"; then
+              echo "::error::PPSSPP assets are not in the APK"
+              exit 1
+            fi
+          else
+            echo "== PPSSPP skipped (build without PPSSPP) =="
           fi
           if [ "$INCLUDE_MAME" = "true" ]; then
             # MAME must really be inside the APK: the core and the small JNI library under lib/arm64-v8a, the unpacked-on-first-start files.zip
@@ -442,15 +562,19 @@ jobs:
           # Seal (:seal, the built-in "Downloader") must really be inside the APK: the yt-dlp engine needs Python and MMKV under lib/arm64-v8a (check-apk-native.sh stops
           # the run when they are missing and prints the engine libraries, the kept libc++_shared.so and the biggest native files), and the merged manifest must hold
           # Seal's activities, DownloadService, receiver and FileProvider WITHOUT any intent filter (check-merged-manifest.py).
-          echo "== Seal (Downloader) in the APK =="
-          bash seal/tools/check-apk-native.sh "$UNSIGNED_APK" arm64-v8a
-          MERGED_SEAL=$(find app/build/intermediates -path "*merged_manifests/release*" -name AndroidManifest.xml 2>/dev/null | head -n 1)
-          if [ -z "$MERGED_SEAL" ]; then
-            echo "::warning::merged release manifest not found under app/build/intermediates, Seal manifest check skipped"
+          if [ "$INCLUDE_SEAL" = "true" ]; then
+            echo "== Seal (Downloader) in the APK =="
+            bash seal/tools/check-apk-native.sh "$UNSIGNED_APK" arm64-v8a
+            MERGED_SEAL=$(find app/build/intermediates -path "*merged_manifests/release*" -name AndroidManifest.xml 2>/dev/null | head -n 1)
+            if [ -z "$MERGED_SEAL" ]; then
+              echo "::warning::merged release manifest not found under app/build/intermediates, Seal manifest check skipped"
+            else
+              python3 seal/tools/check-merged-manifest.py "$MERGED_SEAL"
+            fi
+            echo "Seal: engine libraries and manifest entries are in the APK"
           else
-            python3 seal/tools/check-merged-manifest.py "$MERGED_SEAL"
+            echo "== Seal (Downloader) checks skipped (switched off at run time, libraries are still packaged) =="
           fi
-          echo "Seal: engine libraries and manifest entries are in the APK"
           # T-UI (:tui, the Terminal theme) is part of every build (it is not one of the optional modules: :app depends on it). The APK must hold its font, and the
           # merged manifest must keep its components private and without any HOME / LAUNCHER / VIEW filter, with :app's MainActivity as the only HOME activity (tui/tools/check-merged-manifest.py).
           echo "== T-UI (Terminal theme) in the APK =="
@@ -545,12 +669,13 @@ jobs:
         with:
           files: app-release-signed.apk
           tag_name: withoutme-release-${{ github.run_number }}
-          name: ${{ env.APP_NAME }} v${{ github.run_number }} (Signed Release, ${{ inputs.include_mame && 'with MAME' || 'without MAME' }})
+          name: ${{ env.APP_NAME }} v${{ github.run_number }} (Signed Release)
           body: |
             Signed Android release APK.
 
             Package name: `${{ inputs.new_package_name }}` (previously `${{ inputs.old_package_name }}`)
-            Build: #${{ github.run_number }} (Build_withoutme.yml, MAME included: ${{ inputs.include_mame }})
+            Build: #${{ github.run_number }} (Build_withoutme.yml)
+            Modules: MAME ${{ inputs.include_mame }}, PPSSPP ${{ inputs.include_ppsspp }}, J2ME ${{ inputs.include_j2me }}, Seal (Downloader) ${{ inputs.include_seal }}
             Commit: `${{ github.sha }}`
             SHA-256: `${{ steps.verify.outputs.sha256 }}`
 
