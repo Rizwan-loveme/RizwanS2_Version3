@@ -4,9 +4,11 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -121,15 +123,22 @@ internal class GrabItem(
     /** "experimental": a track that needs another one (separate audio of a video, DASH, blob media) - hidden when the filter says so */
     val experimental: Boolean = false,
     /** a video track without any audio */
-    val noAudio: Boolean = false
+    val noAudio: Boolean = false,
+    /** known picture size from the stream list (HLS RESOLUTION), 0 = unknown; files are measured later (see GrabMedia) */
+    val width: Int = 0,
+    val height: Int = 0
 )
+
+/** picture size and length of a file, measured by loading its first bytes (IDM: RemoteFile.resolution / runtime) */
+private class GrabMedia(val width: Int, val height: Int, val durationMs: Long)
 
 /** one raw find, before it is turned into a row */
 internal class GrabHit(val url: String, val hint: String, val from: String, val page: String)
 
 private class GrabVariant(
     val url: String, val label: String, val bandwidth: Long,
-    val split: Boolean = false, val noAudio: Boolean = false
+    val split: Boolean = false, val noAudio: Boolean = false,
+    val width: Int = 0, val height: Int = 0
 )
 private class GrabProbe(val size: Long, val mime: String?)
 
@@ -632,6 +641,58 @@ private val probing: MutableSet<String> = ConcurrentHashMap.newKeySet()
 private val hlsVariants = ConcurrentHashMap<String, List<GrabVariant>>()
 private val hlsFetching: MutableSet<String> = ConcurrentHashMap.newKeySet()
 private val grabExec = Executors.newFixedThreadPool(3)
+private val mediaInfo = ConcurrentHashMap<String, GrabMedia>()
+private val mediaProbing: MutableSet<String> = ConcurrentHashMap.newKeySet()
+private val mediaExec = Executors.newFixedThreadPool(2)
+
+/** "1920×1080 · 1080p" (the short side gives the p-number, so a portrait video still reads 1080p) */
+private fun resolutionText(w: Int, h: Int, video: Boolean): String {
+    if (w <= 0 || h <= 0) return ""
+    return if (video) "$w×$h · ${minOf(w, h)}p" else "$w×$h"
+}
+
+private fun durationText(ms: Long): String {
+    if (ms <= 0) return ""
+    val t = ms / 1000
+    val h = t / 3600; val m = (t % 3600) / 60; val sec = t % 60
+    return if (h > 0) String.format("%d:%02d:%02d", h, m, sec) else String.format("%d:%02d", m, sec)
+}
+
+/** Measures a file: picture size for images, size + length for video, length for audio. Never throws. */
+private fun probeMedia(url: String, kind: GrabKind, cookies: String, ua: String, referer: String): GrabMedia {
+    try {
+        if (kind == GrabKind.IMAGE) {
+            var c: HttpURLConnection? = null
+            try {
+                c = (URL(url).openConnection() as HttpURLConnection).prepare(cookies, ua, referer)
+                if (c.responseCode !in 200..299) return GrabMedia(0, 0, 0)
+                val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                c.inputStream.buffered().use { BitmapFactory.decodeStream(it, null, o) }
+                return GrabMedia(maxOf(o.outWidth, 0), maxOf(o.outHeight, 0), 0)
+            } finally {
+                try { c?.disconnect() } catch (e: Exception) { }
+            }
+        }
+        val r = MediaMetadataRetriever()
+        try {
+            val h = HashMap<String, String>()
+            if (ua.isNotEmpty()) h["User-Agent"] = ua
+            if (cookies.isNotEmpty()) h["Cookie"] = cookies
+            if (referer.isNotEmpty()) h["Referer"] = referer
+            r.setDataSource(url, h)
+            var w = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+            var hh = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+            val rot = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+            if (rot == 90 || rot == 270) { val t = w; w = hh; hh = t }
+            val d = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+            return GrabMedia(if (kind == GrabKind.VIDEO) w else 0, if (kind == GrabKind.VIDEO) hh else 0, d)
+        } finally {
+            try { r.release() } catch (e: Exception) { }
+        }
+    } catch (e: Throwable) {
+        return GrabMedia(0, 0, 0)
+    }
+}
 
 private fun extOf(url: String): String =
     url.substringBefore('#').substringBefore('?').substringAfterLast('/').substringAfterLast('.', "").lowercase()
@@ -1012,7 +1073,8 @@ private fun readHlsVariants(url: String, cookies: String, ua: String, referer: S
                     val u = resolveUrl(url, lines[j].trim())
                     if (u != null) {
                         val q = if (res != null) "${res.groupValues[2]}p" else "${bw / 1000} kbps"
-                        found.add(GrabVariant(u, if (res != null && bw > 0) "$q · ${bw / 1000} kbps" else q, bw, split, noAudio))
+                        found.add(GrabVariant(u, if (res != null && bw > 0) "$q · ${bw / 1000} kbps" else q, bw, split, noAudio,
+                            res?.groupValues?.get(1)?.toIntOrNull() ?: 0, res?.groupValues?.get(2)?.toIntOrNull() ?: 0))
                     }
                 }
                 i = j
@@ -1283,10 +1345,37 @@ internal fun MainActivity.showMediaGrabber() {
         return parts.joinToString(" · ")
     }
 
+    /** IDM shows the file name as the title of a row; the type ("Video · MP4") moves to the detail line */
+    fun titleOf(g: GrabItem): String = when (g.kind) {
+        GrabKind.VIDEO, GrabKind.AUDIO, GrabKind.IMAGE, GrabKind.SUBTITLE -> g.fileName ?: g.label
+        GrabKind.STREAM -> pageTitle + " · " + g.label.removePrefix("Stream · ")
+        else -> g.label
+    }
+
+    /** "Resolution: 1920×1080 · 1080p   Duration: 1:23" - only what is known */
+    fun mediaLineOf(g: GrabItem): String {
+        val m = mediaInfo[g.url]
+        val w = if (g.width > 0) g.width else m?.width ?: 0
+        val h = if (g.height > 0) g.height else m?.height ?: 0
+        val parts = ArrayList<String>()
+        val res = resolutionText(w, h, g.kind != GrabKind.IMAGE)
+        if (res.isNotEmpty()) parts.add("Resolution: $res")
+        val dur = durationText(m?.durationMs ?: 0L)
+        if (dur.isNotEmpty()) parts.add("Duration: $dur")
+        return parts.joinToString("   ")
+    }
+
     fun row(g: GrabItem): View = rowBox().apply {
-        addView(label(g.label, 14f, Color.WHITE, bold = true))
-        addView(label(detailOf(g), 11f, Color.parseColor("#9D9D9D")).apply {
-            maxLines = if (g.kind == GrabKind.BLOB) 3 else 2; ellipsize = TextUtils.TruncateAt.END
+        val title = titleOf(g)
+        // the whole name is shown (it wraps onto more lines instead of being cut with "…")
+        addView(label(title, 14f, Color.WHITE, bold = true))
+        val typeFirst = if (title != g.label && g.kind != GrabKind.STREAM) g.label + " · " else ""
+        addView(label(typeFirst + detailOf(g), 11f, Color.parseColor("#9D9D9D")).apply {
+            if (g.kind == GrabKind.BLOB) { maxLines = 3; ellipsize = TextUtils.TruncateAt.END }
+        })
+        val mediaLine = mediaLineOf(g)
+        if (mediaLine.isNotEmpty()) addView(label(mediaLine, 12f, Color.parseColor("#7FD1FF")).apply {
+            setPadding(0, dp(2), 0, 0)
         })
         val pills = ArrayList<View>()
         when (g.kind) {
@@ -1375,7 +1464,7 @@ internal fun MainActivity.showMediaGrabber() {
                     out.putIfAbsent(v.url, GrabItem(
                         GrabKind.STREAM, "Stream · ${v.label}", "HLS quality · ${hostOf(v.url)}", v.url, null,
                         "application/vnd.apple.mpegurl", from = "variant", page = g.page,
-                        experimental = v.split, noAudio = v.noAudio
+                        experimental = v.split, noAudio = v.noAudio, width = v.width, height = v.height
                     ))
                 }
             }
@@ -1386,6 +1475,17 @@ internal fun MainActivity.showMediaGrabber() {
     fun launchLookups(items: List<GrabItem>) {
         for (g in items.take(ROW_CAP)) {
             val referer = g.page.ifEmpty { pageUrl }
+            if ((g.kind == GrabKind.VIDEO || g.kind == GrabKind.AUDIO || g.kind == GrabKind.IMAGE) && g.youtubePage == null &&
+                !mediaInfo.containsKey(g.url) && mediaProbing.add(g.url)
+            ) {
+                val cookies = cookiesFor(g.url)
+                val kind = g.kind
+                mediaExec.execute {
+                    mediaInfo[g.url] = probeMedia(g.url, kind, cookies, ua, referer)
+                    mediaProbing.remove(g.url)
+                    runOnUiThread { requestRender() }
+                }
+            }
             if ((g.kind == GrabKind.VIDEO || g.kind == GrabKind.AUDIO || g.kind == GrabKind.IMAGE || g.kind == GrabKind.SUBTITLE) && g.youtubePage == null &&
                 !probes.containsKey(g.url) && probing.add(g.url)
             ) {
