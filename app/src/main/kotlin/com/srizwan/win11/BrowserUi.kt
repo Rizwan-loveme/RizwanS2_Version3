@@ -631,6 +631,8 @@ internal fun MainActivity.addNewTab(
             ): Boolean {
                 val reqUrl = request.url.toString()
                 val scheme = request.url.scheme?.lowercase() ?: ""
+                // the page sends the tab to another site by itself (google.com -> luggy.com): ask Allow / Block (BrowserRedirect.kt)
+                if (guardRedirect(view, request)) return true
                 if (scheme == "http" || scheme == "https" || scheme == "about") {
                     // a tab opened by window.open() loads normally (keeps referrer / POST data for login flows)
                     if (tab.openedByScript) return false
