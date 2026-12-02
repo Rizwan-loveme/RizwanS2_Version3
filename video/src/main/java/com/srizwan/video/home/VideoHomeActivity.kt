@@ -275,7 +275,7 @@ class VideoHomeActivity : AppCompatActivity() {
             val it = data[position]
             val ctx = h.root.context
             VideoThumbLoader.load(h.thumb, it.path)
-            h.name.set(it.name, 14f, Color.WHITE, bold = true, maxLines = 2)
+            h.name.set(it.name, 14f, Color.WHITE, bold = true, maxLines = Int.MAX_VALUE)
             h.meta.set(metaOf(it), 12f, 0xB3FFFFFF.toInt(), maxLines = 1)
             h.duration.setImageDrawable(VectorLabelDrawable(ctx, formatDuration(it.durationMs), 0, textSizeDp = 11f))
             if (it.width > 0 && it.height > 0) {

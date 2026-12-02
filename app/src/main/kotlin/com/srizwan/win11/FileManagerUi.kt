@@ -333,8 +333,9 @@ internal fun MainActivity.openTextFile(file: File) {
             typeface = Typeface.DEFAULT_BOLD
             layoutParams =
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            setSingleLine(true)
-            ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
+            setSingleLine(false)
+            maxLines = Int.MAX_VALUE
+            ellipsize = null
         }
         val closeBtn = ImageView(this).apply {
             setImageResource(R.drawable.ic_qs_close)

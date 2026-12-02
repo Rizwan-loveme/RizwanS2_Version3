@@ -1087,8 +1087,10 @@ class ExplorerUi(
                 setTextColor(WX.TEXT)
                 textSize = 15f
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                setSingleLine(true)
-                ellipsize = TextUtils.TruncateAt.MIDDLE
+                // full file name: wrap onto as many lines as it needs, never cut
+                setSingleLine(false)
+                maxLines = Int.MAX_VALUE
+                ellipsize = null
             }
             meta.apply {
                 setTextColor(WX.DIM)
@@ -1239,8 +1241,10 @@ class ExplorerUi(
                 textSize = 13f
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 gravity = Gravity.CENTER
-                setSingleLine(true)
-                ellipsize = TextUtils.TruncateAt.MIDDLE
+                // full file name: wrap onto as many lines as it needs, never cut
+                setSingleLine(false)
+                maxLines = Int.MAX_VALUE
+                ellipsize = null
                 setPadding(0, dp(8), 0, 0)
             }
             info.apply {
@@ -1417,8 +1421,10 @@ class ExplorerUi(
                 setTextColor(WX.TEXT)
                 textSize = 13.5f
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                setSingleLine(true)
-                ellipsize = TextUtils.TruncateAt.MIDDLE
+                // full file name: wrap onto as many lines as it needs, never cut
+                setSingleLine(false)
+                maxLines = Int.MAX_VALUE
+                ellipsize = null
                 setPadding(dp(4), dp(8), dp(4), 0)
             }
             info.apply {

@@ -443,7 +443,7 @@ class VideoPlayerActivity : AppCompatActivity() {
         if (t.isNullOrBlank()) {
             b.titleView.visibility = View.GONE
         } else {
-            b.titleView.set(t, 15f, Color.WHITE, bold = true, maxLines = 1)
+            b.titleView.set(t, 15f, Color.WHITE, bold = true, maxLines = Int.MAX_VALUE)
             b.titleView.visibility = if (b.controls.isOpen) View.VISIBLE else View.GONE
         }
     }

@@ -793,8 +793,9 @@ class DownloadsUi(
             name.apply {
                 setTextColor(WX.TEXT)
                 textSize = 15f
-                setSingleLine(true)
-                ellipsize = TextUtils.TruncateAt.MIDDLE
+                setSingleLine(false)
+                maxLines = Int.MAX_VALUE
+                ellipsize = null
             }
             bar.layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(4)
