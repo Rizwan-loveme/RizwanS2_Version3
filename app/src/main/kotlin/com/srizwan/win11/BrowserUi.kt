@@ -670,6 +670,7 @@ internal fun MainActivity.addNewTab(
                 view?.evaluateJavascript(BLOB_HOOK_JS, null)
                 view?.evaluateJavascript(MEDIA_HOOK_JS, null)
                 view?.evaluateJavascript(GRAB_HOOK_JS, null)
+                autoGrabPage(view) // Media Grabber: read the loaded page again (now and a few more times) - media that appears after the load is caught too
                 // a page that plays in a hidden tab must think it is still visible, or it pauses itself
                 if (idx != currentTabIndex && view != null && isMediaPlaying(view)) view.evaluateJavascript(KEEP_ALIVE_JS, null)
                 updateNavButtons()

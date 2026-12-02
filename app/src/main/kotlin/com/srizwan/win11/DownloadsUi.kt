@@ -717,11 +717,11 @@ class DownloadsUi(
             .setItems(items) { _, which ->
                 when (which) {
                     0 -> {
-                        val v = intArrayOf(1, 2, 4, 6, 8)
+                        val v = intArrayOf(1, 2, 4, 6, 8, 12, 16, 24, 32)
                         W11Dialog.Builder(ctx).setTitle("Connections per download")
                             .setSingleChoiceItems(
                                 v.map { it.toString() }.toTypedArray(),
-                                v.indexOf(DlEngine.connections).coerceAtLeast(0)
+                                v.indexOf(DlEngine.connections).let { if (it < 0) v.indexOfFirst { x -> x >= DlEngine.connections }.coerceAtLeast(0) else it }
                             ) { d, i -> DlEngine.connections = v[i]; d.dismiss() }
                             .setNegativeButton("Cancel", null).show()
                     }

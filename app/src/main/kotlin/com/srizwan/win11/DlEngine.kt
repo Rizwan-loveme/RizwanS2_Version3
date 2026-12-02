@@ -138,9 +138,58 @@ object DlEngine {
     private var lastNotif = 0L
     private var lastPersist = 0L
 
+    /** Parts (connections) per download. Same range as IDM's "idm_pref_download_part" slider: 1..32, default 8. */
+    const val MAX_PARTS = 32
+    const val DEFAULT_PARTS = 8
+
     var connections: Int
-        get() = prefs.getInt("conns", 4)
-        set(v) { prefs.edit().putInt("conns", v.coerceIn(1, 8)).apply() }
+        get() = prefs.getInt("conns", DEFAULT_PARTS).coerceIn(1, MAX_PARTS)
+        set(v) { prefs.edit().putInt("conns", v.coerceIn(1, MAX_PARTS)).apply() }
+
+    /** How many times one part retries after a network error before the whole download fails. */
+    var maxRetries: Int
+        get() = prefs.getInt("retries", 6).coerceIn(0, 20)
+        set(v) { prefs.edit().putInt("retries", v.coerceIn(0, 20)).apply() }
+
+    // Per-domain part limit (like IDM's DomainPartLimit: domain, numberOfParts, useForSubDomain)
+    private fun domainLimits(): JSONObject = try {
+        JSONObject(prefs.getString("domain_parts", "{}") ?: "{}")
+    } catch (e: Exception) { JSONObject() }
+
+    /** Sets the number of parts for [domain]; [parts] <= 0 removes the rule. */
+    fun setDomainLimit(domain: String, parts: Int, subDomains: Boolean = true) {
+        val d = domain.trim().lowercase().removePrefix("www.")
+        if (d.isEmpty()) return
+        val o = domainLimits()
+        if (parts <= 0) o.remove(d)
+        else o.put(d, JSONObject().put("n", parts.coerceIn(1, MAX_PARTS)).put("sub", subDomains))
+        prefs.edit().putString("domain_parts", o.toString()).apply()
+    }
+
+    /** Domain rules as domain → (parts, appliesToSubDomains). */
+    fun domainLimitList(): List<Triple<String, Int, Boolean>> {
+        val o = domainLimits()
+        return o.keys().asSequence().map { k ->
+            val v = o.optJSONObject(k)
+            Triple(k, v?.optInt("n", DEFAULT_PARTS) ?: DEFAULT_PARTS, v?.optBoolean("sub", true) ?: true)
+        }.sortedBy { it.first }.toList()
+    }
+
+    /** Parts to use for [url]: the domain rule if one matches, otherwise the global setting. */
+    fun partsFor(url: String): Int {
+        val global = connections
+        val host = try { URL(url).host.lowercase().removePrefix("www.") } catch (e: Exception) { return global }
+        val o = domainLimits()
+        o.optJSONObject(host)?.let { return it.optInt("n", global).coerceIn(1, MAX_PARTS) }
+        var best: Int? = null; var bestLen = -1
+        for (k in o.keys()) {
+            val v = o.optJSONObject(k) ?: continue
+            if (v.optBoolean("sub", true) && host.endsWith(".$k") && k.length > bestLen) {
+                best = v.optInt("n", global).coerceIn(1, MAX_PARTS); bestLen = k.length
+            }
+        }
+        return best ?: global
+    }
 
     var maxParallel: Int
         get() = prefs.getInt("parallel", 3)
@@ -341,6 +390,7 @@ object DlEngine {
         put("ss", JSONArray(t.segStart.toList()))
         put("se", JSONArray(t.segEnd.toList()))
         put("sp", JSONArray(t.segPos.toList()))
+        put("dl", t.downloaded.get())
     }
 
     private fun longs(a: JSONArray?): LongArray =
@@ -363,6 +413,8 @@ object DlEngine {
             if (t.isBlob) { st = FAILED; t.error = "Interrupted" }
             else if (st == RUNNING || st == QUEUED || st == SAVING) st = PAUSED
             recalc(t)
+            // a part finished early may have been re-used for a new range, so trust the saved total
+            if (o.has("dl")) t.downloaded.set(o.optLong("dl").coerceAtLeast(0L).let { if (t.total > 0) minOf(it, t.total) else it })
         }
         t.status = st
         return t
@@ -857,7 +909,7 @@ object DlEngine {
             probe(t)
             if (!ok(t, g)) return
             val n = if (t.rangeOk && t.total >= 2 * MIN_SEGMENT)
-                minOf(connections.toLong(), t.total / MIN_SEGMENT).toInt().coerceAtLeast(1) else 1
+                minOf(partsFor(t.finalUrl.ifBlank { t.url }).toLong(), t.total / MIN_SEGMENT).toInt().coerceAtLeast(1) else 1
             val ss = LongArray(n); val se = LongArray(n); val sp = LongArray(n)
             if (t.total > 0) {
                 val size = t.total / n
@@ -894,7 +946,11 @@ object DlEngine {
         val threads = ArrayList<Thread>()
         for (i in 0 until n) {
             val th = Thread {
-                try { runSegment(t, g, i, temp) }
+                try {
+                    runSegment(t, g, i, temp)
+                    // dynamic segmentation: a part that finished takes half of the biggest remaining part
+                    while (ok(t, g) && stealWork(t, i)) runSegment(t, g, i, temp)
+                }
                 catch (e: Exception) { fail(t, g, e.message ?: e.javaClass.simpleName) }
             }
             th.isDaemon = true
@@ -911,26 +967,56 @@ object DlEngine {
         }
     }
 
+    private fun segEndOf(t: DlTask, i: Int): Long = synchronized(t) { t.segEnd[i] }
+
+    /**
+     * Part [i] is finished. Take the upper half of the part with the most bytes left and give it to slot [i].
+     * Only done when the server supports ranges and at least 2 × MIN_SEGMENT bytes remain in the victim.
+     */
+    private fun stealWork(t: DlTask, i: Int): Boolean = synchronized(t) {
+        if (!t.rangeOk || t.total <= 0) return false
+        if (t.segEnd[i] >= 0 && t.segPos[i] <= t.segEnd[i]) return false
+        var victim = -1; var most = 0L
+        for (j in t.segStart.indices) {
+            if (j == i || t.segEnd[j] < 0) continue
+            val rem = t.segEnd[j] - t.segPos[j] + 1
+            if (rem > most) { most = rem; victim = j }
+        }
+        if (victim < 0 || most < 2 * MIN_SEGMENT) return false
+        val mid = t.segPos[victim] + most / 2
+        val newEnd = t.segEnd[victim]
+        t.segEnd[victim] = mid - 1
+        t.segStart[i] = mid; t.segPos[i] = mid; t.segEnd[i] = newEnd
+        true
+    }
+
     private fun runSegment(t: DlTask, g: Int, i: Int, temp: File) {
         val raf = RandomAccessFile(temp, "rw")
         val buf = ByteArray(64 * 1024)
         var attempt = 0
         try {
             while (ok(t, g)) {
-                val end = t.segEnd[i]
+                var end = segEndOf(t, i)
                 var pos = t.segPos[i]
                 if (end >= 0 && pos > end) break
                 var conn: HttpURLConnection? = null
                 try {
                     conn = open(t, pos, end, t.rangeOk)
                     val code = conn.responseCode
-                    if (t.rangeOk && code != 206) throw IOException("Server rejected range (HTTP $code)")
+                    if (t.rangeOk && code != 206) throw IOException(
+                        if (code == 200) "Range ignored by server" else "Server rejected range (HTTP $code)")
+                    if (t.rangeOk) {
+                        // the server must answer with the bytes we asked for (IDM checks Content-Range too)
+                        val m = Regex("^bytes\\s+(\\d+)-(\\d+)/(\\d+|\\*)$").find(conn.getHeaderField("Content-Range")?.trim() ?: "")
+                        if (m != null && m.groupValues[1].toLong() != pos) throw IOException("Invalid range returned from server")
+                    }
                     if (!t.rangeOk && code !in 200..299) throw IOException("HTTP $code")
                     val ins = conn.inputStream
                     raf.seek(pos)
                     while (ok(t, g)) {
                         var want = buf.size
                         if (end >= 0) {
+                            end = segEndOf(t, i)   // another part may have taken the tail of this one
                             val rem = end - pos + 1
                             if (rem <= 0) break
                             if (rem < want) want = rem.toInt()
@@ -949,18 +1035,18 @@ object DlEngine {
                         t.total = pos
                         break
                     }
-                    if (pos <= end) throw IOException("Connection closed early")
+                    if (pos <= segEndOf(t, i)) throw IOException("Connection closed early")
                     break
                 } catch (e: IOException) {
                     if (!ok(t, g)) return
                     attempt++
-                    if (attempt > 6) throw e
+                    if (attempt > maxRetries) throw e
                     if (!t.rangeOk && t.segPos[i] > t.segStart[i]) {
                         t.downloaded.addAndGet(-(t.segPos[i] - t.segStart[i]))
                         t.segPos[i] = t.segStart[i]
                         raf.setLength(0)
                     }
-                    try { Thread.sleep(800L * attempt) } catch (ie: InterruptedException) { }
+                    try { Thread.sleep(minOf(800L * attempt, 8000L)) } catch (ie: InterruptedException) { }
                 } finally {
                     if (conn != null) {
                         t.conns.remove(conn)

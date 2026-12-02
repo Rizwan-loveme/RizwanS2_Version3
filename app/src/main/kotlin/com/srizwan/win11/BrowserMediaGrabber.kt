@@ -3,6 +3,7 @@ package com.srizwan.win11
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -10,6 +11,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.text.Editable
+import android.text.InputType
 import android.text.TextUtils
 import android.text.TextWatcher
 import android.view.Gravity
@@ -17,6 +19,7 @@ import android.view.View
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
@@ -78,6 +81,17 @@ import kotlin.math.abs
 //               Step 6c adds Google Drive (files, Docs / Sheets / Slides exports, public folders) and Mega links (shown as links
 //               only: Open, Mega app, Copy; Mega files are encrypted in the client).
 //
+//  7. after load   (IDM-style) the page is read AGAIN after it finished loading: autoGrabPage() runs SCAN_JS right at
+//               onPageFinished and again after 1.5 s, 4 s, 9 s and 20 s (late players, lazy iframes); GRAB_HOOK_JS keeps a
+//               MutationObserver on the document (new / changed <video>, <audio>, <source>, <track>) and polls the media
+//               elements every 2 s for 10 minutes; single-page apps (pushState / hash change) trigger a new scan too;
+//               while the Media Grabber is open it rescans by itself every 4 s. Response BODIES are read as well: a body that
+//               starts with #EXTM3U / <MPD> is a stream even without an extension, and media addresses inside small JSON
+//               responses (also \/ and \u002F escaped) are collected. Vimeo and Dailymotion embeds are resolved to their files.
+//  8. filter    (IDM "sniffer filter") Filter pill: Video / Audio / Image / Subtitle, "Show experimental" (split audio + video
+//               tracks, DASH, blob), "Show video with no audio", custom extensions (a leading ! hides one), min / max size,
+//               "remember these settings". Subtitles (.vtt .srt .sub .ttml .sbv .ass .ssa) and images are listed as well.
+//
 // WHAT THE LIST SHOWS: This page / Whole site, a type filter (Video, Audio, Streams, Embeds, Links), a text filter,
 // the file size and type of direct files (a small HEAD request in the background), the quality variants of an HLS
 // master playlist, and every link of the page / site (Links) with Open and Copy.
@@ -87,7 +101,7 @@ import kotlin.math.abs
 // State: the stores are guarded by gLock (the JS bridge calls from WebView threads); the UI is main-thread only.
 // =====================================================================
 
-internal enum class GrabKind { VIDEO, AUDIO, STREAM, EMBED, BLOB }
+internal enum class GrabKind { VIDEO, AUDIO, STREAM, EMBED, BLOB, SUBTITLE, IMAGE }
 
 internal class GrabItem(
     val kind: GrabKind,
@@ -103,23 +117,36 @@ internal class GrabItem(
     /** how it was found: net / script / page / site / variant */
     val from: String = "",
     /** the page it was found on (download referer) */
-    val page: String = ""
+    val page: String = "",
+    /** "experimental": a track that needs another one (separate audio of a video, DASH, blob media) - hidden when the filter says so */
+    val experimental: Boolean = false,
+    /** a video track without any audio */
+    val noAudio: Boolean = false
 )
 
 /** one raw find, before it is turned into a row */
 internal class GrabHit(val url: String, val hint: String, val from: String, val page: String)
 
-private class GrabVariant(val url: String, val label: String, val bandwidth: Long)
+private class GrabVariant(
+    val url: String, val label: String, val bandwidth: Long,
+    val split: Boolean = false, val noAudio: Boolean = false
+)
 private class GrabProbe(val size: Long, val mime: String?)
 
 private val MEDIA_EXT: Map<String, GrabKind> = mapOf(
     "mp4" to GrabKind.VIDEO, "m4v" to GrabKind.VIDEO, "webm" to GrabKind.VIDEO, "mov" to GrabKind.VIDEO,
     "mkv" to GrabKind.VIDEO, "3gp" to GrabKind.VIDEO, "flv" to GrabKind.VIDEO, "avi" to GrabKind.VIDEO,
     "wmv" to GrabKind.VIDEO, "mpg" to GrabKind.VIDEO, "mpeg" to GrabKind.VIDEO, "ogv" to GrabKind.VIDEO,
+    "vob" to GrabKind.VIDEO, "mpe" to GrabKind.VIDEO, "mpv" to GrabKind.VIDEO, "m2v" to GrabKind.VIDEO,
+    "3g2" to GrabKind.VIDEO, "f4v" to GrabKind.VIDEO,
     "mp3" to GrabKind.AUDIO, "m4a" to GrabKind.AUDIO, "aac" to GrabKind.AUDIO, "ogg" to GrabKind.AUDIO,
     "oga" to GrabKind.AUDIO, "opus" to GrabKind.AUDIO, "wav" to GrabKind.AUDIO, "flac" to GrabKind.AUDIO,
     "wma" to GrabKind.AUDIO, "weba" to GrabKind.AUDIO, "amr" to GrabKind.AUDIO, "mka" to GrabKind.AUDIO,
-    "m4b" to GrabKind.AUDIO,
+    "m4b" to GrabKind.AUDIO, "f4a" to GrabKind.AUDIO,
+    "vtt" to GrabKind.SUBTITLE, "srt" to GrabKind.SUBTITLE, "sub" to GrabKind.SUBTITLE, "ttml" to GrabKind.SUBTITLE,
+    "sbv" to GrabKind.SUBTITLE, "ass" to GrabKind.SUBTITLE, "ssa" to GrabKind.SUBTITLE,
+    "jpg" to GrabKind.IMAGE, "jpeg" to GrabKind.IMAGE, "png" to GrabKind.IMAGE, "gif" to GrabKind.IMAGE,
+    "webp" to GrabKind.IMAGE, "bmp" to GrabKind.IMAGE, "avif" to GrabKind.IMAGE, "svg" to GrabKind.IMAGE,
     "m3u8" to GrabKind.STREAM, "mpd" to GrabKind.STREAM
 )
 
@@ -162,10 +189,29 @@ internal const val GRAB_HOOK_JS = """
   function ctHint(ct){
     if (!ct) return null; ct = String(ct).toLowerCase();
     if (ct.indexOf('mp2t') >= 0 || ct.indexOf('iso.segment') >= 0) return null;
+    if (ct.indexOf('text/vtt') >= 0 || ct.indexOf('subrip') >= 0 || ct.indexOf('ttml') >= 0) return 'subtitle';
     if (ct.indexOf('video/') === 0) return 'video';
     if (ct.indexOf('audio/') === 0) return 'audio';
     if (ct.indexOf('mpegurl') >= 0 || ct.indexOf('dash+xml') >= 0) return 'stream';
     return null;
+  }
+  // response BODIES (IDM: handleM3u8Url): a playlist / manifest is a stream whatever its address looks like, and small
+  // JSON / text answers often carry the real media addresses (also escaped as \/ or \u002F)
+  var MEXT = /\.(?:mp4|m4v|webm|mov|mkv|3gp|3g2|flv|avi|wmv|vob|mpe?g|mpe|mpv|m2v|ogv|f4v|mp3|m4a|aac|ogg|oga|opus|wav|flac|wma|weba|amr|mka|m4b|f4a|m3u8|mpd|vtt|srt|ttml|sbv|ass|ssa)(?:[?&;,#]|$)/i;
+  var URLRE = /https?:\/\/[^\s"'<>\\()\[\]{}`]+/gi;
+  function unesc(s){
+    return s.replace(/\\u002F/gi, '/').replace(/\\\//g, '/').replace(/\\u0025/gi, '%').replace(/\\u0026/gi, '&').replace(/&amp;/g, '&');
+  }
+  function sniffBody(u, body){
+    try {
+      if (!body || typeof body !== 'string' || !u) return;
+      var head = body.slice(0, 2000);
+      if (/^\s*#EXTM3U/i.test(head) || /<MPD[\s>]/.test(head) || /<SmoothStreamingMedia[\s>]/.test(head)) { rep(u, 'stream', 'body'); return; }
+      if (body.length > 400000) return;
+      var t = unesc(body), m, n = 0;
+      URLRE.lastIndex = 0;
+      while ((m = URLRE.exec(t)) && n < 60) { if (MEXT.test(m[0])) { n++; rep(m[0], 'url', 'json'); } }
+    } catch(e){}
   }
   // fetch(): the response type tells media even when the address has no file extension
   try {
@@ -174,7 +220,16 @@ internal const val GRAB_HOOK_JS = """
       var p = of.apply(this, arguments);
       try {
         p.then(function(r){
-          try { var h = ctHint(r.headers.get('content-type')); if (h && r.url) rep(r.url, h, 'fetch'); } catch(e){}
+          try {
+            var ct = r.headers.get('content-type') || '';
+            var h = ctHint(ct);
+            if (h && r.url) rep(r.url, h, 'fetch');
+            else if (r.url) {
+              var known = r.headers.get('content-length') !== null, cl = parseInt(r.headers.get('content-length') || '0', 10) || 0;
+              var okType = /json|mpegurl|xml|dash/i.test(ct) || (known && /text\/|octet-stream/i.test(ct));
+              if (okType && cl <= 1500000) r.clone().text().then(function(b){ sniffBody(r.url, b); }, function(){});
+            }
+          } catch(e){}
         }, function(){});
       } catch(e){}
       return p;
@@ -186,6 +241,13 @@ internal const val GRAB_HOOK_JS = """
     XMLHttpRequest.prototype.send = function(){
       var x = this;
       try {
+        x.addEventListener('load', function(){
+          try {
+            var rt = x.responseType, ct = x.getResponseHeader('content-type') || '';
+            var body = (rt === '' || rt === 'text') ? x.responseText : (rt === 'json' ? JSON.stringify(x.response) : '');
+            if (body && body.length <= 1500000 && x.responseURL && !ctHint(ct)) sniffBody(x.responseURL, body);
+          } catch(e){}
+        });
         x.addEventListener('readystatechange', function(){
           if (x.readyState === 2) {
             try { var h = ctHint(x.getResponseHeader('content-type')); if (h && x.responseURL) rep(x.responseURL, h, 'xhr'); } catch(e){}
@@ -233,14 +295,65 @@ internal const val GRAB_HOOK_JS = """
       return u;
     };
   } catch(e){}
+  // AFTER LOAD: new / changed media elements are caught as they appear (players that start late, lazy loading, "click to play")
+  function scanNode(n){
+    try {
+      if (!n || n.nodeType !== 1) return;
+      var tg = n.tagName;
+      if (tg === 'VIDEO' || tg === 'AUDIO') el(n);
+      else if (tg === 'SOURCE') { var pp = n.parentNode; rep(n.src || n.getAttribute('src'), pp && pp.tagName === 'AUDIO' ? 'audio' : 'video', 'dom'); }
+      else if (tg === 'TRACK') rep(n.src || n.getAttribute('src'), 'subtitle', 'dom');
+      if (n.querySelectorAll) n.querySelectorAll('video,audio,track[src]').forEach(function(c){
+        if (c.tagName === 'TRACK') rep(c.src, 'subtitle', 'dom'); else el(c);
+      });
+    } catch(e){}
+  }
+  var pend = [], ptimer = 0;
+  function flushNodes(){ ptimer = 0; var a = pend; pend = []; for (var i = 0; i < a.length && i < 300; i++) scanNode(a[i]); }
+  function startObs(){
+    try {
+      var root = document.documentElement;
+      if (!root) { setTimeout(startObs, 30); return; }
+      new MutationObserver(function(ms){
+        for (var i = 0; i < ms.length; i++) {
+          var m = ms[i];
+          if (m.type === 'attributes') {
+            var tn = m.target && m.target.tagName;
+            if (tn === 'VIDEO' || tn === 'AUDIO' || tn === 'SOURCE' || tn === 'TRACK') pend.push(m.target);
+          } else for (var j = 0; j < m.addedNodes.length; j++) if (m.addedNodes[j].nodeType === 1) pend.push(m.addedNodes[j]);
+        }
+        if (pend.length > 600) pend = pend.slice(-300);
+        if (!ptimer) ptimer = setTimeout(flushNodes, 300);
+      }).observe(root, {childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'data-src']});
+    } catch(e){}
+  }
+  startObs();
+  var polls = 0;
+  var pollT = setInterval(function(){
+    try { document.querySelectorAll('video,audio').forEach(function(m){ el(m); }); } catch(e){}
+    if (++polls > 300) clearInterval(pollT);
+  }, 2000);
+  // single-page sites change the page without loading a new one: ask the app to scan again
+  var navTimer = 0;
+  function nav(){
+    if (navTimer) clearTimeout(navTimer);
+    navTimer = setTimeout(function(){ navTimer = 0; try { if (window === window.top) W11Grab.navigated(); } catch(e){} }, 900);
+  }
+  try {
+    ['pushState', 'replaceState'].forEach(function(k){
+      var o = history[k]; if (!o) return;
+      history[k] = function(){ var r = o.apply(this, arguments); nav(); return r; };
+    });
+    window.addEventListener('popstate', nav); window.addEventListener('hashchange', nav);
+  } catch(e){}
 })();
 """
 
 /** On demand (opening the Media Grabber / Rescan): everything the page document shows. Returns JSON {"m":[[url,hint,from]],"l":[[url,text]]}. */
 private const val SCAN_JS = """
 (function(){
-  var M = [], L = [], sm = {}, sl = {};
-  var EXT = /\.(?:mp4|m4v|webm|mov|mkv|3gp|flv|avi|wmv|mpe?g|ogv|mp3|m4a|aac|ogg|oga|opus|wav|flac|wma|weba|amr|mka|m4b|m3u8|mpd)(?:[?&;,#]|$)/i;
+  var M = [], L = [], sm = {}, sl = {}, imgN = 0;
+  var EXT = /\.(?:mp4|m4v|webm|mov|mkv|3gp|3g2|flv|avi|wmv|vob|mpe?g|mpe|mpv|m2v|ogv|f4v|mp3|m4a|aac|ogg|oga|opus|wav|flac|wma|weba|amr|mka|m4b|f4a|m3u8|mpd|vtt|srt|ttml|sbv|ass|ssa)(?:[?&;,#]|$)/i;
   function abs(u, b){ try { return new URL(u, b || location.href).href; } catch(e){ return null; } }
   function m(u, h, f){
     if (!u || typeof u !== 'string') return;
@@ -263,6 +376,12 @@ private const val SCAN_JS = """
         e.querySelectorAll('source').forEach(function(s){ m(s.src, t, 'page'); m(s.getAttribute('data-src'), t, 'page'); });
       });
       root.querySelectorAll('source[src]').forEach(function(s){ m(s.src, (s.type || '').indexOf('audio') === 0 ? 'audio' : 'video', 'page'); });
+      root.querySelectorAll('track[src]').forEach(function(t){ m(t.src, 'subtitle', 'page'); });
+      root.querySelectorAll('img').forEach(function(e){
+        if (imgN >= 300) return;
+        var u = e.currentSrc || e.src || e.getAttribute('data-src') || e.getAttribute('data-original');
+        if (u && u.indexOf('data:') !== 0) { imgN++; m(u, 'image', 'page'); }
+      });
       root.querySelectorAll('a[href]').forEach(function(a){ l(a.href, a.textContent); if (EXT.test(a.href)) m(a.href, 'url', 'page'); });
       root.querySelectorAll('embed[src]').forEach(function(e){ m(e.src, 'embed', 'page'); });
       root.querySelectorAll('object[data]').forEach(function(e){ m(e.data, 'embed', 'page'); });
@@ -301,15 +420,16 @@ private const val SCAN_JS = """
       var n = e.name;
       if (EXT.test(n) || e.initiatorType === 'video' || e.initiatorType === 'audio')
         m(n, e.initiatorType === 'audio' ? 'audio' : (e.initiatorType === 'video' ? 'video' : 'url'), 'page');
+      else if (e.initiatorType === 'img' && imgN < 300) { imgN++; m(n, 'image', 'page'); }
     });
   } catch(e){}
   try {
     var html = document.documentElement.innerHTML;
     if (html.length > 3000000) html = html.slice(0, 3000000);
-    html = html.replace(/\\\//g, '/').replace(/&amp;/g, '&');
+    html = html.replace(/\\\//g, '/').replace(/\\u002F/gi, '/').replace(/\\u0025/gi, '%').replace(/\\u0026/gi, '&').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#x2F;/gi, '/');
     var re1 = /https?:\/\/[^\s"'<>\\()\[\]{}`]+/gi, mt, n = 0;
     while ((mt = re1.exec(html)) && n < 6000) { n++; if (EXT.test(mt[0])) m(mt[0], 'url', 'page'); }
-    var re2 = /["']([^"'\s<>\\]{1,400}?\.(?:mp4|m4v|webm|mov|mkv|m3u8|mpd|mp3|m4a|aac|ogg|opus|wav|flac)(?:\?[^"'\s<>\\]{0,300})?)["']/gi;
+    var re2 = /["']([^"'\s<>\\]{1,400}?\.(?:mp4|m4v|webm|mov|mkv|3gp|flv|avi|wmv|vob|mpe?g|m3u8|mpd|mp3|m4a|aac|ogg|opus|wav|flac|vtt|srt|ttml|sbv|ass|sub)(?:\?[^"'\s<>\\]{0,300})?)["']/gi;
     n = 0;
     while ((mt = re2.exec(html)) && n < 3000) { n++; m(mt[1], 'url', 'page'); }
   } catch(e){}
@@ -325,7 +445,7 @@ private const val CRAWL_JS = """
   var st = window.__w11crawl = {running: true, stop: false};
   var queue = [], seen = {}, done = 0, active = 0, ended = false;
   var SKIP = /\.(?:jpe?g|png|gif|svg|webp|ico|bmp|css|js|json|xml|pdf|zip|rar|7z|apk|exe|dmg|woff2?|ttf|otf|eot|mp4|m4v|webm|mov|mkv|3gp|flv|avi|wmv|mpe?g|ogv|mp3|m4a|aac|ogg|oga|opus|wav|flac|wma|weba|m3u8|mpd|doc|docx|xls|xlsx|ppt|pptx|iso|torrent)(?:[?#]|$)/i;
-  var EXT = /\.(?:mp4|m4v|webm|mov|mkv|3gp|flv|avi|wmv|mpe?g|ogv|mp3|m4a|aac|ogg|oga|opus|wav|flac|wma|weba|amr|mka|m4b|m3u8|mpd)(?:[?&;,#]|$)/i;
+  var EXT = /\.(?:mp4|m4v|webm|mov|mkv|3gp|3g2|flv|avi|wmv|vob|mpe?g|mpe|mpv|m2v|ogv|f4v|mp3|m4a|aac|ogg|oga|opus|wav|flac|wma|weba|amr|mka|m4b|f4a|m3u8|mpd|vtt|srt|ttml|sbv|ass|ssa)(?:[?&;,#]|$)/i;
   function norm(u){
     try { var x = new URL(u, location.href); if (x.origin !== origin) return null; x.hash = ''; return x.href; } catch(e){ return null; }
   }
@@ -360,7 +480,7 @@ private const val CRAWL_JS = """
       var t = html.replace(/\\\//g, '/').replace(/&amp;/g, '&'), mt, n = 0;
       var re1 = /https?:\/\/[^\s"'<>\\()\[\]{}`]+/gi;
       while ((mt = re1.exec(t)) && n < 4000) { n++; if (EXT.test(mt[0])) out.push([mt[0], 'url', 'site', u]); }
-      var re2 = /["']([^"'\s<>\\]{1,400}?\.(?:mp4|m4v|webm|mov|mkv|m3u8|mpd|mp3|m4a|aac|ogg|opus|wav|flac)(?:\?[^"'\s<>\\]{0,300})?)["']/gi;
+      var re2 = /["']([^"'\s<>\\]{1,400}?\.(?:mp4|m4v|webm|mov|mkv|3gp|flv|avi|wmv|vob|mpe?g|m3u8|mpd|mp3|m4a|aac|ogg|opus|wav|flac|vtt|srt|ttml|sbv|ass|sub)(?:\?[^"'\s<>\\]{0,300})?)["']/gi;
       n = 0;
       while ((mt = re2.exec(t)) && n < 2000) { n++; var r2 = ab(mt[1]); if (r2) out.push([r2, 'url', 'site', u]); }
     } catch(e){}
@@ -412,6 +532,7 @@ private const val CRAWL_JS = """
 // Stores (guarded by gLock) and classification
 // ---------------------------------------------------------------------
 
+private const val IMAGE_CAP = 150
 private const val PAGE_CAP = 400
 private const val SITE_CAP = 1500
 private const val LINK_PAGE_CAP = 3000
@@ -419,6 +540,75 @@ private const val LINK_SITE_CAP = 6000
 private const val SITE_COUNT_CAP = 20
 private const val CRAWL_PAGES = 60
 private const val ROW_CAP = 150
+
+/**
+ * The sniffer filter (IDM: SnifferFilterInfo). Type switches apply to the "All" list; a type chip always shows its own type.
+ * A leading ! in [ext] hides that extension; any other extension in [ext] is shown even when its type is switched off.
+ * [minMb] / [maxMb] of 0 mean "no limit"; a file whose size is not known yet is never hidden by the size limits.
+ */
+private object GrabFilter {
+    @Volatile var video = true
+    @Volatile var audio = true
+    @Volatile var image = false
+    @Volatile var subtitle = true
+    @Volatile var experimental = true
+    @Volatile var noAudio = true
+    @Volatile var custom = false
+    @Volatile var ext = ""
+    @Volatile var minMb = 0.0
+    @Volatile var maxMb = 0.0
+    @Volatile var remember = true
+    private var loaded = false
+
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences("w11_grab_filter", Context.MODE_PRIVATE)
+
+    fun load(ctx: Context) {
+        if (loaded) return
+        loaded = true
+        try {
+            val p = prefs(ctx)
+            remember = p.getBoolean("remember", true)
+            if (!remember) return
+            video = p.getBoolean("video", true); audio = p.getBoolean("audio", true)
+            image = p.getBoolean("image", false); subtitle = p.getBoolean("subtitle", true)
+            experimental = p.getBoolean("experimental", true); noAudio = p.getBoolean("noAudio", true)
+            custom = p.getBoolean("custom", false); ext = p.getString("ext", "") ?: ""
+            minMb = p.getFloat("minMb", 0f).toDouble(); maxMb = p.getFloat("maxMb", 0f).toDouble()
+        } catch (e: Exception) { }
+    }
+
+    fun save(ctx: Context) {
+        try {
+            val e = prefs(ctx).edit().clear().putBoolean("remember", remember)
+            if (remember) {
+                e.putBoolean("video", video).putBoolean("audio", audio).putBoolean("image", image)
+                    .putBoolean("subtitle", subtitle).putBoolean("experimental", experimental)
+                    .putBoolean("noAudio", noAudio).putBoolean("custom", custom).putString("ext", ext)
+                    .putFloat("minMb", minMb.toFloat()).putFloat("maxMb", maxMb.toFloat())
+            }
+            e.apply()
+        } catch (ex: Exception) { }
+    }
+
+    private fun tokens(): List<String> =
+        ext.split(',', ';', ' ').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+
+    fun includeExt(): Set<String> =
+        tokens().filter { !it.startsWith("!") }.map { it.removePrefix(".") }.filter { it.isNotEmpty() }.toSet()
+
+    fun excludeExt(): Set<String> =
+        tokens().filter { it.startsWith("!") }.map { it.removePrefix("!").removePrefix(".") }.filter { it.isNotEmpty() }.toSet()
+
+    /** true when any switch differs from the defaults (the Filter pill is then drawn filled) */
+    fun active(): Boolean = !video || !audio || image || !subtitle || !experimental || !noAudio ||
+        (custom && ext.isNotBlank()) || minMb > 0 || maxMb > 0
+}
+
+private val RE_VIMEO = Regex("player\\.vimeo\\.com/video/(\\d+)")
+private val RE_DAILYMOTION = Regex("dailymotion\\.com/(?:embed/)?video/([A-Za-z0-9]+)")
+private val embedDone: MutableSet<String> = ConcurrentHashMap.newKeySet()
+private const val FALLBACK_UA =
+    "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
 
 private val gLock = Any()
 private val pageHits = WeakHashMap<WebView, LinkedHashMap<String, GrabHit>>()
@@ -460,6 +650,8 @@ private fun classify(url: String, hint: String): GrabKind? {
     }
     return when (hint) {
         "audio" -> GrabKind.AUDIO
+        "subtitle" -> GrabKind.SUBTITLE
+        "image" -> GrabKind.IMAGE
         "video", "meta" -> GrabKind.VIDEO
         "stream" -> GrabKind.STREAM
         "embed" -> GrabKind.EMBED
@@ -484,21 +676,95 @@ private fun putHit(m: LinkedHashMap<String, GrabHit>, hit: GrabHit): Boolean {
 
 private fun addHit(view: WebView, hit: GrabHit): Boolean {
     if (hit.hint != "blob" && isNoise(hit.url)) return false
-    if (classify(hit.url, hit.hint) == null) return false
-    return synchronized(gLock) {
-        var added = false
+    val kind = classify(hit.url, hit.hint) ?: return false
+    val added = synchronized(gLock) {
+        var res = false
         if (hit.from != "site") {
             val pm = pageHits.getOrPut(view) { LinkedHashMap() }
-            if (pm.size < PAGE_CAP) added = putHit(pm, hit)
+            // pictures never crowd out the media: they have their own, smaller room
+            val room = if (kind == GrabKind.IMAGE) pm.values.count { classify(it.url, it.hint) == GrabKind.IMAGE } < IMAGE_CAP
+            else pm.size < PAGE_CAP
+            if (room) res = putHit(pm, hit)
         }
         val h = viewHost[view]
-        if (!h.isNullOrEmpty()) {
+        if (!h.isNullOrEmpty() && kind != GrabKind.IMAGE) {
             val sm = siteHits.getOrPut(h) { LinkedHashMap() }
-            if (sm.size < SITE_CAP && putHit(sm, hit) && hit.from == "site") added = true
+            if (sm.size < SITE_CAP && putHit(sm, hit) && hit.from == "site") res = true
             while (siteHits.size > SITE_COUNT_CAP) siteHits.remove(siteHits.keys.first())
         }
-        added
+        res
     }
+    if (added && kind == GrabKind.EMBED) resolveEmbed(view, hit)
+    return added
+}
+
+/** Vimeo / Dailymotion players hide their files behind a config address: read it and add what it lists (IDM: Extract). */
+private fun resolveEmbed(view: WebView, hit: GrabHit) {
+    val vimeo = RE_VIMEO.find(hit.url)
+    val dm = if (vimeo == null) RE_DAILYMOTION.find(hit.url) else null
+    val key = (vimeo ?: dm)?.value ?: return
+    if (!embedDone.add(key)) return
+    val referer = hit.page.ifEmpty { hit.url }
+    grabExec.execute {
+        try {
+            val api = if (vimeo != null) "https://player.vimeo.com/video/${vimeo.groupValues[1]}/config"
+            else "https://www.dailymotion.com/player/metadata/video/${dm!!.groupValues[1]}"
+            val text = readText(api, CookieManager.getInstance().getCookie(api) ?: "", FALLBACK_UA, referer) ?: return@execute
+            val found = ArrayList<Pair<String, String>>() // url, hint
+            val j = JSONObject(text)
+            if (vimeo != null) {
+                val files = j.optJSONObject("request")?.optJSONObject("files")
+                files?.optJSONArray("progressive")?.let { a ->
+                    for (i in 0 until a.length()) a.optJSONObject(i)?.optString("url")?.takeIf { it.startsWith("http") }?.let { found.add(it to "video") }
+                }
+                files?.optJSONObject("hls")?.let { h ->
+                    h.optString("url").takeIf { it.startsWith("http") }?.let { found.add(it to "stream") }
+                    h.optJSONObject("cdns")?.let { c ->
+                        val keys = c.keys()
+                        while (keys.hasNext()) c.optJSONObject(keys.next())?.optString("url")?.takeIf { it.startsWith("http") }?.let { found.add(it to "stream") }
+                    }
+                }
+            } else {
+                val q = j.optJSONObject("qualities")
+                if (q != null) {
+                    val keys = q.keys()
+                    while (keys.hasNext()) {
+                        val arr = q.optJSONArray(keys.next()) ?: continue
+                        for (i in 0 until arr.length()) {
+                            val o = arr.optJSONObject(i) ?: continue
+                            val u = o.optString("url")
+                            if (!u.startsWith("http")) continue
+                            val t = o.optString("type").lowercase()
+                            if (t.contains("mpegurl")) found.add(u to "stream") else if (t.contains("mp4")) found.add(u to "video")
+                        }
+                    }
+                }
+            }
+            var any = false
+            for ((u, hint) in found.take(30)) if (addHit(view, GrabHit(u, hint, "variant", hit.page))) any = true
+            if (any) notifyGrab()
+        } catch (e: Exception) { }
+    }
+}
+
+/** A small text download for the embed resolvers (capped at 1.5 MB). */
+private fun readText(url: String, cookies: String, ua: String, referer: String): String? {
+    var c: HttpURLConnection? = null
+    return try {
+        c = (URL(url).openConnection() as HttpURLConnection).prepare(cookies, ua, referer)
+        if (c.responseCode !in 200..299) null
+        else c.inputStream.use { ins ->
+            val buf = ByteArray(8192)
+            val out = java.io.ByteArrayOutputStream()
+            var total = 0
+            while (total < 1_500_000) {
+                val n = ins.read(buf)
+                if (n < 0) break
+                out.write(buf, 0, n); total += n
+            }
+            out.toString("UTF-8")
+        }
+    } catch (e: Exception) { null } finally { try { c?.disconnect() } catch (e: Exception) { } }
 }
 
 private fun addLink(view: WebView, url: String, text: String, toPage: Boolean): Boolean {
@@ -572,6 +838,12 @@ internal class GrabBridge(private val wv: WebView) {
         if (any) notifyGrab()
     }
 
+    /** a single-page site changed its address without loading a page: scan again (IDM: pageStarted / pageFinished) */
+    @JavascriptInterface
+    fun navigated() {
+        Handler(Looper.getMainLooper()).post { autoGrabPage(wv) }
+    }
+
     @JavascriptInterface
     fun progress(done: Int, total: Int) {
         crawlDone = done; crawlTotal = total
@@ -582,6 +854,40 @@ internal class GrabBridge(private val wv: WebView) {
     fun finished(done: Int) {
         crawlDone = done; crawlRunning = false
         notifyGrab()
+    }
+}
+
+/** SCAN_JS answer ({"m":[[url,hint,from]],"l":[[url,text]]}) -> stores. true when something new was added. */
+private fun ingestScanResult(view: WebView, value: String?, pageUrl: String): Boolean {
+    var any = false
+    runCatching {
+        val text = JSONTokener(value ?: "null").nextValue() as? String ?: return@runCatching
+        val obj = JSONObject(text)
+        val m = obj.optJSONArray("m")
+        if (m != null && ingestHits(view, m.toString(), "page", pageUrl)) any = true
+        if (ingestLinks(view, obj.optJSONArray("l"), true)) any = true
+    }
+    return any
+}
+
+private val autoHandler = Handler(Looper.getMainLooper())
+
+/**
+ * AFTER LOAD (main thread): the page is read again once it finished loading, and a few more times while late players, lazy
+ * iframes and scripts add their media. Called from onPageFinished and from the script when a single-page site navigates.
+ * A scan is dropped when the tab has moved to another address meanwhile.
+ */
+internal fun autoGrabPage(view: WebView?) {
+    if (view == null) return
+    val url = runCatching { view.url }.getOrNull().orEmpty()
+    if (!url.startsWith("http")) return
+    for (delay in longArrayOf(0L, 1500L, 4000L, 9000L, 20000L)) {
+        autoHandler.postDelayed({
+            try {
+                if (view.url.orEmpty() != url) return@postDelayed
+                view.evaluateJavascript(SCAN_JS) { value -> if (ingestScanResult(view, value, url)) notifyGrab() }
+            } catch (e: Exception) { }
+        }, delay)
     }
 }
 
@@ -696,6 +1002,9 @@ private fun readHlsVariants(url: String, cookies: String, ua: String, referer: S
             val ln = lines[i].trim()
             if (ln.startsWith("#EXT-X-STREAM-INF:")) {
                 val bw = Regex("BANDWIDTH=(\\d+)").find(ln)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
+                val codecs = Regex("CODECS=\"([^\"]*)\"").find(ln)?.groupValues?.get(1)?.lowercase().orEmpty()
+                val noAudio = codecs.isNotEmpty() && listOf("mp4a", "ac-3", "ec-3", "opus", "flac", "vorbis").none { codecs.contains(it) }
+                val split = ln.contains("AUDIO=\"")
                 val res = Regex("RESOLUTION=(\\d+)x(\\d+)").find(ln)
                 var j = i + 1
                 while (j < lines.size && (lines[j].isBlank() || lines[j].startsWith("#"))) j++
@@ -703,7 +1012,7 @@ private fun readHlsVariants(url: String, cookies: String, ua: String, referer: S
                     val u = resolveUrl(url, lines[j].trim())
                     if (u != null) {
                         val q = if (res != null) "${res.groupValues[2]}p" else "${bw / 1000} kbps"
-                        found.add(GrabVariant(u, if (res != null && bw > 0) "$q · ${bw / 1000} kbps" else q, bw))
+                        found.add(GrabVariant(u, if (res != null && bw > 0) "$q · ${bw / 1000} kbps" else q, bw, split, noAudio))
                     }
                 }
                 i = j
@@ -711,7 +1020,7 @@ private fun readHlsVariants(url: String, cookies: String, ua: String, referer: S
                 val uri = Regex("URI=\"([^\"]+)\"").find(ln)?.groupValues?.get(1)
                 val name = Regex("NAME=\"([^\"]*)\"").find(ln)?.groupValues?.get(1).orEmpty()
                 val u = uri?.let { resolveUrl(url, it) }
-                if (u != null) found.add(GrabVariant(u, "Audio" + if (name.isNotEmpty()) " · $name" else "", 0L))
+                if (u != null) found.add(GrabVariant(u, "Audio" + if (name.isNotEmpty()) " · $name" else "", 0L, split = true))
             }
             i++
         }
@@ -775,13 +1084,14 @@ internal fun MainActivity.showMediaGrabber() {
     var ytLoading = false
     var ytError = false
     var scope = 0                 // 0 = this page, 1 = whole site
-    var cat = 0                   // 0 all, 1 video, 2 audio, 3 streams, 4 embeds, 5 links
+    var cat = 0                   // 0 all, 1 video, 2 audio, 3 streams, 4 embeds, 5 links, 6 subtitles, 7 images
     var query = ""
     var visibleUrls: List<String> = emptyList()
     var dialogRef: W11Dialog? = null
     val ui = Handler(Looper.getMainLooper())
     var renderRef: (() -> Unit)? = null
     var scanRef: (() -> Unit)? = null
+    var filterRef: (() -> Unit)? = null
     val renderTask = Runnable { if (dialogRef?.isShowing == true) renderRef?.invoke() }
     fun requestRender() { ui.removeCallbacks(renderTask); ui.postDelayed(renderTask, 120) }
 
@@ -866,7 +1176,8 @@ internal fun MainActivity.showMediaGrabber() {
                 val smooth = h.url.contains(".ism/manifest", ignoreCase = true)
                 GrabItem(
                     kind, "Stream · " + (if (dash) "DASH" else if (smooth) "Smooth" else "HLS"), host, h.url, null,
-                    if (dash) "application/dash+xml" else "application/vnd.apple.mpegurl", from = h.from, page = h.page
+                    if (dash) "application/dash+xml" else "application/vnd.apple.mpegurl", from = h.from, page = h.page,
+                    experimental = dash || smooth // adaptive streams keep audio and video apart
                 )
             }
             GrabKind.EMBED -> {
@@ -879,8 +1190,22 @@ internal fun MainActivity.showMediaGrabber() {
             GrabKind.BLOB -> GrabItem(
                 kind, "Blob media (inside the page)",
                 "Not a real address: the page builds it itself. Look for a Stream or Video row, or play it on the page.",
-                h.url, null, "", from = h.from, page = h.page
+                h.url, null, "", from = h.from, page = h.page, experimental = true
             )
+            GrabKind.SUBTITLE -> {
+                val fext = if (MEDIA_EXT[ext] == kind) ext else "vtt"
+                GrabItem(
+                    kind, "Subtitle · " + fext.uppercase(), host, h.url, sanitizeFileName(fileNameFor(h.url, fext)),
+                    if (fext == "vtt") "text/vtt" else "text/plain", from = h.from, page = h.page
+                )
+            }
+            GrabKind.IMAGE -> {
+                val fext = if (MEDIA_EXT[ext] == kind) ext else "jpg"
+                GrabItem(
+                    kind, "Image · " + fext.uppercase(), host, h.url, sanitizeFileName(fileNameFor(h.url, fext)),
+                    DlEngine.guessMime("x.$fext"), from = h.from, page = h.page
+                )
+            }
             GrabKind.VIDEO, GrabKind.AUDIO -> {
                 val fext = if (MEDIA_EXT[ext] == kind) ext else if (kind == GrabKind.AUDIO) "mp3" else "mp4"
                 GrabItem(
@@ -895,6 +1220,7 @@ internal fun MainActivity.showMediaGrabber() {
     fun fromName(f: String) = when (f) {
         "net" -> "network"
         "fetch", "xhr", "dom", "mse", "blob", "script" -> "script"
+        "body", "json" -> "response body"
         "site" -> "site scan"
         "variant" -> "quality"
         else -> "page"
@@ -951,6 +1277,8 @@ internal fun MainActivity.showMediaGrabber() {
             if (!pr.mime.isNullOrEmpty()) parts.add(pr.mime)
         }
         parts.add(g.detail)
+        if (g.experimental) parts.add("experimental")
+        if (g.noAudio) parts.add("no audio")
         if (g.from.isNotEmpty()) parts.add(fromName(g.from))
         return parts.joinToString(" · ")
     }
@@ -967,6 +1295,11 @@ internal fun MainActivity.showMediaGrabber() {
                 if (g.youtubePage != null) pills.add(pill("Play", filled = true, small = true) { play(g) })
                 pills.add(pill("Open", filled = g.youtubePage == null, small = true) { openInTab(g.url) })
                 if (isSealUrl(sealUrlOf(g))) pills.add(pill(SEAL_NAME, filled = false, small = true) { toDownloader(sealUrlOf(g)) })
+                pills.add(pill("Copy", filled = false, small = true) { copy(g.url, "Link copied") })
+            }
+            GrabKind.SUBTITLE, GrabKind.IMAGE -> {
+                if (g.fileName != null) pills.add(pill("Download", filled = true, small = true) { download(g) })
+                pills.add(pill("Open", filled = false, small = true) { openInTab(g.url) })
                 pills.add(pill("Copy", filled = false, small = true) { copy(g.url, "Link copied") })
             }
             else -> {
@@ -994,6 +1327,39 @@ internal fun MainActivity.showMediaGrabber() {
         ))
     }
 
+    // ---- the filter (IDM: SnifferFilterInfo) ----
+    GrabFilter.load(this)
+
+    /** experimental / no-audio / extension exclusion / size limits: apply to every list */
+    fun passCommon(g: GrabItem): Boolean {
+        val f = GrabFilter
+        if (!f.experimental && g.experimental) return false
+        if (!f.noAudio && g.noAudio) return false
+        if (f.custom && f.excludeExt().contains(extOf(g.url))) return false
+        if (f.minMb > 0 || f.maxMb > 0) {
+            val size = probes[g.url]?.size ?: -1L
+            if (size > 0) {
+                val mb = size / 1048576.0
+                if (f.minMb > 0 && mb < f.minMb) return false
+                if (f.maxMb > 0 && mb > f.maxMb) return false
+            }
+        }
+        return true
+    }
+
+    /** the type switches: only for the "All" list */
+    fun passType(g: GrabItem): Boolean {
+        val f = GrabFilter
+        if (f.custom && f.includeExt().contains(extOf(g.url))) return true
+        return when (g.kind) {
+            GrabKind.VIDEO, GrabKind.STREAM -> f.video
+            GrabKind.AUDIO -> f.audio
+            GrabKind.IMAGE -> f.image
+            GrabKind.SUBTITLE -> f.subtitle
+            else -> true
+        }
+    }
+
     // ---- the list the user sees ----
     fun buildItems(): List<GrabItem> {
         val out = LinkedHashMap<String, GrabItem>()
@@ -1003,22 +1369,24 @@ internal fun MainActivity.showMediaGrabber() {
             val g = toItem(h) ?: continue
             val pr = probes[g.url]
             if (pr?.mime?.startsWith("text/") == true && (g.kind == GrabKind.VIDEO || g.kind == GrabKind.AUDIO)) continue
+            if (g.kind == GrabKind.IMAGE && pr != null && ((pr.mime != null && !pr.mime.startsWith("image/")) || (pr.size in 0L..2500L))) continue
             if (out.putIfAbsent(g.url, g) == null && g.kind == GrabKind.STREAM && RE_HLS.containsMatchIn(g.url)) {
                 hlsVariants[g.url]?.forEach { v ->
                     out.putIfAbsent(v.url, GrabItem(
                         GrabKind.STREAM, "Stream · ${v.label}", "HLS quality · ${hostOf(v.url)}", v.url, null,
-                        "application/vnd.apple.mpegurl", from = "variant", page = g.page
+                        "application/vnd.apple.mpegurl", from = "variant", page = g.page,
+                        experimental = v.split, noAudio = v.noAudio
                     ))
                 }
             }
         }
-        return out.values.toList()
+        return out.values.filter { passCommon(it) }
     }
 
     fun launchLookups(items: List<GrabItem>) {
         for (g in items.take(ROW_CAP)) {
             val referer = g.page.ifEmpty { pageUrl }
-            if ((g.kind == GrabKind.VIDEO || g.kind == GrabKind.AUDIO) && g.youtubePage == null &&
+            if ((g.kind == GrabKind.VIDEO || g.kind == GrabKind.AUDIO || g.kind == GrabKind.IMAGE || g.kind == GrabKind.SUBTITLE) && g.youtubePage == null &&
                 !probes.containsKey(g.url) && probing.add(g.url)
             ) {
                 val cookies = cookiesFor(g.url)
@@ -1056,6 +1424,9 @@ internal fun MainActivity.showMediaGrabber() {
         val nAudio = allItems.count { it.kind == GrabKind.AUDIO }
         val nStream = allItems.count { it.kind == GrabKind.STREAM }
         val nEmbed = allItems.count { it.kind == GrabKind.EMBED || it.kind == GrabKind.BLOB }
+        val nSub = allItems.count { it.kind == GrabKind.SUBTITLE }
+        val nImage = allItems.count { it.kind == GrabKind.IMAGE }
+        val nAll = allItems.count { passType(it) }
 
         // scope + chips
         scopeRow.removeAllViews()
@@ -1066,8 +1437,8 @@ internal fun MainActivity.showMediaGrabber() {
             ).apply { marginStart = dp(8) })
         chipRow.removeAllViews()
         val names = listOf(
-            "All ${allItems.size}", "Video $nVideo", "Audio $nAudio", "Streams $nStream",
-            "Embeds $nEmbed", "Links ${links.size}"
+            "All $nAll", "Video $nVideo", "Audio $nAudio", "Streams $nStream",
+            "Embeds $nEmbed", "Links ${links.size}", "Subtitles $nSub", "Images $nImage"
         )
         names.forEachIndexed { i, n ->
             val chip = TextView(this).apply {
@@ -1086,6 +1457,10 @@ internal fun MainActivity.showMediaGrabber() {
         // action row
         actionRow.removeAllViews()
         actionRow.addView(pill("Rescan", filled = false, small = true) { scanRef?.invoke() })
+        actionRow.addView(pill(if (GrabFilter.active()) "Filter ●" else "Filter", filled = GrabFilter.active(), small = true) { filterRef?.invoke() },
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { marginStart = dp(8) })
         val crawling = crawlRunning && crawlView?.get() == wv
         actionRow.addView(
             pill(if (crawling) "Stop scan" else "Scan site", filled = !crawling, small = true) {
@@ -1131,7 +1506,7 @@ internal fun MainActivity.showMediaGrabber() {
             crawling -> "Scanning the site… $crawlDone / ${crawlTotal.coerceAtLeast(crawlDone)} pages"
             crawlView?.get() == wv && crawlDone > 0 -> "Site scan finished: $crawlDone pages read"
             scope == 1 -> "Whole site: everything found on $pageHost in this session. Use “Scan site” to read more pages."
-            else -> "This page: ${allItems.size} media, ${links.size} links"
+            else -> "This page: $nAll shown of ${allItems.size} found, ${links.size} links"
         }
 
         // list
@@ -1155,7 +1530,9 @@ internal fun MainActivity.showMediaGrabber() {
                     2 -> it.kind == GrabKind.AUDIO
                     3 -> it.kind == GrabKind.STREAM
                     4 -> it.kind == GrabKind.EMBED || it.kind == GrabKind.BLOB
-                    else -> true
+                    6 -> it.kind == GrabKind.SUBTITLE
+                    7 -> it.kind == GrabKind.IMAGE
+                    else -> passType(it)
                 }
             }
             val shown = byCat.filter {
@@ -1170,7 +1547,7 @@ internal fun MainActivity.showMediaGrabber() {
                     when {
                         scanPending > 0 || ytLoading -> "Looking for media…"
                         ytError && allItems.isEmpty() -> "Could not read this YouTube video. Check the connection and try again."
-                        allItems.isNotEmpty() -> "Nothing in this filter."
+                        allItems.isNotEmpty() -> if (GrabFilter.active()) "Nothing in this filter. Check the Filter settings." else "Nothing in this filter."
                         else -> "No media found yet. Start the video on the page (or tap Scan site), then tap Rescan."
                     }, 13f, Color.parseColor("#B0B0B0")
                 ))
@@ -1196,24 +1573,88 @@ internal fun MainActivity.showMediaGrabber() {
     renderRef = { render() }
 
     // ---- a page scan ----
-    fun runScan() {
-        scanPending++
-        requestRender()
+    fun runScan(live: Boolean = false) {
+        if (!live) { scanPending++; requestRender() }
         wv.evaluateJavascript(SCAN_JS) { value ->
-            scanPending--
-            runCatching {
-                val text = JSONTokener(value ?: "null").nextValue() as? String ?: return@runCatching
-                val obj = JSONObject(text)
-                val m = obj.optJSONArray("m")
-                if (m != null) ingestHits(wv, m.toString(), "page", pageUrl)
-                ingestLinks(wv, obj.optJSONArray("l"), true)
-            }
+            if (!live) scanPending--
+            val any = ingestScanResult(wv, value, pageUrl)
             refreshGrabDot()
-            requestRender()
+            if (!live || any) requestRender()
         }
     }
 
     scanRef = { runScan() }
+
+    // AFTER LOAD: while this dialog is open the page is read again every 4 s (a video that starts late shows up by itself)
+    val liveScan = object : Runnable {
+        override fun run() {
+            if (dialogRef?.isShowing != true) return
+            runScan(live = true)
+            ui.postDelayed(this, 4000)
+        }
+    }
+
+    // ---- the filter dialog (IDM: sniffer filter) ----
+    filterRef = {
+        val f = GrabFilter
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(4)) }
+        fun check(text: String, checked: Boolean, onChange: (Boolean) -> Unit) = CheckBox(this).apply {
+            this.text = text; textSize = 14f; setTextColor(Color.WHITE); isChecked = checked
+            buttonTintList = ColorStateList.valueOf(Color.parseColor("#4CC2FF"))
+            setOnCheckedChangeListener { _, v -> onChange(v) }
+        }
+        var nVideo = f.video; var nAudio = f.audio; var nImage = f.image; var nSub = f.subtitle
+        var nExp = f.experimental; var nNoAudio = f.noAudio; var nCustom = f.custom; var nRemember = f.remember
+        box.addView(label("Show in “All”", 12f, Color.parseColor("#8A8A8A")))
+        box.addView(check("Video and streams", nVideo) { nVideo = it })
+        box.addView(check("Audio", nAudio) { nAudio = it })
+        box.addView(check("Images", nImage) { nImage = it })
+        box.addView(check("Subtitles", nSub) { nSub = it })
+        box.addView(label("Experimental", 12f, Color.parseColor("#8A8A8A")).apply { setPadding(0, dp(10), 0, 0) })
+        box.addView(check("Show experimental (separate audio / video tracks, DASH, blob)", nExp) { nExp = it })
+        box.addView(check("Show video with no audio", nNoAudio) { nNoAudio = it })
+        box.addView(label("Extensions: a name shows that type even when switched off, a leading ! hides it (mp4, mkv, !ts)", 12f,
+            Color.parseColor("#8A8A8A")).apply { setPadding(0, dp(10), 0, 0) })
+        box.addView(check("Use custom extensions", nCustom) { nCustom = it })
+        val extBox = EditText(this).apply {
+            hint = "mp4, mkv, !ts"; textSize = 13f; setSingleLine(true); setText(f.ext)
+        }.glassStyle()
+        box.addView(extBox)
+        box.addView(label("Size in MB (0 = no limit; files of unknown size stay visible)", 12f,
+            Color.parseColor("#8A8A8A")).apply { setPadding(0, dp(10), 0, 0) })
+        val sizeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        fun num(hintText: String, v: Double) = EditText(this).apply {
+            hint = hintText; textSize = 13f; setSingleLine(true)
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            if (v > 0) setText(if (v == Math.floor(v)) v.toLong().toString() else v.toString())
+        }.glassStyle()
+        val minBox = num("Min MB", f.minMb)
+        val maxBox = num("Max MB", f.maxMb)
+        sizeRow.addView(minBox, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        sizeRow.addView(maxBox, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(8) })
+        box.addView(sizeRow)
+        box.addView(check("Remember these settings", nRemember) { nRemember = it }.apply { setPadding(paddingLeft, dp(10), paddingRight, 0) })
+        W11Dialog.Builder(this)
+            .setTitle("Filter")
+            .setIcon(R.drawable.ic_w_download)
+            .setView(ScrollView(this).apply { addView(box) })
+            .setPositiveButton("Apply") { _, _ ->
+                f.video = nVideo; f.audio = nAudio; f.image = nImage; f.subtitle = nSub
+                f.experimental = nExp; f.noAudio = nNoAudio; f.custom = nCustom; f.remember = nRemember
+                f.ext = extBox.text.toString().trim()
+                f.minMb = minBox.text.toString().trim().toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+                f.maxMb = maxBox.text.toString().trim().toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+                f.save(this)
+                requestRender()
+            }
+            .setNegativeButton("Reset") { _, _ ->
+                f.video = true; f.audio = true; f.image = false; f.subtitle = true
+                f.experimental = true; f.noAudio = true; f.custom = false; f.ext = ""; f.minMb = 0.0; f.maxMb = 0.0
+                f.save(this)
+                requestRender()
+            }
+            .show()
+    }
 
     // ---- a YouTube watch page ----
     fun addYoutube(d: StreamDetails, pageLink: String) {
@@ -1292,7 +1733,8 @@ internal fun MainActivity.showMediaGrabber() {
         .setNegativeButton("Close", null)
         .show()
     grabListener = { requestRender() }
-    dialogRef?.setOnDismissListener { grabListener = null; ui.removeCallbacks(renderTask) }
+    dialogRef?.setOnDismissListener { grabListener = null; filterRef = null; ui.removeCallbacks(renderTask); ui.removeCallbacks(liveScan) }
+    ui.postDelayed(liveScan, 4000)
 
     // 1) everything the page shows now (also the first look at addresses loaded before the hook existed)
     runScan()
