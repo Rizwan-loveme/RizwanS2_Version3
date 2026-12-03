@@ -52,6 +52,15 @@ android {
         // :seal (Seal's libraries ship duplicate licence files; upstream excludes the same two)
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            // :amaze (Amaze File Manager): its libraries (sshj, mina, ftpserver, jcifs-ng, BouncyCastle ...) ship duplicate licence / manifest files;
+            // upstream excludes exactly these (app/build.gradle packagingOptions)
+            excludes += setOf(
+                "proguard-project.txt", "project.properties",
+                "META-INF/LICENSE.txt", "META-INF/LICENSE.md", "META-INF/LICENSE",
+                "META-INF/NOTICE.txt", "META-INF/NOTICE",
+                "META-INF/DEPENDENCIES.txt", "META-INF/DEPENDENCIES",
+                "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
+            )
         }
     }
 
@@ -93,6 +102,8 @@ dependencies {
     implementation(project(":j2me"))
     // PPSSPP: built-in PSP emulator (package org.ppsspp.ppsspp), Start menu, Home icon, rizwans2://ppsspp, File Manager (.iso / .cso / .pbp)
     implementation(project(":ppsspp"))
+    // Amaze File Manager: built-in "Amaze" file manager (package com.amaze.filemanager), Start menu, Home icon, rizwans2://amaze. App.kt extends its AppConfig.
+    implementation(project(":amaze"))
     // MAME: built-in arcade emulator (MAME4droid, package com.seleuco.mame4droid). Start menu, Home icon and rizwans2://mame (MameLauncher.kt; 64-bit ARM phones only) were added in step 7, see mame/README.md
     implementation(project(":mame"))
     // Seal: built-in video / audio downloader (yt-dlp), package com.junkfood.seal. Part 3: the module is wired in; start-up code (part 4), manifest (part 5) and the Start menu / Home / deep-link hooks (part 6) follow, see seal/README.md

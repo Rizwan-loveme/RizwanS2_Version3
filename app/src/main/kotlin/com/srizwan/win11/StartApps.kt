@@ -106,6 +106,7 @@ class AppRepository(private val ctx: Context) {
         private const val BUILTIN_CLS_CAMERA = "builtin.camera"
         private const val BUILTIN_CLS_J2ME = "builtin.j2me"
         private const val BUILTIN_CLS_PPSSPP = "builtin.ppsspp"
+        private const val BUILTIN_CLS_AMAZE = "builtin.amaze"
         private const val BUILTIN_CLS_MAME = "builtin.mame"
         private const val BUILTIN_CLS_SEAL = "builtin.seal"
         /** Cloud with a down arrow (Material "cloud_download"): the built-in Downloader app (:seal module = Seal, package com.junkfood.seal; shown as "Downloader"). */
@@ -117,6 +118,9 @@ class AppRepository(private val ctx: Context) {
         /** Handheld console with a screen and two buttons (even-odd fill makes the hollow screen): the built-in PPSSPP app (:ppsspp module, package org.ppsspp.ppsspp). */
         private const val PPSSPP_PATH =
             "M5,6H19C20.66,6 22,7.34 22,9V15C22,16.66 20.66,18 19,18H5C3.34,18 2,16.66 2,15V9C2,7.34 3.34,6 5,6ZM8,8H16C16.55,8 17,8.45 17,9V15C17,15.55 16.55,16 16,16H8C7.45,16 7,15.55 7,15V9C7,8.45 7.45,8 8,8ZM3.5,12a1,1 0 1,0 2,0a1,1 0 1,0 -2,0ZM18.5,12a1,1 0 1,0 2,0a1,1 0 1,0 -2,0Z"
+        /** Folder with a star (Material "folder_special"): the built-in Amaze File Manager app (:amaze module, package com.amaze.filemanager). */
+        private const val AMAZE_PATH =
+            "M20,6h-8l-2,-2H4C2.9,4 2.01,4.9 2.01,6L2,18c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V8C22,6.9 21.1,6 20,6zM17.94,14L15,12.2 12.06,14l0.77,-3.33 -2.59,-2.24 3.41,-0.29L15,5l1.34,3.14 3.41,0.29 -2.59,2.24L17.94,14z"
         /** Camera body with a lens (Material "photo_camera"): the built-in Camera app (:camera module, package com.srizwan.camera). */
         private const val CAMERA_PATH =
             "M9,2L7.17,4H4c-1.1,0 -2,0.9 -2,2v12c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V6c0,-1.1 -0.9,-2 -2,-2h-3.17L15,2H9zM12,17c-2.76,0 -5,-2.24 -5,-5s2.24,-5 5,-5 5,2.24 5,5 -2.24,5 -5,5z"
@@ -291,6 +295,12 @@ class AppRepository(private val ctx: Context) {
             "PPSSPP", ctx.packageName, BUILTIN_CLS_PPSSPP,
             BuiltInIconDrawable(PPSSPP_PATH, Color.parseColor("#4C8DFF"), evenOdd = true),
             section = "ppsspp"
+        ),
+        // Built-in Amaze app (:amaze module = Amaze File Manager, com.amaze.filemanager.ui.activities.MainActivity), vector icon only
+        AppEntry(
+            "Amaze", ctx.packageName, BUILTIN_CLS_AMAZE,
+            BuiltInIconDrawable(AMAZE_PATH, Color.parseColor("#FF5C8D")),
+            section = "amaze"
         ),
         // Built-in Downloader app (:seal module = Seal, com.junkfood.seal.MainActivity), vector icon only; named "Downloader" (Seal's name rule)
         AppEntry(

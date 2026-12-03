@@ -92,6 +92,7 @@ class VectorIconView(context: Context, private val type: String) : View(context)
         const val CAMERA = "camera"
         const val J2ME = "j2me"
         const val PPSSPP = "ppsspp"
+        const val AMAZE = "amaze"
         const val MAME = "mame"
         const val SEAL = "seal"
 
@@ -117,6 +118,7 @@ class VectorIconView(context: Context, private val type: String) : View(context)
             J2ME -> "M21,6H3c-1.1,0 -2,0.9 -2,2v8c0,1.1 0.9,2 2,2h18c1.1,0 1.99,-0.9 1.99,-2L23,8c0,-1.1 -0.9,-2 -2,-2zM11,13H8v3H6v-3H3v-2h3V8h2v3h3v2zM15.5,15c-0.83,0 -1.5,-0.67 -1.5,-1.5s0.67,-1.5 1.5,-1.5 1.5,0.67 1.5,1.5 -0.67,1.5 -1.5,1.5zM19.5,12c-0.83,0 -1.5,-0.67 -1.5,-1.5S18.67,9 19.5,9s1.5,0.67 1.5,1.5 -0.67,1.5 -1.5,1.5z"
             PPSSPP -> "M5,6H19C20.66,6 22,7.34 22,9V15C22,16.66 20.66,18 19,18H5C3.34,18 2,16.66 2,15V9C2,7.34 3.34,6 5,6ZM8,8H16C16.55,8 17,8.45 17,9V15C17,15.55 16.55,16 16,16H8C7.45,16 7,15.55 7,15V9C7,8.45 7.45,8 8,8ZM3.5,12a1,1 0 1,0 2,0a1,1 0 1,0 -2,0ZM18.5,12a1,1 0 1,0 2,0a1,1 0 1,0 -2,0Z"
             SEAL -> "M19.35,10.04C18.67,6.59 15.64,4 12,4 9.11,4 6.6,5.64 5.35,8.04 2.34,8.36 0,10.91 0,14c0,3.31 2.69,6 6,6h13c2.76,0 5,-2.24 5,-5 0,-2.64 -2.05,-4.78 -4.65,-4.96zM17,13l-5,5 -5,-5h3V9h4v4h3z"
+            AMAZE -> "M20,6h-8l-2,-2H4C2.9,4 2.01,4.9 2.01,6L2,18c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V8C22,6.9 21.1,6 20,6zM17.94,14L15,12.2 12.06,14l0.77,-3.33 -2.59,-2.24 3.41,-0.29L15,5l1.34,3.14 3.41,0.29 -2.59,2.24L17.94,14z"
             MAME -> "M5.5,6a3.5,3.5 0 1,0 7,0a3.5,3.5 0 1,0 -7,0ZM8,9.5H10V14H8ZM3,14H21V20C21,20.55 20.55,21 20,21H4C3.45,21 3,20.55 3,20ZM14.7,17.5a1.8,1.8 0 1,0 3.6,0a1.8,1.8 0 1,0 -3.6,0Z"
             else -> null
         }
@@ -133,6 +135,7 @@ class VectorIconView(context: Context, private val type: String) : View(context)
             CAMERA -> Color.parseColor("#FFD34E")
             J2ME -> Color.parseColor("#FF9F43")
             PPSSPP -> Color.parseColor("#4C8DFF")
+            AMAZE -> Color.parseColor("#FF5C8D")
             MAME -> Color.parseColor("#F25F5C")
             SEAL -> Color.parseColor("#B8E35A")
             START -> Color.parseColor("#4CC2FF")

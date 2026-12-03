@@ -53,6 +53,7 @@ object TerminalShare : TuiHost.Share {
         add(BuiltIn("camera", "Camera", "builtin.camera"))
         add(BuiltIn("j2me", "J2ME", "builtin.j2me"))
         add(BuiltIn("ppsspp", "PPSSPP", "builtin.ppsspp"))
+        add(BuiltIn("amaze", "Amaze", "builtin.amaze"))
         add(BuiltIn("seal", SEAL_NAME, "builtin.seal"))
         add(BuiltIn("mame", "MAME", "builtin.mame"))
     }

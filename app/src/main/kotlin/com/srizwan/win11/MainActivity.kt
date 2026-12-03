@@ -752,6 +752,8 @@ class MainActivity : AppCompatActivity() {
                     openJ2me()
                 } else if (section == "ppsspp") {
                     openPpsspp()
+                } else if (section == "amaze") {
+                    openAmaze()
                 } else if (section == "seal") {
                     openSeal()
                 } else if (section == "mame") {
@@ -927,7 +929,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * rizwans2://open | files (optional ?path=folder) | browser | dialer | sms | youtube | video | gallery | camera (optional ?mode=video) | j2me | ppsspp | terminal | theme (shows the current one) | theme/choose (the two theme cards) | theme/terminal | theme/win11 | seal (alias downloader; optional ?url=<http(s) link> opens its download sheet for that link) | mame | chooser | start | quick  (anything else just opens the launcher).
+     * rizwans2://open | files (optional ?path=folder) | browser | dialer | sms | youtube | video | gallery | camera (optional ?mode=video) | j2me | ppsspp | amaze (optional ?path=folder) | terminal | theme (shows the current one) | theme/choose (the two theme cards) | theme/terminal | theme/win11 | seal (alias downloader; optional ?url=<http(s) link> opens its download sheet for that link) | mame | chooser | start | quick  (anything else just opens the launcher).
      * Numbers: rizwans2://1, rizwans2://#1 and rizwans2://app/1 open app number 1 of the Start menu's "All apps" list (as shown on screen).
      */
     internal fun handleDeepLink(uri: Uri) {
@@ -963,6 +965,8 @@ class MainActivity : AppCompatActivity() {
                 )
                 "j2me" -> openJ2me()
                 "ppsspp" -> openPpsspp()
+                // Amaze File Manager (:amaze, AmazeLauncher.kt): rizwans2://amaze opens it, rizwans2://amaze?path=/storage/emulated/0/Download opens that folder (an existing folder on the shared storage only)
+                "amaze" -> openAmaze(uri.getQueryParameter("path"))
                 // Terminal step 8: the T-UI screen (:tui, TerminalLauncher.kt)
                 "terminal" -> openTerminal()
                 // Terminal step 9: rizwans2://theme/terminal | win11 switches the saved launcher theme; rizwans2://theme shows the current one.

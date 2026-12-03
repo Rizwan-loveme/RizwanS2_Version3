@@ -16,3 +16,5 @@ mame/core/
 
 # Python byte-code caches that the tool scripts leave next to themselves (seal/tools/*.py, ...) (step 10).
 **/tools/__pycache__/
+# Amaze File Manager sources are fetched at build time (amaze/tools/fetch-upstream.sh)
+amaze/upstream/

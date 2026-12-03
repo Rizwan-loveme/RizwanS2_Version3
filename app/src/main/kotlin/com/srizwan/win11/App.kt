@@ -26,10 +26,14 @@ import java.io.File
  * Like ":midlet" it is neither the launcher nor an engine process, so nothing is started there at all: no BlackBox attach
  * (it would hook the system services of the emulator), no J2ME start-up, no launcher log / crash handler (step 7).
  *
+ * The built-in Amaze File Manager (:amaze, package com.amaze.filemanager) needs this class to BE its Application: Amaze casts getApplication() to its AppConfig in many places,
+ * so App extends AppConfig (AppConfig -> GlideApplication -> MultiDexApplication -> Application). The patched AppConfig (amaze/tools/prepare-upstream.py) only stores the instance in
+ * onCreate and starts its databases / SSH / SMB set-up lazily the first time Amaze is used, and ACRA is not started, so every other process and screen starts as before.
+ *
  * The built-in Seal downloader (:seal, package com.junkfood.seal) runs in the launcher's own process: SealInit.init(this) is called at the end of
  * onCreate (launcher process only). Seal has no Application of its own and no second crash handler: the launcher's crash handler covers it.
  */
-class App : Application() {
+class App : com.amaze.filemanager.application.AppConfig() {
 
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(base)

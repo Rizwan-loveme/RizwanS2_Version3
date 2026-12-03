@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Win11 manifest of the :amaze library (Amaze File Manager, package com.amaze.filemanager, GPL-3.0-or-later, see NOTICE-Amaze.md).
+    Written for this project instead of using upstream's app/src/main/AndroidManifest.xml (which is an application manifest). Differences:
+      * no <application> attributes (name, icon, label, theme ...): the Win11 :app owns them and the merger would fail on the differences.
+        Its Application class is App.kt, which extends Amaze's AppConfig (Amaze casts getApplication() to AppConfig in many places).
+      * no LAUNCHER / LEANBACK / GET_CONTENT / OPEN_DOCUMENT / VIEW / SEND intent filters and no app shortcuts: Amaze is opened from the Start menu,
+        the Home screen and rizwans2://amaze, so it does not show up in other apps' "Open with" / "Share" lists. (Activities are exported="false".)
+      * the "Amaze Utilities" alias keeps its name (upstream's code switches it with PackageManager) but has no intent filters.
+      * FileProvider: AmazeFileProvider (subclass) instead of androidx.core.content.FileProvider, see that class.
+      * no AppLocalesMetadataHolderService (the launcher handles the language), no Termux / Termux-compatible RUN_COMMAND permissions, no com.amaze.cloud permission.
+    Activity / service / receiver names and the permission names are upstream's; the activity labels use upstream's strings.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <permission
+        android:name="${applicationId}.permission.CONTROL_FTP_SERVER"
+        android:protectionLevel="dangerous" />
+
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <uses-permission
+        android:name="android.permission.NEARBY_WIFI_DEVICES"
+        android:usesPermissionFlags="neverForLocation"
+        tools:targetApi="33" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.USE_FINGERPRINT" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:ignore="QueryAllPackagesPermission" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.hardware.wifi" android:required="false" />
+
+    <application>
+
+        <activity
+            android:name="com.amaze.filemanager.ui.activities.MainActivity"
+            android:exported="false"
+            android:label="@string/appbar_name"
+            android:launchMode="singleInstance"
+            android:theme="@style/appCompatBlack"
+            android:configChanges="uiMode"
+            android:windowSoftInputMode="adjustPan" />
+
+        <activity
+            android:name="com.amaze.filemanager.ui.activities.PreferencesActivity"
+            android:exported="false"
+            android:uiOptions="splitActionBarWhenNarrow"
+            android:configChanges="orientation|screenSize|uiMode"
+            android:label="@string/setting"
+            android:theme="@style/appCompatBlack" />
+
+        <activity
+            android:name="com.amaze.filemanager.ui.activities.texteditor.TextEditorActivity"
+            android:exported="false"
+            android:label="@string/textreader"
+            android:configChanges="uiMode"
+            android:theme="@style/appCompatBlack" />
+
+        <activity
+            android:name="com.amaze.filemanager.ui.activities.DatabaseViewerActivity"
+            android:exported="false"
+            android:label="@string/databasereader"
+            android:theme="@style/appCompatBlack"
+            android:configChanges="uiMode"
+            android:screenOrientation="locked" />
+
+        <activity
+            android:name="com.amaze.filemanager.ui.activities.AboutActivity"
+            android:exported="false"
+            android:theme="@style/aboutBlack"
+            android:configChanges="uiMode"
+            android:label="About" />
+
+        <activity
+            android:name="com.amaze.filemanager.crashreport.ErrorActivity"
+            android:exported="false"
+            android:theme="@style/appCompatBlack"
+            android:configChanges="uiMode"
+            android:label="Error" />
+
+        <activity
+            android:name="com.amaze.filemanager.ui.activities.UtilitiesAliasActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@style/Custom.Dialog.Dark" />
+
+        <!-- upstream switches this alias on / off (ui/Extensions.kt: ComponentName(this, "com.amaze.filemanager.amazeutilsalias")); no intent filters here -->
+        <activity-alias
+            android:name="com.amaze.filemanager.amazeutilsalias"
+            android:targetActivity="com.amaze.filemanager.ui.activities.UtilitiesAliasActivity"
+            android:exported="false"
+            android:enabled="true" />
+
+        <service
+            android:name="com.amaze.filemanager.asynchronous.services.ExtractService"
+            android:label="Extracting"
+            android:foregroundServiceType="dataSync" />
+
+        <service
+            android:name="com.amaze.filemanager.asynchronous.services.ZipService"
+            android:label="Compressing"
+            android:foregroundServiceType="dataSync" />
+
+        <service
+            android:name="com.amaze.filemanager.asynchronous.services.CopyService"
+            android:label="Copying"
+            android:foregroundServiceType="dataSync" />
+
+        <service
+            android:name="com.amaze.filemanager.asynchronous.services.EncryptService"
+            android:label="@string/crypt_encrypting"
+            android:foregroundServiceType="dataSync" />
+
+        <service
+            android:name="com.amaze.filemanager.asynchronous.services.DecryptService"
+            android:label="@string/crypt_decrypting"
+            android:foregroundServiceType="dataSync" />
+
+        <service
+            android:name="com.amaze.filemanager.asynchronous.services.ftp.FtpService"
+            android:enabled="true"
+            android:exported="true"
+            android:foregroundServiceType="dataSync"
+            android:permission="${applicationId}.permission.CONTROL_FTP_SERVER" />
+
+        <receiver
+            android:name="com.amaze.filemanager.asynchronous.services.ftp.FtpReceiver"
+            android:exported="true"
+            android:permission="${applicationId}.permission.CONTROL_FTP_SERVER">
+            <intent-filter>
+                <action android:name="com.amaze.filemanager.services.ftpservice.FTPReceiver.ACTION_START_FTPSERVER" />
+                <action android:name="com.amaze.filemanager.services.ftpservice.FTPReceiver.ACTION_STOP_FTPSERVER" />
+            </intent-filter>
+        </receiver>
+
+        <provider
+            android:name="com.amaze.filemanager.AmazeFileProvider"
+            android:authorities="${applicationId}"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/provider_paths" />
+        </provider>
+    </application>
+
+</manifest>

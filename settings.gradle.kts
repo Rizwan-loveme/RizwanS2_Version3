@@ -13,6 +13,29 @@ dependencyResolutionManagement {
         mavenCentral()
         // FreeReflection (used by the BlackBox engine in :Bcore)
         maven { url = uri("https://www.jitpack.io") }
+        // :amaze (Amaze File Manager): upstream also lists this repository (it mirrors the old jcenter artifacts: material-dialogs 0.9.6.0, systembartint 1.0.4).
+        // Last on purpose: Gradle only asks it for what the repositories above do not have.
+        maven { url = uri("https://repository.liferay.com/nexus/content/repositories/public/") }
+    }
+}
+
+// Amaze File Manager (:amaze): the upstream sources are fetched (and patched, see amaze/tools/prepare-upstream.py) HERE, before any project is configured,
+// because the :amaze module compiles them. Same job as :ppsspp's fetchPpssppUpstream task, but at settings time. Quick no-op when amaze/upstream is already
+// prepared for the pinned commit (amaze/UPSTREAM_VERSION). Needs bash + git + python3 (Linux / macOS / CI). Offline / own copy: AMAZE_SKIP_FETCH=1.
+run {
+    val amazeDir = File(settingsDir, "amaze")
+    val fetchScript = File(amazeDir, "tools/fetch-upstream.sh")
+    if (fetchScript.isFile) {
+        try {
+            val proc = ProcessBuilder("bash", fetchScript.absolutePath).directory(amazeDir).inheritIO().start()
+            if (proc.waitFor() != 0) {
+                throw GradleException("amaze/tools/fetch-upstream.sh failed (see the lines above). Needs bash, git and python3 and access to github.com.")
+            }
+        } catch (e: java.io.IOException) {
+            if (!File(amazeDir, "upstream/.prepared").isFile) {
+                throw GradleException("Cannot run bash to fetch Amaze File Manager (amaze/tools/fetch-upstream.sh): ${e.message}")
+            }
+        }
     }
 }
 
@@ -61,3 +84,9 @@ include(":seal")
 // Upstream: https://github.com/fandreuz/TUI-ConsoleLauncher (MIT), see NOTICE-TUI.md and the "Two launcher themes" section of README.md.
 // Only the Java sources, resources (prefix "tui_") and a trimmed library manifest are in the project; :app stays the only HOME activity. Built step by step, see README.md (all 13 steps done: module, dependencies, sources, resources, Java references, manifest + licence, terminal screen as a normal activity, saved theme + routing, switch UI, shared lists + built-in apps, polish, final check; always part of every build, not an optional module).
 include(":tui")
+// Amaze File Manager (TeamAmaze/AmazeFileManager, GPL-3.0-or-later) as the built-in "Amaze" file manager app, package com.amaze.filemanager (upstream package kept: the sources import its R / BuildConfig).
+// Upstream: https://github.com/TeamAmaze/AmazeFileManager, pinned in amaze/UPSTREAM_VERSION (commit), see NOTICE-Amaze.md and amaze/README.md.
+// The sources are NOT in the project zip: amaze/tools/fetch-upstream.sh (run from this file, above) fetches them into amaze/upstream/ and amaze/tools/prepare-upstream.py patches them.
+// One module for upstream's :app + :file_operations + :portscanner + :commons_compress_7z. Resources clashing with other modules are renamed "amz_".
+// Used by the Start menu, the Home screen and the rizwans2://amaze deep link (App.kt now extends Amaze's AppConfig, see amaze/README.md).
+include(":amaze")

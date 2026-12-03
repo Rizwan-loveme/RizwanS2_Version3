@@ -5,6 +5,7 @@ name: Android Release Build (Signed)
 # Required repository secrets (Settings -> Secrets and variables -> Actions):
 #   Signing : KEYSTORE_BASE64, KEY_ALIAS, KEYSTORE_PASSWORD, KEY_PASSWORD
 #
+# Amaze File Manager (:amaze): its sources are fetched at build time (amaze/UPSTREAM_VERSION, cached) and patched; always part of the build (no switch).
 # PPSSPP (:ppsspp): the C++ core + assets are cloned at build time (ppsspp/UPSTREAM_VERSION, cached) and built with ccache;
 # the run fails if libppsspp_jni.so or the PPSSPP assets are missing from the APK. Timeout is 120 minutes because of that native build.
 #
@@ -262,6 +263,22 @@ jobs:
           set -e
           bash ppsspp/tools/fetch-upstream.sh
           echo "PPSSPP: $(cat ppsspp/UPSTREAM_VERSION)"; du -sh ppsspp/upstream ppsspp/upstream/assets
+
+      # Amaze File Manager (:amaze module): the sources are not in the repo, they are fetched at the commit pinned in amaze/UPSTREAM_VERSION and patched
+      # (amaze/tools/fetch-upstream.sh + prepare-upstream.py, needs git + python3). settings.gradle.kts runs the same script before any project is configured,
+      # so this step only saves time (cache) and shows fetch / patch errors early. The cache key includes both scripts: a changed patch fetches again.
+      - name: Cache Amaze File Manager source
+        id: amaze_src
+        uses: actions/cache@v4
+        with:
+          path: amaze/upstream
+          key: amaze-upstream-${{ hashFiles('amaze/UPSTREAM_VERSION', 'amaze/tools/fetch-upstream.sh', 'amaze/tools/prepare-upstream.py') }}
+
+      - name: Fetch Amaze File Manager source
+        run: |
+          set -e
+          bash amaze/tools/fetch-upstream.sh
+          echo "Amaze: $(cat amaze/UPSTREAM_VERSION)"; du -sh amaze/upstream
 
       # MAME (:mame module): the MAME core libMAME4droid.so (367 MB, taken out of the official v1.41.2 release APK) and res/raw/files.zip (64 MB)
       # are not in the repo. mame/tools/fetch-upstream.sh downloads them (curl with retries) and checks every SHA-256 against mame/UPSTREAM_SHA256;
