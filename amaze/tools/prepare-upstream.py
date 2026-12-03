@@ -15,6 +15,8 @@ loudly at fetch time instead of producing a half-patched build.
                                     so the fingerprint check uses androidx.biometric.BiometricManager (the same class DecryptFingerprintDialog uses).
   6. ThemedActivity               : R.mipmap.ic_launcher is Win11's adaptive icon (mipmap clash left alone), upstream casts it to BitmapDrawable
                                     (ClassCastException in MainActivity.onCreate), so the task-description icon is drawn into a Bitmap instead.
+  7. SearchView                   : reads com.google.android.material.R.color.accent_material_light, which Material 1.11 (the version :app resolves; Amaze was
+                                    written for 1.5) does not have at runtime (NoSuchFieldError in MainActivity.onCreate); the same teal 500 is used as a literal.
 """
 import os
 import re
@@ -289,6 +291,19 @@ patch_once(
     "  }\n\n"
     "  /**\n   * Set status bar and navigation bar colors based on sdk",
     "ThemedActivity: amazeIconBitmap helper",
+)
+
+# ---------------------------------------------------------------- 7. SearchView (accent_material_light is not in Material 1.11's R class)
+search_view = os.path.join(JAVA, "com/amaze/filemanager/ui/views/appbar/SearchView.java")
+patch_once(
+    search_view,
+    "            mainActivity\n"
+    "                .getResources()\n"
+    "                .getColor(com.google.android.material.R.color.accent_material_light),\n",
+    "            // Win11: was getResources().getColor(com.google.android.material.R.color.accent_material_light); Material 1.11 no longer has that field\n"
+    "            // (NoSuchFieldError). accent_material_light is material_deep_teal_500 = #009688.\n"
+    "            0xFF009688,\n",
+    "SearchView: accent color literal instead of the removed Material R field",
 )
 
 print("prepare-upstream: done")

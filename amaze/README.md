@@ -40,6 +40,8 @@ Dependencies are listed in `build.gradle.kts` with upstream's versions, except R
    `BIOMETRIC_ERROR_NONE_ENROLLED`, "not enrolled" = `BIOMETRIC_ERROR_NONE_ENROLLED`.
 6. **Task-description icon.** `ThemedActivity.onCreate` cast `R.mipmap.ic_launcher` to `BitmapDrawable`. That resource is the host app's *adaptive* icon (the `mipmap/ic_launcher` clash above), so
    Amaze's `MainActivity` crashed on start with `ClassCastException: AdaptiveIconDrawable cannot be cast to BitmapDrawable`. A small helper now draws any drawable into a bitmap.
+7. **Search sort icon colour.** `SearchView` read `com.google.android.material.R.color.accent_material_light`. Material 1.11 (what `:app` resolves) does not have that field at runtime, so
+   Amaze's `MainActivity` crashed on start with `NoSuchFieldError: accent_material_light` (it compiled because Amaze was written for Material 1.5). The same colour (teal 500, `#009688`) is used as a literal.
 
 Not a patch but needed for the same reason: `build.gradle.kts` passes `room.generateKotlin=false` to KSP. Upstream's DAOs are Java; Room 2.7+ would generate Kotlin for them by default
 and that code does not compile against the Java platform types ("Return type mismatch" / "Argument type mismatch" in `*Dao_Impl.kt`). Java output is what upstream compiles too.
