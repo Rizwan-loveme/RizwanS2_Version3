@@ -13,6 +13,8 @@ loudly at fetch time instead of producing a half-patched build.
   4. resource name clashes        : resources whose name exists in another Win11 module are renamed with the prefix "amz_" (strings, xml, ...).
   5. SecurityPrefsFragment        : android.hardware.fingerprint.FingerprintManager is not in the compileSdk 37 android.jar (unresolved reference),
                                     so the fingerprint check uses androidx.biometric.BiometricManager (the same class DecryptFingerprintDialog uses).
+  6. ThemedActivity               : R.mipmap.ic_launcher is Win11's adaptive icon (mipmap clash left alone), upstream casts it to BitmapDrawable
+                                    (ClassCastException in MainActivity.onCreate), so the task-description icon is drawn into a Bitmap instead.
 """
 import os
 import re
@@ -249,6 +251,44 @@ patch_once(
     "                    checkBoxFingerprint?.isEnabled = true\n"
     "                }\n",
     "SecurityPrefsFragment: hardware check",
+)
+
+# ---------------------------------------------------------------- 6. ThemedActivity (ic_launcher is an AdaptiveIconDrawable, not a BitmapDrawable)
+themed = os.path.join(JAVA, "com/amaze/filemanager/ui/activities/superclasses/ThemedActivity.java")
+patch_once(
+    themed,
+    "((BitmapDrawable) ContextCompat.getDrawable(this, R.mipmap.ic_launcher)).getBitmap(),",
+    "amazeIconBitmap(),",
+    "ThemedActivity: task description icon no longer cast to BitmapDrawable",
+)
+patch_once(
+    themed,
+    "    setTheme();\n  }\n\n  /**\n   * Set status bar and navigation bar colors based on sdk",
+    "    setTheme();\n  }\n\n"
+    "  /**\n"
+    "   * Win11: the launcher icon of the host app (R.mipmap.ic_launcher) is an AdaptiveIconDrawable, which cannot be cast to BitmapDrawable.\n"
+    "   * Any drawable is drawn into a bitmap here; a failure only costs the task-description icon, never the activity.\n"
+    "   */\n"
+    "  private android.graphics.Bitmap amazeIconBitmap() {\n"
+    "    try {\n"
+    "      android.graphics.drawable.Drawable d = ContextCompat.getDrawable(this, R.mipmap.ic_launcher);\n"
+    "      if (d == null) return null;\n"
+    "      if (d instanceof BitmapDrawable && ((BitmapDrawable) d).getBitmap() != null) {\n"
+    "        return ((BitmapDrawable) d).getBitmap();\n"
+    "      }\n"
+    "      int w = d.getIntrinsicWidth() > 0 ? d.getIntrinsicWidth() : 192;\n"
+    "      int h = d.getIntrinsicHeight() > 0 ? d.getIntrinsicHeight() : 192;\n"
+    "      android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);\n"
+    "      android.graphics.Canvas canvas = new android.graphics.Canvas(bmp);\n"
+    "      d.setBounds(0, 0, w, h);\n"
+    "      d.draw(canvas);\n"
+    "      return bmp;\n"
+    "    } catch (Exception e) {\n"
+    "      return null;\n"
+    "    }\n"
+    "  }\n\n"
+    "  /**\n   * Set status bar and navigation bar colors based on sdk",
+    "ThemedActivity: amazeIconBitmap helper",
 )
 
 print("prepare-upstream: done")

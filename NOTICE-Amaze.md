@@ -28,6 +28,7 @@ Changes made for Win11 (the GPL "state changes" rule), also listed in `amaze/REA
 - `NativeOperations.isDirectory` is Kotlin (`java.io.File`) instead of upstream's Rust JNI library (no Rust toolchain needed);
 - resources that clash with another module of this project (`string/author, change, close, create, error, install, save, search, warning`, `xml/preferences`) are renamed with the prefix `amz_`;
 - `values-id/he/yi` strings are copied to `values-in/iw/ji` (upstream's `supportOldLangCodes` task);
+- `ThemedActivity`: the task-description icon is drawn into a bitmap instead of casting the (adaptive) launcher icon to `BitmapDrawable`;
 - `SecurityPrefsFragment`: the fingerprint availability check uses `androidx.biometric.BiometricManager` instead of `android.hardware.fingerprint.FingerprintManager`
   (the framework class is not available at compileSdk 37); Room generates Java (`room.generateKotlin=false`) because upstream's DAOs are Java;
 - Room 2.8.5 and OkHttp 4.12.0 (the versions the other modules already use) instead of upstream's 2.6.1 and 5.1.0; compileSdk 37, minSdk 26.

@@ -38,6 +38,8 @@ Dependencies are listed in `build.gradle.kts` with upstream's versions, except R
 5. **Fingerprint check.** `SecurityPrefsFragment` used `android.hardware.fingerprint.FingerprintManager`, which is not in the compileSdk 37 `android.jar` ("Unresolved reference").
    It now asks `androidx.biometric.BiometricManager.canAuthenticate(BIOMETRIC_WEAK)` (the class `DecryptFingerprintDialog` already uses): hardware present = `BIOMETRIC_SUCCESS` or
    `BIOMETRIC_ERROR_NONE_ENROLLED`, "not enrolled" = `BIOMETRIC_ERROR_NONE_ENROLLED`.
+6. **Task-description icon.** `ThemedActivity.onCreate` cast `R.mipmap.ic_launcher` to `BitmapDrawable`. That resource is the host app's *adaptive* icon (the `mipmap/ic_launcher` clash above), so
+   Amaze's `MainActivity` crashed on start with `ClassCastException: AdaptiveIconDrawable cannot be cast to BitmapDrawable`. A small helper now draws any drawable into a bitmap.
 
 Not a patch but needed for the same reason: `build.gradle.kts` passes `room.generateKotlin=false` to KSP. Upstream's DAOs are Java; Room 2.7+ would generate Kotlin for them by default
 and that code does not compile against the Java platform types ("Return type mismatch" / "Argument type mismatch" in `*Dao_Impl.kt`). Java output is what upstream compiles too.
