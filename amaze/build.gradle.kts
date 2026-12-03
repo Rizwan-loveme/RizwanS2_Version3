@@ -84,6 +84,10 @@ ksp {
     arg("room.schemaLocation", layout.buildDirectory.dir("room-schemas").get().asFile.path)
     arg("room.incremental", "true")
     arg("room.expandProjection", "true")
+    // Upstream's DAOs / entities are Java (kapt + Room 2.6.1, which generated Java). Room 2.7+ with KSP generates Kotlin by default, and that Kotlin
+    // does not match the Java platform types (Single<List<X>> vs Single<MutableList<X?>?>?, OpenMode? vs OpenMode: "Return / Argument type mismatch"
+    // in every *Dao_Impl.kt). Generating Java keeps the DAO code identical to what upstream compiles.
+    arg("room.generateKotlin", "false")
 }
 
 dependencies {

@@ -35,6 +35,12 @@ Dependencies are listed in `build.gradle.kts` with upstream's versions, except R
 4. **Resource clashes.** The script compares Amaze's resources with `*/src/main/res` of every other module and renames the clashing ones with `amz_` in the definitions and in all
    Java / Kotlin / XML references. Today: `string/author, change, close, create, error, install, save, search, warning` and `xml/preferences` (clash with `:j2me`).
    The two `mipmap/ic_launcher*` clashes are left alone (the app's icon is used in Amaze's About screen). A clash of another type prints a WARNING instead of failing.
+5. **Fingerprint check.** `SecurityPrefsFragment` used `android.hardware.fingerprint.FingerprintManager`, which is not in the compileSdk 37 `android.jar` ("Unresolved reference").
+   It now asks `androidx.biometric.BiometricManager.canAuthenticate(BIOMETRIC_WEAK)` (the class `DecryptFingerprintDialog` already uses): hardware present = `BIOMETRIC_SUCCESS` or
+   `BIOMETRIC_ERROR_NONE_ENROLLED`, "not enrolled" = `BIOMETRIC_ERROR_NONE_ENROLLED`.
+
+Not a patch but needed for the same reason: `build.gradle.kts` passes `room.generateKotlin=false` to KSP. Upstream's DAOs are Java; Room 2.7+ would generate Kotlin for them by default
+and that code does not compile against the Java platform types ("Return type mismatch" / "Argument type mismatch" in `*Dao_Impl.kt`). Java output is what upstream compiles too.
 
 ## How it is opened (`app/.../AmazeLauncher.kt`)
 

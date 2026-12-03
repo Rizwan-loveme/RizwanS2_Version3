@@ -11,6 +11,8 @@ loudly at fetch time instead of producing a half-patched build.
   2. NativeOperations             : the 20-line Rust JNI library (isDirectory) is replaced by java.io.File, so no Rust / cargo build is needed.
   3. values-id/he/yi              : copies to values-in/iw/ji (what upstream's Gradle task supportOldLangCodes does).
   4. resource name clashes        : resources whose name exists in another Win11 module are renamed with the prefix "amz_" (strings, xml, ...).
+  5. SecurityPrefsFragment        : android.hardware.fingerprint.FingerprintManager is not in the compileSdk 37 android.jar (unresolved reference),
+                                    so the fingerprint check uses androidx.biometric.BiometricManager (the same class DecryptFingerprintDialog uses).
 """
 import os
 import re
@@ -207,5 +209,46 @@ if renames:
                     write(fp, s)
                     changed += 1
     print("  references updated in %d files" % changed)
+
+# ---------------------------------------------------------------- 5. SecurityPrefsFragment (FingerprintManager is gone from the SDK)
+sec_prefs = os.path.join(JAVA, "com/amaze/filemanager/ui/fragments/preferencefragments/SecurityPrefsFragment.kt")
+patch_once(
+    sec_prefs,
+    "import android.hardware.fingerprint.FingerprintManager\n",
+    "import androidx.biometric.BiometricManager\n",
+    "SecurityPrefsFragment: import BiometricManager instead of FingerprintManager",
+)
+patch_once(
+    sec_prefs,
+    "    private var fingerprintManager: FingerprintManager? = null\n",
+    "    private var biometricManager: BiometricManager? = null\n",
+    "SecurityPrefsFragment: biometricManager field",
+)
+patch_once(
+    sec_prefs,
+    "fingerprintManager?.hasEnrolledFingerprints() == false",
+    "biometricManager?.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) ==\n"
+    "                BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED",
+    "SecurityPrefsFragment: not-enrolled check",
+)
+patch_once(
+    sec_prefs,
+    "                fingerprintManager =\n"
+    "                    activity.getSystemService(Context.FINGERPRINT_SERVICE)\n"
+    "                        as FingerprintManager?\n"
+    "                if (fingerprintManager?.isHardwareDetected == true) {\n"
+    "                    checkBoxFingerprint?.isEnabled = true\n"
+    "                }\n",
+    "                biometricManager = BiometricManager.from(activity)\n"
+    "                val canAuthenticate =\n"
+    "                    biometricManager?.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK)\n"
+    "                // hardware present = ready to use or present but nothing enrolled yet (what isHardwareDetected meant)\n"
+    "                if (canAuthenticate == BiometricManager.BIOMETRIC_SUCCESS ||\n"
+    "                    canAuthenticate == BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED\n"
+    "                ) {\n"
+    "                    checkBoxFingerprint?.isEnabled = true\n"
+    "                }\n",
+    "SecurityPrefsFragment: hardware check",
+)
 
 print("prepare-upstream: done")
