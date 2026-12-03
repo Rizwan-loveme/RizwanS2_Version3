@@ -114,7 +114,9 @@ dependencies {
     implementation("androidx.palette:palette-ktx:1.0.0")
     implementation("androidx.cardview:cardview:1.0.0")
     implementation("androidx.constraintlayout:constraintlayout:2.2.2")
-    implementation("androidx.multidex:multidex:2.0.1")           // Amaze's GlideApplication is a MultiDexApplication (Win11's App extends AppConfig)
+    // Amaze's GlideApplication is a MultiDexApplication (Win11's App extends AppConfig). `api`, not `implementation`: :app's App.kt extends AppConfig, so the
+    // Kotlin compiler of :app must see this supertype too ("Cannot access 'MultiDexApplication' which is a supertype of 'App'").
+    api("androidx.multidex:multidex:2.0.1")
     implementation("androidx.biometric:biometric:1.1.0")
     implementation("androidx.annotation:annotation:1.10.0")
 
