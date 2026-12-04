@@ -5,3 +5,4 @@ Changed: `settings.gradle.kts`, `app/build.gradle.kts`, `.gitignore`, `.github/w
 `App.kt`, `StartApps.kt`, `MainActivity.kt`, `TerminalShare.kt`, `Win11Shell.kt`.
 `App.kt` also skips the engine start-up in a Shizuku user-service process.
 Details and open points: `openmanager/README.md`.
+Build fix (run #17): `openmanager/build.gradle.kts` - `io.github.skylot:jadx-plugins-api:1.5.1` does not exist on Maven (the artifact ended at 1.4.7), replaced by `jadx-input-api:1.5.1`.

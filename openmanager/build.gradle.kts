@@ -6,7 +6,7 @@
 // Differences from upstream's app/build.gradle:
 //   * com.android.application -> com.android.library; own manifest; no signing, abiFilters on the module, no localeFilters / generateLocaleConfig (application-only)
 //   * minSdk 26 (upstream 23), compileSdk 37 without minor version 2, NDK = the project's (upstream 30), Java 21
-//   * one version of shared libraries with the other modules: media3 1.8.0 (upstream 1.11.1), jadx 1.5.1 (1.4.7), BouncyCastle jdk18on (jdk15to18),
+//   * one version of shared libraries with the other modules: media3 1.8.0 (upstream 1.11.1), jadx 1.5.1 (1.4.7; jadx-plugins-api -> jadx-input-api), BouncyCastle jdk18on (jdk15to18),
 //     mina-core 2.2.9 from Maven (upstream: its sanitized 2.1.3 jar), libsu 5.2.2 incl. io (for :amaze), core-ktx 1.19.0, desugar_jdk_libs_nio,
 //     slf4j-android left out (:amaze brings logback-android)
 plugins {
@@ -178,7 +178,8 @@ dependencies {
     implementation("org.apache.ftpserver:ftpserver-core:1.2.1")
 
     implementation("io.github.skylot:jadx-core:1.5.1") { exclude(group = "com.google.guava", module = "guava") }
-    implementation("io.github.skylot:jadx-plugins-api:1.5.1") { exclude(group = "com.google.guava", module = "guava") }
+    // jadx 1.5.x: "jadx-plugins-api" is no longer published (last version 1.4.7); its role is now "jadx-input-api"
+    implementation("io.github.skylot:jadx-input-api:1.5.1") { exclude(group = "com.google.guava", module = "guava") }
     implementation("io.github.skylot:jadx-dex-input:1.5.1") {
         exclude(group = "com.google.guava", module = "guava")
         exclude(group = "com.beust", module = "jcommander")
