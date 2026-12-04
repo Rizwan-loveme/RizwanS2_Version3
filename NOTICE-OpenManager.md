@@ -15,5 +15,6 @@ Changes made for Win11 (December 2026), all applied by `openmanager/tools/prepar
 - Settings are stored in `<package>_openmanager` preferences.
 - `UpdateChecker.kt`: the self-updater is disabled.
 - `TerminalUiHelper.kt`: the host package's private folders are known as app folders.
+- `androidx/media3/decoder/av1/Dav1dDecoder.java`: own `Callback` interface (the bundled extension is written for media3 1.11, the project uses 1.8.0).
 - Resources whose names exist in other modules are renamed with the prefix `omx_`; `resources.properties` is removed.
 - Not used: upstream's tests, build.gradle, signing key, website, screenshots. Own manifest and Gradle file; some library versions differ (see `openmanager/build.gradle.kts`).

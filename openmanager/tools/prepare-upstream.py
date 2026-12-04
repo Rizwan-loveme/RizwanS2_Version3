@@ -11,6 +11,8 @@ Each text patch asserts how often its anchor is found, so a changed upstream fai
   4. Updater    : the GitHub self-updater is switched off (it would install the stand-alone OpenManager APK, not update this app).
   5. Terminal   : the host package's private folders count as the app's internal folders.
   6. Resources  : names that exist in another Win11 module are renamed with the prefix "omx_".
+  7. media3 av1 : upstream bundles androidx.media3.decoder.av1 sources written for media3 1.11 (Decoder.Callback); the project uses media3 1.8.0, so
+                  Dav1dDecoder gets its own small Callback interface (the 1.8.0 renderer polls dequeue*Buffer and never calls setCallback).
 """
 import os
 import re
@@ -165,6 +167,34 @@ patch("terminal/TerminalUiHelper.kt",
       '        "/data/user/0/com.y.om",\n',
       '        "/data/user/0/com.srizwan.win11",\n        "/data/data/com.srizwan.win11",\n        "/data/user/0/com.y.om",\n',
       "TerminalUiHelper: host package folders")
+
+# ---------------------------------------------------------------- 7. media3 av1 decoder vs media3 1.8.0
+# Release build #19: Dav1dDecoder.java (a copy of the media3 1.11 dav1d extension) implements Decoder.setCallback(Decoder.Callback, Executor),
+# which does not exist in media3 1.8.0 (the version shared with :video / :youtube / :storagestudio). Own Callback interface, no @Override.
+def patch_abs(path, old, new, what, count=1):
+    s = read(path)
+    n = s.count(old)
+    if n != count:
+        sys.exit("prepare-upstream: %s: anchor found %d times (expected %d) in %s" % (what, n, count, path))
+    write(path, s.replace(old, new))
+    print("  patched: " + what)
+
+
+DAV1D = os.path.join(JAVA, "androidx", "media3", "decoder", "av1", "Dav1dDecoder.java")
+patch_abs(DAV1D,
+          "  // LINT.IfChange\n  private static final int DAV1D_ERROR = 0;\n",
+          "  /** Replacement of media3 1.11's Decoder.Callback (not in media3 1.8.0). */\n"
+          "  public interface Callback {\n"
+          "    void onInputBufferAvailable();\n\n"
+          "    void onOutputBufferAvailable();\n"
+          "  }\n\n"
+          "  // LINT.IfChange\n  private static final int DAV1D_ERROR = 0;\n",
+          "Dav1dDecoder: own Callback interface")
+patch_abs(DAV1D,
+          "  @Override\n  public final void setCallback(Callback callback, Executor executor) {",
+          "  public final void setCallback(Callback callback, Executor executor) {",
+          "Dav1dDecoder: setCallback is not an override in media3 1.8.0")
+patch_abs(DAV1D, "Decoder.Callback currentCallback", "Callback currentCallback", "Dav1dDecoder: Decoder.Callback -> Callback", count=3)
 
 # ---------------------------------------------------------------- 6. resource name clashes
 REF_TYPE = {"string": "string", "color": "color", "dimen": "dimen", "bool": "bool", "integer": "integer",
