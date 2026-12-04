@@ -22,7 +22,7 @@ import androidx.core.content.ContextCompat
 import com.srizwan.video.R
 
 /**
- * The list picker of the Video app (speed, quality): a glass card at the bottom of the screen over a
+ * The list picker of the Video app (speed, quality, sort): a glass card at the bottom of the screen over a
  * blurred, dimmed backdrop (system window blur on Android 12+, plain dim before that). Rows are a vector icon
  * plus a vector-outline label; the chosen row has a vector check. No dialog title, no text view.
  */

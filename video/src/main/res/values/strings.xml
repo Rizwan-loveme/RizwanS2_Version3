@@ -16,6 +16,7 @@
     <string name="vp_cd_next">Next video</string>
     <string name="vp_cd_prev">Previous video</string>
     <string name="vp_cd_back">Back</string>
+    <string name="vp_cd_sort">Sort the list</string>
     <string name="vp_cd_refresh">Refresh the list</string>
     <string name="vp_cd_empty">No videos found</string>
     <string name="vp_cd_lock">Permission needed</string>

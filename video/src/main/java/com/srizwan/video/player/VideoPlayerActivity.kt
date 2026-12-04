@@ -54,6 +54,11 @@ class VideoPlayerActivity : AppCompatActivity() {
 
     /** set in onStop: the video goes on in the background / in the popup, so onDestroy must not release the player */
     private var keepAlive = false
+    /**
+     * True once this screen has shown its video: only then may [onStart] move on to the video the player is at
+     * (the list went on in the background). A video that was just picked must never be replaced by the old one.
+     */
+    private var followPlayer = false
 
     // ---- fullscreen ----
     private var fullscreen = false
@@ -110,7 +115,11 @@ class VideoPlayerActivity : AppCompatActivity() {
         setContentView(b.root)
 
         // no source = opened from the playback notification: use the video that is loaded
-        source = sourceOf(intent).ifBlank { VideoEngine.currentSource ?: VideoEngine.currentKey.orEmpty() }
+        // a screen that Android re-creates goes back to the video it was showing, not to the one it was opened with
+        val saved = savedInstanceState?.getString(STATE_SOURCE)
+        followPlayer = saved != null
+        source = saved
+            ?: sourceOf(intent).ifBlank { VideoEngine.currentSource ?: VideoEngine.currentKey.orEmpty() }
         if (source.isBlank()) {
             finish()
             return
@@ -175,10 +184,19 @@ class VideoPlayerActivity : AppCompatActivity() {
         setIntent(intent)
         if (intent.getBooleanExtra(EXTRA_FULLSCREEN, false)) setFullscreen(true)
         val newSource = sourceOf(intent)
-        if (newSource.isBlank() || newSource == source) return
+        if (newSource.isBlank()) return
+        // a video was picked (even the one this screen opened before): it wins over what the player is playing
         source = newSource
-        if (started) attachPlayer()
+        followPlayer = false
+        if (!started) return // onStart comes next and loads it
+        attachPlayer()
         if (!VideoEngine.isLoaded(source)) loadVideo()
+        followPlayer = true
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        if (followPlayer) outState.putString(STATE_SOURCE, source)
     }
 
     override fun onStart() {
@@ -192,9 +210,10 @@ class VideoPlayerActivity : AppCompatActivity() {
         // the video picture was switched off while playing in the background: back on
         VideoEngine.setVideoEnabled(true)
         // the list went on while we were away (the video ended in the background): show the one that plays now
-        if (VideoEngine.queue.contains(source)) VideoEngine.currentSource?.let { source = it }
+        if (followPlayer && VideoEngine.queue.contains(source)) VideoEngine.currentSource?.let { source = it }
         // not loaded yet (first open) or freed while we were away (notification dismissed, popup closed)
         if (!VideoEngine.isLoaded(source)) loadVideo() else attachPlayer()
+        followPlayer = true
     }
 
     /** Bars come back after a sheet, the keyboard or a swipe; keep them hidden while in fullscreen. */
@@ -573,6 +592,7 @@ class VideoPlayerActivity : AppCompatActivity() {
         /** true = open in fullscreen (the popup's expand button) */
         const val EXTRA_FULLSCREEN = "com.srizwan.video.player.FULLSCREEN"
 
+        private const val STATE_SOURCE = "vp_source"
         private const val RESUME_HINT_MS = 7_000L
         private const val TITLE_MIN_DP = 120f
 

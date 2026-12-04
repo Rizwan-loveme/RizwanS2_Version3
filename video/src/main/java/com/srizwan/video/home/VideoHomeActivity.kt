@@ -28,6 +28,7 @@ import com.srizwan.video.player.VideoEngine
 import com.srizwan.video.player.VideoPlayerActivity
 import com.srizwan.video.player.VideoPrefs
 import com.srizwan.video.ui.GlassDrawable
+import com.srizwan.video.ui.GlassSheet
 import com.srizwan.video.ui.VectorLabelDrawable
 import com.srizwan.video.ui.VectorText
 import java.text.SimpleDateFormat
@@ -37,7 +38,7 @@ import java.util.concurrent.Executors
 
 /**
  * The built-in Video app (Start menu and Home screen icon): a glass list of the videos on the device, newest
- * first. Each row shows a frame of the video, its length, its resolution ("4K", "1080p" ...), a clock badge when
+ * first by default (the sort button offers other orders, see [VideoSort]). Each row shows a frame of the video, its length, its resolution ("4K", "1080p" ...), a clock badge when
  * there is a saved position to continue from, the file name and size / date. A tap opens [VideoPlayerActivity].
  * Like the rest of the app it has no text views: names and numbers are glyph outlines ([VectorText]).
  */
@@ -46,13 +47,13 @@ class VideoHomeActivity : AppCompatActivity() {
     /** One video of the device. */
     private class Item(
         val path: String,
-        val name: String,
-        val durationMs: Long,
-        val size: Long,
-        val dateSec: Long,
-        val width: Int,
-        val height: Int
-    )
+        override val name: String,
+        override val durationMs: Long,
+        override val size: Long,
+        override val dateSec: Long,
+        override val width: Int,
+        override val height: Int
+    ) : VideoSort.Sortable
 
     private val io = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
@@ -61,6 +62,7 @@ class VideoHomeActivity : AppCompatActivity() {
     private lateinit var stateBox: ImageView
     private var loading = false
     private var items: List<Item> = emptyList()
+    private var sort = VideoSort.DATE_NEW
 
     private val permission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { load() }
@@ -69,12 +71,13 @@ class VideoHomeActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        sort = VideoPrefs.sort(this)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(ContextCompat.getColor(context, R.color.vp_bg))
         }
 
-        // top bar: back, title, refresh
+        // top bar: back, title, sort, refresh
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -85,9 +88,11 @@ class VideoHomeActivity : AppCompatActivity() {
             set("Video", 22f, Color.WHITE, bold = true)
             setPadding(dp(14f), 0, 0, 0)
         }
+        val sortButton = roundButton(R.drawable.vp_ic_sort, R.string.vp_cd_sort) { pickSort() }
         val refresh = roundButton(R.drawable.vp_ic_retry, R.string.vp_cd_refresh) { load() }
         bar.addView(back, LinearLayout.LayoutParams(dp(44f), dp(44f)))
         bar.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        bar.addView(sortButton, LinearLayout.LayoutParams(dp(44f), dp(44f)).apply { marginEnd = dp(8f) })
         bar.addView(refresh, LinearLayout.LayoutParams(dp(44f), dp(44f)))
         root.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
@@ -160,8 +165,22 @@ class VideoHomeActivity : AppCompatActivity() {
                 loading = false
                 if (isDestroyed) return@post
                 items = result
-                adapter.submit(result)
+                adapter.submit(sort.sorted(result))
                 if (result.isEmpty()) showState(R.drawable.vp_ic_play, R.string.vp_cd_empty) { load() } else stateBox.visibility = View.GONE
+            }
+        }
+    }
+
+    /** The sort menu: the chosen order is applied at once and remembered for the next time. */
+    private fun pickSort() {
+        val options = VideoSort.values()
+        val rows = options.map { GlassSheet.Row(R.drawable.vp_ic_sort, it.label, it == sort) }
+        GlassSheet.show(this, rows) { which ->
+            sort = options[which]
+            VideoPrefs.setSort(this, sort)
+            if (hasPermission()) {
+                adapter.submit(sort.sorted(items))
+                list.scrollToPosition(0)
             }
         }
     }

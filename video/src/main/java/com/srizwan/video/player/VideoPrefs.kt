@@ -1,11 +1,12 @@
 package com.srizwan.video.player
 
 import android.content.Context
+import com.srizwan.video.home.VideoSort
 import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Small saved settings of the video player (SharedPreferences `vp_player`): speed, background playback,
+ * Small saved settings of the video player (SharedPreferences `vp_player`): speed, background playback, list sort order,
  * notification permission asked and the resume position of watched videos.
  */
 object VideoPrefs {
@@ -14,6 +15,7 @@ object VideoPrefs {
     private const val KEY_BACKGROUND = "background_play"
     private const val KEY_NOTIF_ASKED = "notif_permission_asked"
     private const val KEY_RESUME = "resume_positions"
+    private const val KEY_SORT = "list_sort"
 
     /** at most this many videos keep a resume position (oldest are dropped) */
     private const val RESUME_MAX = 200
@@ -48,6 +50,16 @@ object VideoPrefs {
 
     fun setBackgroundPlay(context: Context, on: Boolean) {
         prefs(context).edit().putBoolean(KEY_BACKGROUND, on).apply()
+    }
+
+    /** The sort order of the Video app list. Newest first by default. */
+    fun sort(context: Context): VideoSort {
+        val saved = prefs(context).getString(KEY_SORT, null)
+        return VideoSort.values().firstOrNull { it.name == saved } ?: VideoSort.DATE_NEW
+    }
+
+    fun setSort(context: Context, sort: VideoSort) {
+        prefs(context).edit().putString(KEY_SORT, sort.name).apply()
     }
 
     // ---- resume position: key (file / link) -> position in ms, newest last, capped at RESUME_MAX ----
