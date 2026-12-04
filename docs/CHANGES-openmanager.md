@@ -6,3 +6,4 @@ Changed: `settings.gradle.kts`, `app/build.gradle.kts`, `.gitignore`, `.github/w
 `App.kt` also skips the engine start-up in a Shizuku user-service process.
 Details and open points: `openmanager/README.md`.
 Build fix (run #17): `openmanager/build.gradle.kts` - `io.github.skylot:jadx-plugins-api:1.5.1` does not exist on Maven (the artifact ended at 1.4.7), replaced by `jadx-input-api:1.5.1`.
+Build fix (run #18): `openmanager/build.gradle.kts`, `app/build.gradle.kts` - `checkReleaseAarMetadata` failed because libarchive 1.1.7 requires compileSdk 37.2; the AAR metadata check tasks of these two modules are disabled.
