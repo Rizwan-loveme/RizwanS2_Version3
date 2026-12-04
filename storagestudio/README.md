@@ -84,7 +84,7 @@ All in `app/src/main/kotlin/com/srizwan/win11/`, same pattern as Seal / MAME:
 | 1 | pin, fetch script, settings fetch block, CI cache + fetch, `.gitignore`, notice, license | done |
 | 2 | Kotlin 2.4.20 / AGP 9.4.0 upgrade, `:storagestudio` library module (one module for `storage`, `core/*`, `app`), manifest, FileProvider authority, dependencies | done |
 | 3 | API 28 gate (`overrideLibrary`), start-up from `App.kt` (`StorageStudioInit`), `ss_` resource prefix | done (compile not run) |
-| 3b | first compile fixes (from your build log) | 1st log: manifest merge fixed (WRITE_EXTERNAL_STORAGE maxSdkVersion 29, `tools:replace`); native LibRaw arm64 build ran through; Kotlin compile still unseen |
+| 3b | first compile fixes (from your build log) | 2nd log: `:storagestudio` Kotlin compile ran with warnings only; `:seal` consumer-rules.pro `-dontobfuscate` removed (AGP 9). 1st log: manifest merge fixed (WRITE_EXTERNAL_STORAGE maxSdkVersion 29, `tools:replace`); native LibRaw arm64 build ran through; Kotlin compile still unseen |
 | 4 | native LibRaw build (CMake, NDK, `-PstoragestudioAbis`) | done (NDK build not run) |
 | 5 | hooks: Start menu, Home icon, `rizwans2://storagestudio`, terminal list | done (not run) |
 | 6 | final check (resource / reference scan, manifest merge review, class lookups), docs, full flat zip | done (static only) |

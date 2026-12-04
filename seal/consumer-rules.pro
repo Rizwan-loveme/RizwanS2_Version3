@@ -23,7 +23,7 @@
 
 #noinspection ShrinkerUnresolvedReference
 
--dontobfuscate
+# -dontobfuscate removed: AGP 9 rejects global options in a consumer file (mergeReleaseConsumerProguardFiles failed in the CI log). :app/proguard-rules.pro already has it and :app does not minify.
 
 -keep class com.yausername.** { *; }
 -keep class org.apache.commons.compress.archivers.zip.** { *; }
