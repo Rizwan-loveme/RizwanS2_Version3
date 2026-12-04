@@ -110,6 +110,10 @@ class AppRepository(private val ctx: Context) {
         private const val BUILTIN_CLS_MAME = "builtin.mame"
         private const val BUILTIN_CLS_SEAL = "builtin.seal"
         private const val BUILTIN_CLS_STUDIO = "builtin.storagestudio"
+        private const val BUILTIN_CLS_OPENMANAGER = "builtin.openmanager"
+        /** Two side-by-side panes: the built-in OpenManager app (:openmanager module, package me.zhanghai.android.files). */
+        private const val OPENMANAGER_PATH =
+            "M3,4H11V20H3ZM5,7V9H9V7ZM5,11V13H9V11ZM13,4H21V20H13ZM15,7V9H19V7ZM15,11V13H19V11Z"
         /** Three stacked drives (Material "storage", even-odd fill for the hollow slots): the built-in Storage Studio app (:storagestudio module, package com.snatik.storage.app). */
         private const val STUDIO_PATH =
             "M2,20h20v-4H2v4zM4,17h2v2H4v-2zM2,4v4h20V4H2zM6,7H4V5h2v2zM2,14h20v-4H2v4zM4,11h2v2H4v-2z"
@@ -311,6 +315,12 @@ class AppRepository(private val ctx: Context) {
             SEAL_NAME, ctx.packageName, BUILTIN_CLS_SEAL,
             BuiltInIconDrawable(SEAL_PATH, Color.parseColor("#B8E35A")),
             section = "seal"
+        ),
+        // Built-in OpenManager app (:openmanager module, me.zhanghai.android.files.filelist.FileListActivity), vector icon only
+        AppEntry(
+            OPENMANAGER_NAME, ctx.packageName, BUILTIN_CLS_OPENMANAGER,
+            BuiltInIconDrawable(OPENMANAGER_PATH, Color.parseColor("#2EC4B6"), evenOdd = true),
+            section = "openmanager"
         )
     ) + (
         // Built-in MAME app (:mame module, com.seleuco.mame4droid.MAME4droid), vector icon only. Its core is 64-bit ARM only: no entry on other phones.

@@ -1,0 +1,11 @@
+# OpenManager (:openmanager): upstream's keep rules for a minified :app (isMinifyEnabled is false today)
+-keepclasseswithmembernames,includedescriptorclasses class * { native <methods>; }
+-keep class me.zhanghai.android.files.** { *; }
+-keep class androidx.media3.decoder.av1.** { *; }
+-keep class com.reandroid.** { *; }
+-keep class org.bouncycastle.jcajce.provider.** { *; }
+-keep class org.bouncycastle.jce.provider.** { *; }
+-dontwarn javax.el.**
+-dontwarn org.ietf.jgss.**
+-dontwarn sun.security.x509.X509Key
+-dontwarn java.rmi.UnmarshalException

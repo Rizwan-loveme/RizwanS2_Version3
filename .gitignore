@@ -20,3 +20,5 @@ mame/core/
 amaze/upstream/
 # Storage Studio (android-storage) sources are fetched at build time (storagestudio/tools/fetch-upstream.sh)
 storagestudio/upstream/
+# OpenManager sources are fetched at build time (openmanager/tools/fetch-upstream.sh)
+openmanager/upstream/

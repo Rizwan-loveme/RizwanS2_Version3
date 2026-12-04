@@ -63,6 +63,8 @@ android {
             )
             // :storagestudio (Ktor, jadx, kotlinx.coroutines): duplicate metadata files of its libraries
             excludes += setOf("META-INF/INDEX.LIST", "META-INF/io.netty.versions.properties", "DebugProbesKt.bin")
+            // :openmanager (smali, jadx, apksig, APKEditor ...): upstream takes the first copy of duplicate text / xml / properties files
+            pickFirsts += setOf("**/*.txt", "**/*.xml", "**/*.properties")
         }
     }
 
@@ -113,6 +115,15 @@ dependencies {
     // Storage Studio (android-storage): built-in file / storage app, package com.snatik.storage.app. Sources are fetched at build time (storagestudio/tools/fetch-upstream.sh).
     // Step 2: the module is wired in; start-up code, resources, native LibRaw and the Start menu / Home / deep-link hooks follow, see storagestudio/README.md
     implementation(project(":storagestudio"))
+    // OpenManager: built-in dual-pane file manager + APK / DEX tools, package me.zhanghai.android.files. Sources are fetched at build time (openmanager/tools/fetch-upstream.sh).
+    implementation(project(":openmanager"))
+    // :openmanager (smbj and friends): one BouncyCastle in the APK
+    modules {
+        module("org.bouncycastle:bcprov-jdk15on") { replacedBy("org.bouncycastle:bcprov-jdk18on") }
+        module("org.bouncycastle:bcpkix-jdk15on") { replacedBy("org.bouncycastle:bcpkix-jdk18on") }
+        module("org.bouncycastle:bcprov-jdk15to18") { replacedBy("org.bouncycastle:bcprov-jdk18on") }
+        module("org.bouncycastle:bcpkix-jdk15to18") { replacedBy("org.bouncycastle:bcpkix-jdk18on") }
+    }
     // TUI-ConsoleLauncher: Linux terminal launcher theme (package ohi.andre.consolelauncher, MIT). Step 2: the module is wired in (empty); sources, resources, manifest, terminal screen, theme switch follow, see README.md ("Two launcher themes")
     implementation(project(":tui"))
     implementation("androidx.core:core-ktx:1.12.0")

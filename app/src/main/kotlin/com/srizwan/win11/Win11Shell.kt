@@ -96,6 +96,7 @@ class VectorIconView(context: Context, private val type: String) : View(context)
         const val MAME = "mame"
         const val SEAL = "seal"
         const val STUDIO = "storagestudio"
+        const val OPENMANAGER = "openmanager"
 
         private fun data(type: String): String? = when (type) {
             FILES -> "M10,4H4c-1.1,0 -1.99,0.9 -1.99,2L2,18c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V8c0,-1.1 -0.9,-2 -2,-2h-8l-2,-2z"
@@ -122,6 +123,7 @@ class VectorIconView(context: Context, private val type: String) : View(context)
             AMAZE -> "M20,6h-8l-2,-2H4C2.9,4 2.01,4.9 2.01,6L2,18c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V8C22,6.9 21.1,6 20,6zM17.94,14L15,12.2 12.06,14l0.77,-3.33 -2.59,-2.24 3.41,-0.29L15,5l1.34,3.14 3.41,0.29 -2.59,2.24L17.94,14z"
             MAME -> "M5.5,6a3.5,3.5 0 1,0 7,0a3.5,3.5 0 1,0 -7,0ZM8,9.5H10V14H8ZM3,14H21V20C21,20.55 20.55,21 20,21H4C3.45,21 3,20.55 3,20ZM14.7,17.5a1.8,1.8 0 1,0 3.6,0a1.8,1.8 0 1,0 -3.6,0Z"
             STUDIO -> "M2,20h20v-4H2v4zM4,17h2v2H4v-2zM2,4v4h20V4H2zM6,7H4V5h2v2zM2,14h20v-4H2v4zM4,11h2v2H4v-2z"
+            OPENMANAGER -> "M3,4H11V20H3ZM5,7V9H9V7ZM5,11V13H9V11ZM13,4H21V20H13ZM15,7V9H19V7ZM15,11V13H19V11Z"
             else -> null
         }
 
@@ -141,6 +143,7 @@ class VectorIconView(context: Context, private val type: String) : View(context)
             MAME -> Color.parseColor("#F25F5C")
             SEAL -> Color.parseColor("#B8E35A")
             STUDIO -> Color.parseColor("#9B7BFF")
+            OPENMANAGER -> Color.parseColor("#2EC4B6")
             START -> Color.parseColor("#4CC2FF")
             else -> Color.WHITE
         }
@@ -152,6 +155,7 @@ class VectorIconView(context: Context, private val type: String) : View(context)
         if (type == PPSSPP) path?.fillType = Path.FillType.EVEN_ODD // hollow screen of the handheld
         if (type == MAME) path?.fillType = Path.FillType.EVEN_ODD // hollow button of the arcade joystick
         if (type == STUDIO) path?.fillType = Path.FillType.EVEN_ODD // hollow slots of the stacked drives
+        if (type == OPENMANAGER) path?.fillType = Path.FillType.EVEN_ODD // hollow rows of the two panes
     }
 
     fun setIconColor(c: Int) {

@@ -60,6 +60,26 @@ run {
     }
 }
 
+// OpenManager (uamo11/OpenManager, GPL-3.0) as a built-in app: upstream sources are fetched at the commit pinned in openmanager/UPSTREAM_VERSION.
+// MUST stay after the Amaze and Storage Studio blocks: its resource-clash scan reads their fetched resources. Needs bash + git + python3 (Linux / macOS / CI).
+// Offline / own copy: OPENMANAGER_SKIP_FETCH=1.
+run {
+    val openManagerDir = File(settingsDir, "openmanager")
+    val fetchScript = File(openManagerDir, "tools/fetch-upstream.sh")
+    if (fetchScript.isFile) {
+        try {
+            val proc = ProcessBuilder("bash", fetchScript.absolutePath).directory(openManagerDir).inheritIO().start()
+            if (proc.waitFor() != 0) {
+                throw GradleException("openmanager/tools/fetch-upstream.sh failed (see the lines above). Needs bash, git, python3 and access to github.com.")
+            }
+        } catch (e: java.io.IOException) {
+            if (!File(openManagerDir, "upstream/.prepared").isFile) {
+                throw GradleException("Cannot run bash to fetch OpenManager (openmanager/tools/fetch-upstream.sh): ${e.message}")
+            }
+        }
+    }
+}
+
 rootProject.name = "Win11"
 include(":app")
 // BlackBox engine (parallel apps / "Open in black box"): see NOTICE-BlackBox.md
@@ -116,3 +136,7 @@ include(":amaze")
 // The sources are NOT in the project zip: storagestudio/tools/fetch-upstream.sh (run from the block above) fetches them into storagestudio/upstream/ and storagestudio/tools/prepare-upstream.py patches them.
 // One module for upstream's :storage + :core:{fs,shell,apps,data,intents,capture,net} + :app. Built step by step, see storagestudio/README.md.
 include(":storagestudio")
+// OpenManager (uamo11/OpenManager, GPL-3.0) as the built-in "OpenManager" app: dual-pane file manager + APK / DEX tools, package me.zhanghai.android.files (upstream package kept).
+// Pinned in openmanager/UPSTREAM_VERSION, see NOTICE-OpenManager.md and openmanager/README.md. Sources are fetched at build time (block above).
+// Used by the Start menu, the Home screen, the terminal and the rizwans2://openmanager deep link.
+include(":openmanager")

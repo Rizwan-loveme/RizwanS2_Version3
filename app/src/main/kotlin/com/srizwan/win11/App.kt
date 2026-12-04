@@ -8,6 +8,7 @@ import com.junkfood.seal.SealInit
 import com.snatik.storage.app.StorageStudioInit
 import com.srizwan.win11.parallel.DaemonSetting
 import com.srizwan.win11.parallel.InstallInBoxSetting
+import me.zhanghai.android.files.app.OpenManagerInit
 import top.niunaijun.blackbox.BlackBoxCore
 import top.niunaijun.blackbox.app.configuration.ClientConfiguration
 import java.io.File
@@ -39,6 +40,7 @@ class App : com.amaze.filemanager.application.AppConfig() {
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(base)
         if (isMameProcess()) return // step 7: MAME has no need of the Win11 engines
+        if (isShizukuProcess()) return // Shizuku user service of OpenManager / Storage Studio: no engines in the shell process
         if (isMidletProcess()) {
             ru.playsoftware.j2meloader.EmulatorApplication.attachMidletProcess(this)
             return
@@ -62,7 +64,7 @@ class App : com.amaze.filemanager.application.AppConfig() {
 
     override fun onCreate() {
         super.onCreate()
-        if (isMameProcess() || isMidletProcess()) return
+        if (isMameProcess() || isMidletProcess() || isShizukuProcess()) return
         try {
             BlackBoxCore.get().doCreate()
         } catch (e: Throwable) {
@@ -92,10 +94,20 @@ class App : com.amaze.filemanager.application.AppConfig() {
         } catch (e: Throwable) {
             AppLog.e("App", "Storage Studio init failed", e)
         }
+        // OpenManager (:openmanager): what its AppProvider does upstream (file system providers, settings, themes, notification channels).
+        // A failure here must never stop the launcher, so it is only logged.
+        try {
+            OpenManagerInit.init(this)
+        } catch (e: Throwable) {
+            AppLog.e("App", "OpenManager init failed", e)
+        }
     }
 
     /** true in the J2ME game process (process name == package name + ":midlet"). */
     private fun isMidletProcess(): Boolean = currentProcessName() == "$packageName:midlet"
+
+    /** true in a Shizuku user-service process (process name == package name + ":shizuku"). */
+    private fun isShizukuProcess(): Boolean = currentProcessName() == "$packageName:shizuku"
 
     /** true in the MAME process (process name == package name + ":mame"; every activity of :mame has android:process=":mame"). */
     private fun isMameProcess(): Boolean = currentProcessName() == "$packageName:mame"

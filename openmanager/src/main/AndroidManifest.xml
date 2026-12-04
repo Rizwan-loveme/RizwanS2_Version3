@@ -1,0 +1,514 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  OpenManager (:openmanager) library manifest, based on upstream app/src/main/AndroidManifest.xml (uamo11/OpenManager, GPL-3.0). Changes:
+   - no <application> attributes except requestRawExternalStorageAccess (name, icon, label, theme, networkSecurityConfig ... belong to :app).
+   - no LAUNCHER / VIEW / SEND / GET_CONTENT / document / settings intent filters and no static shortcuts: OpenManager is opened from the Start menu, the Home
+     screen and rizwans2://openmanager (same as :amaze). Those activities are exported="false".
+   - not declared: AppProvider (OpenManagerInit does its job from App.onCreate), the Firebase "remove" entry, UpdateCleanupReceiver (self-updater is off).
+   - CrashReportActivity has no own process. WRITE_EXTERNAL_STORAGE and uses-sdk are :app's.
+   - FileListActivity has the theme on itself. Authorities use the host package.
+-->
+<manifest
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.hardware.wifi" android:required="false" />
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission
+        android:name="android.permission.FOREGROUND_SERVICE"
+        tools:ignore="ForegroundServicesPolicy" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission
+        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="AllFilesAccessPolicy,ScopedStorage" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission
+        android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="PackageVisibilityPolicy,QueryAllPackagesPermission" />
+    <uses-permission
+        android:name="android.permission.REQUEST_INSTALL_PACKAGES"
+        tools:ignore="RequestInstallPackagesPolicy" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="com.android.launcher.permission.INSTALL_SHORTCUT" />
+
+    <uses-feature
+        android:name="android.hardware.usb.host"
+        android:required="false" />
+
+    <application
+        android:requestRawExternalStorageAccess="true"
+        tools:ignore="UnusedAttribute">
+
+        <activity
+            android:name="me.zhanghai.android.files.filelist.FileListActivity"
+            android:label="OpenManager"
+            android:theme="@style/Theme.MaterialFiles"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize"
+            android:exported="false"
+            android:visibleToInstantApps="true"
+            tools:ignore="UnusedAttribute">
+        </activity>
+
+        <activity
+            android:name="me.zhanghai.android.files.filelist.SmartOpenActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:icon="@mipmap/launcher_icon"
+            android:label="OpenManager"
+            android:theme="@style/Theme.MaterialFiles.Translucent">
+        </activity>
+
+        <activity
+            android:name="me.zhanghai.android.files.filelist.OpenFileActivity"
+            android:documentLaunchMode="always"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:theme="@style/Theme.MaterialFiles.Translucent">
+            <intent-filter>
+                <action android:name="me.zhanghai.android.files.intent.action.OPEN_FILE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name="me.zhanghai.android.files.filelist.EditFileActivity"
+            android:autoRemoveFromRecents="true"
+            android:icon="@drawable/edit_icon"
+            android:label="@string/file_edit_title"
+            android:theme="@style/Theme.MaterialFiles.Translucent" />
+
+        <activity
+            android:name="me.zhanghai.android.files.filelist.OpenFileAsDialogActivity"
+            android:autoRemoveFromRecents="true"
+            android:icon="@drawable/open_as_icon"
+            android:label="@string/file_open_as_title"
+            android:theme="@style/Theme.MaterialFiles.Translucent" />
+
+        <activity
+            android:name="me.zhanghai.android.files.storage.AddStorageDialogActivity"
+            android:exported="false"
+            android:label="@string/storage_add_storage_title"
+            android:theme="@style/Theme.MaterialFiles.Translucent" />
+
+        <activity
+            android:name="me.zhanghai.android.files.storage.EditDeviceStorageDialogActivity"
+            android:label="@string/storage_edit_device_storage_title"
+            android:theme="@style/Theme.MaterialFiles.Translucent" />
+
+        <activity
+            android:name="me.zhanghai.android.files.storage.AddExternalStorageShortcutActivity"
+            android:label="@string/storage_add_external_storage_shortcut_title"
+            android:theme="@style/Theme.MaterialFiles.Translucent" />
+
+        <activity
+            android:name="me.zhanghai.android.files.storage.EditExternalStorageShortcutDialogActivity"
+            android:label="@string/storage_edit_external_storage_shortcut_title"
+            android:theme="@style/Theme.MaterialFiles.Translucent" />
+
+        <activity
+            android:name="me.zhanghai.android.files.storage.AddDocumentTreeActivity"
+            android:label="@string/storage_add_document_tree_title"
+            android:theme="@style/Theme.MaterialFiles.Translucent" />
+
+        <activity
+            android:name="me.zhanghai.android.files.storage.EditDocumentTreeDialogActivity"
+            android:label="@string/storage_edit_document_tree_title"
+            android:theme="@style/Theme.MaterialFiles.Translucent" />
+
+        <activity
+            android:name="me.zhanghai.android.files.storage.EditFtpServerActivity"
+            android:label="@string/storage_edit_ftp_server_title_edit"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
+            android:name="me.zhanghai.android.files.storage.EditSftpServerActivity"
+            android:label="@string/storage_edit_sftp_server_title_edit"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
+            android:name="me.zhanghai.android.files.storage.AddLanSmbServerActivity"
+            android:label="@string/storage_add_lan_smb_server_title"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
+            android:name="me.zhanghai.android.files.storage.EditSmbServerActivity"
+            android:label="@string/storage_edit_smb_server_title_edit"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
+            android:name="me.zhanghai.android.files.storage.EditWebDavServerActivity"
+            android:label="@string/storage_edit_webdav_server_title_edit"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
+            android:name="me.zhanghai.android.files.navigation.EditBookmarkDirectoryDialogActivity"
+            android:label="@string/navigation_edit_bookmark_directory_title"
+            android:theme="@style/Theme.MaterialFiles.Translucent" />
+
+        <activity
+            android:name="me.zhanghai.android.files.navigation.RenameNavigationItemActivity"
+            android:exported="false"
+            android:label="@string/om_navigation_rename_title"
+            android:theme="@style/Theme.MaterialFiles.Translucent" />
+
+        <activity
+            android:name="me.zhanghai.android.files.ftpserver.FtpServerActivity"
+            android:exported="false"
+            android:label="@string/ftp_server_title"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.MaterialFiles">
+            <intent-filter>
+                <action android:name="me.zhanghai.android.files.intent.action.MANAGE_FTP_SERVER" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <receiver
+            android:name="me.zhanghai.android.files.terminal.tracer.GuardPrompter$AnswerReceiver"
+            android:exported="false" />
+
+        <activity
+            android:name="me.zhanghai.android.files.terminal.remote.ConnectionsActivity"
+            android:exported="false"
+            android:label="@string/om_connections_title"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
+            android:name="me.zhanghai.android.files.terminal.remote.RemoteProfileEditActivity"
+            android:exported="false"
+            android:label="@string/om_remote_profile_add"
+            android:theme="@style/Theme.MaterialFiles"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name="me.zhanghai.android.files.terminal.TerminalActivity"
+            android:exported="false"
+            android:label="@string/terminal_title"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.MaterialFiles"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name="me.zhanghai.android.files.settings.SettingsActivity"
+            android:exported="false"
+            android:label="@string/settings_title"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.MaterialFiles">
+        </activity>
+
+        <activity
+            android:name="me.zhanghai.android.files.storage.StorageListActivity"
+            android:label="@string/storage_list_title"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
+            android:name="me.zhanghai.android.files.settings.StandardDirectoryListActivity"
+            android:label="@string/settings_standard_directory_list_title"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
+            android:name="me.zhanghai.android.files.settings.BookmarkDirectoryListActivity"
+            android:label="@string/settings_bookmark_directory_list_title"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
+            android:name="me.zhanghai.android.files.appmanager.InstalledAppsActivity"
+            android:exported="false"
+            android:label="@string/navigation_installed_apps"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
+            android:name="me.zhanghai.android.files.appmanager.detections.DetectionsActivity"
+            android:exported="false"
+            android:label="@string/om_det_title"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
+            android:name="me.zhanghai.android.files.appmanager.running.RunningAppsActivity"
+            android:exported="false"
+            android:label="@string/navigation_running_apps"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
+            android:name="me.zhanghai.android.files.viewer.dex.DexEditorActivity"
+            android:exported="false"
+            android:label="@string/dex_editor_plus_title"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
+            android:name="me.zhanghai.android.files.viewer.dex.DexClassEditorActivity"
+            android:exported="false"
+            android:label="@string/dex_class_editor_title"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
+            android:name="me.zhanghai.android.files.viewer.hex.HexEditorActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:exported="false"
+            android:label="@string/open_as_hex_title"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
+            android:name="me.zhanghai.android.files.viewer.arsc.ArscEditorActivity"
+            android:exported="false"
+            android:label="@string/arsc_editor_title"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
+            android:name="me.zhanghai.android.files.about.AboutActivity"
+            android:exported="false"
+            android:label="@string/about_title"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
+            android:name="me.zhanghai.android.files.fileaction.ArchivePasswordDialogActivity"
+            android:autoRemoveFromRecents="true"
+            android:theme="@style/Theme.MaterialFiles.Translucent" />
+
+        <activity
+            android:name="me.zhanghai.android.files.filejob.FileJobErrorDialogActivity"
+            android:autoRemoveFromRecents="true"
+            android:theme="@style/Theme.MaterialFiles.Translucent" />
+
+        <activity
+            android:name="me.zhanghai.android.files.filejob.FileJobConflictDialogActivity"
+            android:autoRemoveFromRecents="true"
+            android:theme="@style/Theme.MaterialFiles.Translucent" />
+
+        <activity
+            android:name="me.zhanghai.android.files.viewer.saveas.SaveAsActivity"
+            android:autoRemoveFromRecents="true"
+            android:exported="false"
+            android:label="@string/save_as_title"
+            android:theme="@style/Theme.MaterialFiles.Translucent">
+        </activity>
+
+        <activity
+            android:name="me.zhanghai.android.files.viewer.text.TextEditorActivity"
+            android:exported="false"
+            android:label="@string/text_editor_title"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
+            android:name="me.zhanghai.android.files.viewer.image.ImageViewerActivity"
+            android:exported="false"
+            android:label="@string/image_viewer_title"
+            android:theme="@style/Theme.MaterialFiles.Immersive" />
+
+        <activity
+            android:name="me.zhanghai.android.files.viewer.video.VideoPlayerActivity"
+            android:exported="false"
+            android:label="Reproductor de video"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:theme="@style/Theme.MaterialFiles.Immersive" />
+
+        <service
+            android:name="me.zhanghai.android.files.update.UpdateDownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <service
+            android:name="me.zhanghai.android.files.viewer.audio.MusicService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </service>
+
+        <activity
+            android:name="me.zhanghai.android.files.viewer.audio.AudioPlayerActivity"
+            android:exported="false"
+            android:label="Reproductor de audio"
+            android:theme="@style/Theme.MaterialFiles.Translucent" />
+
+        <activity
+            android:name="me.zhanghai.android.files.webaccess.WebAccessActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
+            android:name="me.zhanghai.android.files.filelist.FileCompareActivity"
+            android:exported="false"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
+            android:name="me.zhanghai.android.files.viewer.sqlite.SqliteViewerActivity"
+            android:exported="false"
+            android:label="Visor SQLite"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
+            android:name="me.zhanghai.android.files.viewer.pdf.PdfViewerActivity"
+            android:exported="false"
+            android:label="@string/pdf_viewer_title"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:theme="@style/Theme.MaterialFiles.Immersive" />
+
+        <activity
+            android:name="me.zhanghai.android.files.usb.UsbToolsActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:exported="false"
+            android:label="@string/om_usb_title"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
+            android:name="me.zhanghai.android.files.viewer.html.HtmlViewerActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:exported="false"
+            android:label="@string/om_html_viewer_title"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
+            android:name="me.zhanghai.android.files.viewer.docx.DocxViewerActivity"
+            android:exported="false"
+            android:label="@string/docx_viewer_title"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:theme="@style/Theme.MaterialFiles.Immersive" />
+
+        <service
+            android:name="me.zhanghai.android.files.filejob.FileJobService"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="This is a generic file manager app supporting both local and network storages, and background file operations with large files or a large amount of files, potentially over a slow network connection, can easily exceed the six-hour limit of dataSync, so that this service has to use specialUse to maintain the user expected behavior of completing the requested file operations in all cases." />
+        </service>
+
+        <service
+            android:name="me.zhanghai.android.files.ftpserver.FtpServerService"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="This is a generic file manager app offering a FTP server functionality that allows serving files from local or network storages to the local network, and users expect it to keep serving in the background for days or even weeks once they start it and until they manually end it, so that this service has to use specialUse to maintain the user expected behavior of keeping serving the files until manually ended." />
+        </service>
+
+        <service
+            android:name="me.zhanghai.android.files.webaccess.WebAccessService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Browser access to this phone's files from a computer on the same network, started and stopped explicitly by the user, who expects it to keep serving while the app is in the background until stopped." />
+        </service>
+
+        <service
+            android:name="me.zhanghai.android.files.filelist.ApktoolExecutionService"
+            android:foregroundServiceType="specialUse"
+            android:exported="false">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="APK decompilation and recompilation are intensive long-running operations that extract or package large application binaries and must continue running seamlessly in the background with user control." />
+        </service>
+
+        <service
+            android:name="me.zhanghai.android.files.terminal.ScriptExecutionService"
+            android:foregroundServiceType="specialUse"
+            android:exported="false">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Script and shell execution processes may run long compilation, backup, or diagnostic tasks in the background with persistent status notifications and termination controls." />
+        </service>
+
+        <service
+            android:name="me.zhanghai.android.files.ftpserver.FtpServerTileService"
+            android:exported="true"
+            android:icon="@drawable/shared_directory_icon_white_24dp"
+            android:label="@string/ftp_server_title"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            tools:ignore="NewApi">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true" />
+        </service>
+
+        <service
+            android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"
+            android:enabled="false"
+            android:exported="false">
+            <meta-data
+                android:name="autoStoreLocales"
+                android:value="true" />
+        </service>
+
+        <provider
+            android:name="me.zhanghai.android.files.provider.saf.StorageDocumentsProvider"
+            android:authorities="${applicationId}.documents"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
+
+        <provider
+            android:name="me.zhanghai.android.files.file.FileProvider"
+            android:authorities="@string/file_provider_authority"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:enabled="true"
+            android:exported="true"
+            android:multiprocess="false"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
+        <receiver
+            android:name="me.zhanghai.android.files.filejob.FileJobReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name="me.zhanghai.android.files.ftpserver.FtpServerReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name="me.zhanghai.android.files.filelist.SplitApkInstallReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name="me.zhanghai.android.files.appmanager.running.BackgroundControl$BootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <activity
+            android:name="me.zhanghai.android.files.app.CrashReportActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.MaterialFiles" />
+    </application>
+</manifest>
