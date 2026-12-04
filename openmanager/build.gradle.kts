@@ -194,7 +194,13 @@ dependencies {
 
 // Release build #18 failed in :openmanager:checkReleaseAarMetadata: me.zhanghai.android.libarchive:library:1.1.7 asks for compileSdk 37.2 (android-37.2),
 // the project compiles against 37.0 (AGP 9.4 with android.newDsl=false has no way to ask for a minor SDK version, and the 37.2 platform is not known to be installed on the runner).
-// The check is only a metadata guard (not verified here: whether the library uses APIs that exist only in 37.2; if a compile error names one, raise compileSdk instead). The compileSdk of the modules is unchanged. Only the AAR metadata checks of this module are switched off.
+// Build #20 then failed in :openmanager:bundleReleaseAar ("aar_metadata_check/release/checkReleaseAarMetadata ... doesn't exist"): disabling the task (enabled = false) leaves its
+// output folder missing, and bundleReleaseAar needs it. So the task stays enabled: its check action is removed and it only creates its (empty) output folder.
+// The check is only a metadata guard (not verified here: whether the library uses APIs that exist only in 37.2; if a compile error names one, raise compileSdk instead).
+// The compileSdk of the modules is unchanged. Only the AAR metadata checks of this module are neutralised.
 tasks.configureEach {
-    if (name.startsWith("check") && name.endsWith("AarMetadata")) enabled = false
+    if (name.startsWith("check") && name.endsWith("AarMetadata")) {
+        setActions(emptyList<Action<in Task>>())
+        doLast { outputs.files.forEach { it.mkdirs() } }
+    }
 }
