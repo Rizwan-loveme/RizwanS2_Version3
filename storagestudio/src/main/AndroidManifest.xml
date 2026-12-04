@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Storage Studio (:storagestudio) library manifest. Based on upstream app/src/main/AndroidManifest.xml (sromku/android-storage, Apache-2.0), changes:
+   - no <application> level attributes (name, icon, roundIcon, label, theme, allowBackup, dataExtractionRules, largeHeap, requestLegacyExternalStorage,
+     usesCleartextTraffic, supportsRtl): they belong to :app (which already has largeHeap, usesCleartextTraffic and requestLegacyExternalStorage).
+     Upstream's StorageApp (Koin, PrivilegeManager, AppEventLog, Coil loader) is not the Application here; its start-up is wired in step 3.
+     label and theme are on MainActivity instead.
+   - MainActivity has no MAIN / LAUNCHER filter: :app stays the only HOME / launcher activity. Start menu, Home icon and rizwans2://storagestudio come in step 5.
+     The Dropbox OAuth redirect (snatikstorage://dropbox-auth) is kept.
+   - FileProvider: own subclass com.snatik.storage.app.StorageStudioFileProvider, authority ${applicationId}.storagestudio.provider (upstream: ${applicationId}.provider,
+     which :seal already uses), paths @xml/ss_provider_paths (upstream's provider_paths.xml, renamed by tools/prepare-upstream.py, which also patches Intents.kt
+     to the new authority).
+   - resources: every upstream resource carries the ss_ prefix (prepare-upstream.py), so @string/ss_notif_title, @xml/ss_provider_paths; the style Theme.Storage keeps its name.
+   - everything else (permissions, services, receivers, the Shizuku provider) is upstream's, unchanged.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- Android 16+ Local Network Protections: required so the embedded FTP receiver can talk to a
+         camera on the same Wi-Fi (LAN traffic is blocked without it). Runtime-granted on API 36+. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission
+        android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
+    <uses-permission
+        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29" />
+
+    <!-- Provider watch: read permissions self-granted via Shizuku so the observers on these
+         restricted providers actually deliver changes. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+
+    <application>
+
+        <activity
+            android:name=".MainActivity"
+            android:label="Storage Studio"
+            android:theme="@style/Theme.Storage"
+            android:launchMode="singleTop"
+            android:exported="true">
+            <!-- OAuth redirect for the cloud browser (Dropbox PKCE). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="snatikstorage" android:host="dropbox-auth" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name=".feature.capture.RecordingService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection|specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Developer tooling: records logcat, broadcasts and file changes on request" />
+        </service>
+
+        <service
+            android:name=".feature.intents.IntentMonitorService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Developer tooling: monitors activity intents from the system log" />
+        </service>
+
+        <service
+            android:name=".feature.intents.BroadcastMonitorService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Developer tooling: receives subscribed system broadcasts in the background" />
+        </service>
+
+        <service
+            android:name=".feature.dashboard.AppOpsRecorderService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Developer tooling: records the app-op access timeline from the system in the background" />
+        </service>
+
+        <service
+            android:name=".feature.camera.CameraSyncService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Receives photos the user's own camera pushes over Wi-Fi (FTP) into the gallery" />
+        </service>
+
+        <service
+            android:name=".feature.monitor.ProviderRecorderService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Developer tooling: records content-provider change notifications in the background" />
+        </service>
+
+        <service
+            android:name=".feature.timemachine.TelemetryRecorderService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Developer tooling: records device and per-app storage over time in the background" />
+        </service>
+
+        <receiver
+            android:name=".feature.timemachine.TelemetryBootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <service
+            android:name=".feature.transfer.ServerService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Developer tooling: keeps the local file-transfer and Agent API server reachable while the app is backgrounded" />
+        </service>
+
+        <receiver
+            android:name=".feature.history.PackageEventReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.PACKAGE_ADDED" />
+                <action android:name="android.intent.action.PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.PACKAGE_FULLY_REMOVED" />
+                <data android:scheme="package" />
+            </intent-filter>
+        </receiver>
+
+        <service
+            android:name=".feature.monitor.NotificationMonitorService"
+            android:exported="false"
+            android:label="@string/ss_notif_title"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:enabled="true"
+            android:exported="true"
+            android:multiprocess="false"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
+        <provider
+            android:name=".StorageStudioFileProvider"
+            android:authorities="${applicationId}.storagestudio.provider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/ss_provider_paths" />
+        </provider>
+    </application>
+
+</manifest>

@@ -18,3 +18,5 @@ mame/core/
 **/tools/__pycache__/
 # Amaze File Manager sources are fetched at build time (amaze/tools/fetch-upstream.sh)
 amaze/upstream/
+# Storage Studio (android-storage) sources are fetched at build time (storagestudio/tools/fetch-upstream.sh)
+storagestudio/upstream/

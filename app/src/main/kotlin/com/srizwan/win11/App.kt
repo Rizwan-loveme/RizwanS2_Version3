@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Build
 import android.util.Log
 import com.junkfood.seal.SealInit
+import com.snatik.storage.app.StorageStudioInit
 import com.srizwan.win11.parallel.DaemonSetting
 import com.srizwan.win11.parallel.InstallInBoxSetting
 import top.niunaijun.blackbox.BlackBoxCore
@@ -83,6 +84,13 @@ class App : com.amaze.filemanager.application.AppConfig() {
             SealInit.init(this) { AppLog.e("Seal", "yt-dlp engine init failed", it) }
         } catch (e: Throwable) {
             AppLog.e("App", "Seal init failed", e)
+        }
+        // Storage Studio (:storagestudio, step 3): Koin module, Coil 3 image loader, privilege manager, app-event log. Must come AFTER SealInit (SealInit starts Koin only if nobody has).
+        // API 28+ only (the call returns at once below that). A failure here must never stop the launcher, so it is only logged.
+        try {
+            StorageStudioInit.init(this)
+        } catch (e: Throwable) {
+            AppLog.e("App", "Storage Studio init failed", e)
         }
     }
 

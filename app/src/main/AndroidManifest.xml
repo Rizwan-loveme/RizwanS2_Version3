@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- :storagestudio (Storage Studio) has minSdk 28 like upstream, :app has 26. The app part only starts on API 28+ (StorageStudioInit.isSupported). -->
+    <uses-sdk tools:overrideLibrary="com.snatik.storage.app" />
+
     <!-- ───────────── PERMISSIONS ───────────── -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />

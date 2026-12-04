@@ -109,6 +109,10 @@ class AppRepository(private val ctx: Context) {
         private const val BUILTIN_CLS_AMAZE = "builtin.amaze"
         private const val BUILTIN_CLS_MAME = "builtin.mame"
         private const val BUILTIN_CLS_SEAL = "builtin.seal"
+        private const val BUILTIN_CLS_STUDIO = "builtin.storagestudio"
+        /** Three stacked drives (Material "storage", even-odd fill for the hollow slots): the built-in Storage Studio app (:storagestudio module, package com.snatik.storage.app). */
+        private const val STUDIO_PATH =
+            "M2,20h20v-4H2v4zM4,17h2v2H4v-2zM2,4v4h20V4H2zM6,7H4V5h2v2zM2,14h20v-4H2v4zM4,11h2v2H4v-2z"
         /** Cloud with a down arrow (Material "cloud_download"): the built-in Downloader app (:seal module = Seal, package com.junkfood.seal; shown as "Downloader"). */
         private const val SEAL_PATH =
             "M19.35,10.04C18.67,6.59 15.64,4 12,4 9.11,4 6.6,5.64 5.35,8.04 2.34,8.36 0,10.91 0,14c0,3.31 2.69,6 6,6h13c2.76,0 5,-2.24 5,-5 0,-2.64 -2.05,-4.78 -4.65,-4.96zM17,13l-5,5 -5,-5h3V9h4v4h3z"
@@ -315,6 +319,15 @@ class AppRepository(private val ctx: Context) {
                 "MAME", ctx.packageName, BUILTIN_CLS_MAME,
                 BuiltInIconDrawable(MAME_PATH, Color.parseColor("#F25F5C"), evenOdd = true),
                 section = "mame"
+            )
+        ) else emptyList()
+    ) + (
+        // Built-in Storage Studio app (:storagestudio module, com.snatik.storage.app.MainActivity), vector icon only. Needs Android 9 (API 28): no entry on older phones.
+        if (isStorageStudioSupported()) listOf(
+            AppEntry(
+                STUDIO_NAME, ctx.packageName, BUILTIN_CLS_STUDIO,
+                BuiltInIconDrawable(STUDIO_PATH, Color.parseColor("#9B7BFF"), evenOdd = true),
+                section = "storagestudio"
             )
         ) else emptyList()
     )

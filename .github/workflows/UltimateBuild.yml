@@ -234,7 +234,7 @@ jobs:
 
       # The engine has native code (ndkBuild) and needs this exact NDK.
       # compileSdk/targetSdk 37 may not be preinstalled on the runner's image,
-      # and AGP 8.13.2 with Gradle 8.14.3 (needed by the BlackBox engine) run with API 37. Install the API 37
+      # and AGP 9.4.0 with Gradle 9.7.1 (Storage Studio needs them) run with API 37. Install the API 37
       # platform and matching Build Tools explicitly on the GitHub runner.
       # FIX: Android 17 (API 37)-এর SDK প্যাকেজের নাম `platforms;android-37.0`
       # (শুধু `android-37` নয়) — তাই আগের নামে sdkmanager "Failed to find package"
@@ -280,6 +280,22 @@ jobs:
           bash amaze/tools/fetch-upstream.sh
           echo "Amaze: $(cat amaze/UPSTREAM_VERSION)"; du -sh amaze/upstream
 
+      # Storage Studio (sromku/android-storage): the sources are not in the repo, they are fetched at the commit pinned in storagestudio/UPSTREAM_VERSION
+      # (storagestudio/tools/fetch-upstream.sh + prepare-upstream.py, needs git and python3). settings.gradle.kts runs the same script before any project is configured,
+      # so this step only saves time (cache) and shows fetch errors early. The cache key includes the pin and the script.
+      - name: Cache Storage Studio source
+        id: storagestudio_src
+        uses: actions/cache@v4
+        with:
+          path: storagestudio/upstream
+          key: storagestudio-upstream-${{ hashFiles('storagestudio/UPSTREAM_VERSION', 'storagestudio/tools/fetch-upstream.sh', 'storagestudio/tools/prepare-upstream.py') }}
+
+      - name: Fetch Storage Studio source
+        run: |
+          set -e
+          bash storagestudio/tools/fetch-upstream.sh
+          echo "Storage Studio: $(cat storagestudio/UPSTREAM_VERSION)"; du -sh storagestudio/upstream
+
       # MAME (:mame module): the MAME core libMAME4droid.so (367 MB, taken out of the official v1.41.2 release APK) and res/raw/files.zip (64 MB)
       # are not in the repo. mame/tools/fetch-upstream.sh downloads them (curl with retries) and checks every SHA-256 against mame/UPSTREAM_SHA256;
       # a wrong hash or a wrong MameLaunch.UPSTREAM_VERSION stops the run here, early. The Gradle task fetchMameCore runs the same script before
@@ -319,8 +335,8 @@ jobs:
       - name: Make gradlew executable
         run: |
           if [ ! -f ./gradlew ]; then
-            echo "::warning::gradlew not found - generating wrapper (Gradle 8.14.3)"
-            gradle wrapper --gradle-version 8.14.3 --no-validate-url
+            echo "::warning::gradlew not found - generating wrapper (Gradle 9.7.1)"
+            gradle wrapper --gradle-version 9.7.1 --no-validate-url
           fi
           chmod +x ./gradlew
 

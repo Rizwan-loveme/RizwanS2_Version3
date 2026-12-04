@@ -39,6 +39,27 @@ run {
     }
 }
 
+// Storage Studio (sromku/android-storage, Apache-2.0) as a built-in app: the upstream sources are fetched HERE, before any project is configured,
+// at the commit pinned in storagestudio/UPSTREAM_VERSION (same idea as the Amaze block above). Quick no-op when storagestudio/upstream is already present
+// for that pin. Needs bash + git + python3 (Linux / macOS / CI).
+// Offline / own copy: STORAGESTUDIO_SKIP_FETCH=1.
+run {
+    val studioDir = File(settingsDir, "storagestudio")
+    val fetchScript = File(studioDir, "tools/fetch-upstream.sh")
+    if (fetchScript.isFile) {
+        try {
+            val proc = ProcessBuilder("bash", fetchScript.absolutePath).directory(studioDir).inheritIO().start()
+            if (proc.waitFor() != 0) {
+                throw GradleException("storagestudio/tools/fetch-upstream.sh failed (see the lines above). Needs bash, git, python3 and access to github.com.")
+            }
+        } catch (e: java.io.IOException) {
+            if (!File(studioDir, "upstream/.prepared").isFile) {
+                throw GradleException("Cannot run bash to fetch Storage Studio (storagestudio/tools/fetch-upstream.sh): ${e.message}")
+            }
+        }
+    }
+}
+
 rootProject.name = "Win11"
 include(":app")
 // BlackBox engine (parallel apps / "Open in black box"): see NOTICE-BlackBox.md
@@ -90,3 +111,8 @@ include(":tui")
 // One module for upstream's :app + :file_operations + :portscanner + :commons_compress_7z. Resources clashing with other modules are renamed "amz_".
 // Used by the Start menu, the Home screen and the rizwans2://amaze deep link (App.kt now extends Amaze's AppConfig, see amaze/README.md).
 include(":amaze")
+// Storage Studio (sromku/android-storage, Apache-2.0) as the built-in "Storage Studio" app, package com.snatik.storage.app (upstream package kept: the sources import its R / BuildConfig).
+// Upstream: https://github.com/sromku/android-storage, pinned in storagestudio/UPSTREAM_VERSION (commit), see NOTICE-StorageStudio.md and storagestudio/README.md.
+// The sources are NOT in the project zip: storagestudio/tools/fetch-upstream.sh (run from the block above) fetches them into storagestudio/upstream/ and storagestudio/tools/prepare-upstream.py patches them.
+// One module for upstream's :storage + :core:{fs,shell,apps,data,intents,capture,net} + :app. Built step by step, see storagestudio/README.md.
+include(":storagestudio")

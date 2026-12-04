@@ -1,6 +1,6 @@
 plugins {
     id("com.android.application")
-    // AGP 8.13.2 (needed by the BlackBox engine): Kotlin is NOT built in, so the plugin is applied.
+    // AGP 9.4.0 with android.builtInKotlin=false (gradle.properties): Kotlin is NOT built in, so the plugin is applied.
     // (With AGP 9 this line must be removed again.)
     id("org.jetbrains.kotlin.android")
 }
@@ -61,6 +61,8 @@ android {
                 "META-INF/DEPENDENCIES.txt", "META-INF/DEPENDENCIES",
                 "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
             )
+            // :storagestudio (Ktor, jadx, kotlinx.coroutines): duplicate metadata files of its libraries
+            excludes += setOf("META-INF/INDEX.LIST", "META-INF/io.netty.versions.properties", "DebugProbesKt.bin")
         }
     }
 
@@ -108,6 +110,9 @@ dependencies {
     implementation(project(":mame"))
     // Seal: built-in video / audio downloader (yt-dlp), package com.junkfood.seal. Part 3: the module is wired in; start-up code (part 4), manifest (part 5) and the Start menu / Home / deep-link hooks (part 6) follow, see seal/README.md
     implementation(project(":seal"))
+    // Storage Studio (android-storage): built-in file / storage app, package com.snatik.storage.app. Sources are fetched at build time (storagestudio/tools/fetch-upstream.sh).
+    // Step 2: the module is wired in; start-up code, resources, native LibRaw and the Start menu / Home / deep-link hooks follow, see storagestudio/README.md
+    implementation(project(":storagestudio"))
     // TUI-ConsoleLauncher: Linux terminal launcher theme (package ohi.andre.consolelauncher, MIT). Step 2: the module is wired in (empty); sources, resources, manifest, terminal screen, theme switch follow, see README.md ("Two launcher themes")
     implementation(project(":tui"))
     implementation("androidx.core:core-ktx:1.12.0")
