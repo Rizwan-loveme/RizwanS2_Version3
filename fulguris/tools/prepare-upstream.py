@@ -12,7 +12,9 @@ Each text patch asserts how often its anchor is found, so a changed upstream fai
   4. Mezzanine  : the build plugin is replaced: the 11 bundled html / js files become Java resources.
   5. OkHttp     : the vendored PublicSuffix class moves to fulguris.publicsuffix; no OkHttp 4 internals (the project has OkHttp 5).
   6. LocaleList : generated here (upstream: a Gradle task).
-  7. Resources  : names that exist in another Win11 module are renamed with the prefix "fg_".
+  7. jsoup      : the project has jsoup 1.17.2 (upstream 1.13.1), whose nullness annotations Kotlin enforces. "!!" / safe types where upstream relied on
+                  platform types: a missing element fails at the same place as before.
+  8. Resources  : names that exist in another Win11 module are renamed with the prefix "fg_".
 """
 import os
 import re
@@ -252,7 +254,17 @@ write(os.path.join(PKG, "locale", "LocaleList.java"),
       + ", ".join('"%s"' % x for x in langs) + " }));\n}\n")
 print("  generated: LocaleList (%d locales)" % len(langs))
 
-# ---------------------------------------------------------------- 7. resource name clashes
+# ---------------------------------------------------------------- 7. jsoup 1.17.2 nullness (release build #23)
+J = "html/jsoup/JsoupExtensions.kt"
+patch(J, "getElementsByTag(tag).first().also(build)", "getElementsByTag(tag).first()!!.also(build)", "jsoup: Element.tag")
+patch(J, "return getElementById(string).also(build)", "return getElementById(string)!!.also(build)", "jsoup: Element.id with build")
+patch(J, "return getElementById(string)\n", "return getElementById(string)!!\n", "jsoup: Element.id")
+patch("bookmark/NetscapeBookmarkFormatImporter.kt", "immediateChild.nextElementSibling()\n", "immediateChild.nextElementSibling()!!\n",
+      "jsoup: bookmark importer sibling")
+# inside upstream's try block: a null page ends in the same error message as before
+patch("activity/ReadingActivity.kt", "val doc = Jsoup.parse(html)\n", "val doc = Jsoup.parse(html!!)\n", "jsoup: ReadingActivity")
+
+# ---------------------------------------------------------------- 8. resource name clashes
 # attr / styleable / id stay: equal attr declarations of two libraries are merged by the resource merger.
 REF_TYPE = {"string": "string", "color": "color", "dimen": "dimen", "bool": "bool", "integer": "integer",
             "string-array": "array", "integer-array": "array", "array": "array", "plurals": "plurals", "style": "style"}
