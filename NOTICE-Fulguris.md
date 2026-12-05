@@ -23,6 +23,7 @@ Licenses:
 All applied by `fulguris/tools/prepare-upstream.py`:
 - Fixed flavor slions + full + fdroid (Firebase-free stubs from the "agent" flavor); flavor resources merged into main.
 - `App.kt`, `di/DiExtensions.kt`, new `di/AppInjector.kt`: `fulguris.App` is no longer the Application; it wraps the launcher's. Own WebView data folders.
+- `di/EntryPoint.kt`: two `var` properties are `val` (required by Dagger 2.60).
 - `ActivityAliasManager.kt` switched off; no launcher shortcuts.
 - Own preference files, database names (`fulguris_` prefix) and FileProvider; "clear cache" does not delete the app's shared cache folder.
 - Mezzanine plugin replaced by Java resources.

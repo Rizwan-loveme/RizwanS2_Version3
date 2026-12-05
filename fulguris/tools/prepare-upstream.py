@@ -135,6 +135,10 @@ write(os.path.join(PKG, "di", "AppInjector.kt"),
 patch("di/DiExtensions.kt", "(applicationContext as App)", "fulguris.app", "DiExtensions: no cast of the Application", count=6)
 patch("di/DiExtensions.kt", "import fulguris.App\n", "", "DiExtensions: unused import")
 
+# Dagger 2.60 refuses "var" properties in an entry point (release build #24); upstream never assigns these two
+for name, cls in (("tabsManager", "TabsManager"), ("clipboardManager", "ClipboardManager")):
+    patch("di/EntryPoint.kt", "    var %s: %s\n" % (name, cls), "    val %s: %s\n" % (name, cls), "HiltEntryPoint: val " + name)
+
 p = os.path.join(PKG, "utils", "ActivityAliasManager.kt")
 patch("utils/ActivityAliasManager.kt", '        Timber.d("updateEnabledActivity: $action")\n',
       '        Timber.d("updateEnabledActivity: $action")\n        if (BUILT_IN) return // Win11: the aliases are not declared\n',
