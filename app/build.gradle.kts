@@ -3,6 +3,9 @@ plugins {
     // AGP 9.4.0 with android.builtInKotlin=false (gradle.properties): Kotlin is NOT built in, so the plugin is applied.
     // (With AGP 9 this line must be removed again.)
     id("org.jetbrains.kotlin.android")
+    // :fulguris (built-in Fulguris browser): Hilt needs the Application (App.kt, @HiltAndroidApp) to be processed here, with kapt
+    id("kotlin-kapt")
+    id("com.google.dagger.hilt.android")
 }
 
 android {
@@ -80,6 +83,8 @@ android {
     buildFeatures { 
         compose = false 
         viewBinding = true
+        // :fulguris' layouts use data binding: an app that contains such a library must switch it on too
+        dataBinding = true
     }
 }
 
@@ -87,6 +92,10 @@ kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
     }
+}
+
+kapt {
+    correctErrorTypes = true
 }
 
 dependencies {
@@ -117,6 +126,10 @@ dependencies {
     implementation(project(":storagestudio"))
     // OpenManager: built-in dual-pane file manager + APK / DEX tools, package me.zhanghai.android.files. Sources are fetched at build time (openmanager/tools/fetch-upstream.sh).
     implementation(project(":openmanager"))
+    // Fulguris: built-in web browser, package fulguris. Sources are fetched at build time (fulguris/tools/fetch-upstream.sh).
+    implementation(project(":fulguris"))
+    implementation("com.google.dagger:hilt-android:2.60.1")
+    kapt("com.google.dagger:hilt-compiler:2.60.1")
     // :openmanager (smbj and friends): one BouncyCastle in the APK
     modules {
         module("org.bouncycastle:bcprov-jdk15on") { replacedBy("org.bouncycastle:bcprov-jdk18on") }

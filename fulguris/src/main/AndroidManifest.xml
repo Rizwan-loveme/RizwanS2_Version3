@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Fulguris (:fulguris) library manifest, based on upstream app/src/main/AndroidManifest.xml (Slion/Fulguris, CPAL-1.0 / MPL-2.0). Changes:
+   - no <application> attributes (name, icon, label, theme, networkSecurityConfig ... belong to :app).
+   - every component runs in ":fulguris", Stealth (incognito) in ":fulguris_incognito": own WebView data, own crash handling, no mix with the built-in Browser.
+   - no LAUNCHER / VIEW / SEND / search / settings intent filters, nothing exported: Fulguris is opened from the Start menu, the Home screen,
+     the terminal and rizwans2://fulguris. No default-browser aliases, no SelectBrowserActivity.
+   - own task (taskAffinity), so it does not join the launcher's task.
+   - own FileProvider class and authority.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="com.android.launcher.permission.INSTALL_SHORTCUT" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+        </intent>
+    </queries>
+
+    <application>
+
+        <activity
+            android:name="fulguris.activity.SplashActivity"
+            android:exported="false"
+            android:process=":fulguris"
+            android:taskAffinity="${applicationId}.fulguris"
+            android:resizeableActivity="true"
+            android:theme="@style/Theme.App.SplashScreen" />
+
+        <activity
+            android:name="fulguris.activity.MainActivity"
+            android:exported="false"
+            android:process=":fulguris"
+            android:taskAffinity="${applicationId}.fulguris"
+            android:label="Fulguris"
+            android:alwaysRetainTaskState="true"
+            android:clearTaskOnLaunch="false"
+            android:colorMode="wideColorGamut"
+            android:resizeableActivity="true"
+            android:supportsPictureInPicture="true"
+            android:configChanges="locale|orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard"
+            android:launchMode="singleTask"
+            android:theme="@style/Theme.App.DayNight"
+            android:windowSoftInputMode="stateHidden|adjustResize" />
+
+        <activity
+            android:name="fulguris.activity.IncognitoActivity"
+            android:exported="false"
+            android:process=":fulguris_incognito"
+            android:taskAffinity="${applicationId}.fulguris.incognito"
+            android:alwaysRetainTaskState="true"
+            android:colorMode="wideColorGamut"
+            android:resizeableActivity="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard"
+            android:launchMode="singleInstance"
+            android:parentActivityName="fulguris.activity.MainActivity"
+            android:theme="@style/Theme.App.DayNight"
+            android:windowSoftInputMode="stateHidden|adjustResize"
+            android:icon="@mipmap/ic_launcher_incognito"
+            android:roundIcon="@mipmap/ic_launcher_incognito_round" />
+
+        <activity
+            android:name="fulguris.activity.SelectOtherBrowserActivity"
+            android:exported="false"
+            android:process=":fulguris"
+            android:theme="@style/Theme.App.Transparent"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:launchMode="singleInstance" />
+
+        <activity
+            android:name="fulguris.activity.IntroActivity"
+            android:exported="false"
+            android:process=":fulguris"
+            android:taskAffinity="${applicationId}.fulguris"
+            android:theme="@style/Theme.App.Dark" />
+
+        <activity
+            android:name="fulguris.activity.SettingsActivity"
+            android:exported="false"
+            android:process=":fulguris"
+            android:taskAffinity="${applicationId}.fulguris"
+            android:colorMode="wideColorGamut"
+            android:resizeableActivity="true"
+            android:label="@string/settings"
+            android:parentActivityName="fulguris.activity.MainActivity"
+            android:theme="@style/Theme.App.DayNight" />
+
+        <activity
+            android:name="fulguris.activity.CodeEditorActivity"
+            android:exported="false"
+            android:process=":fulguris"
+            android:taskAffinity="${applicationId}.fulguris"
+            android:label="@string/pref_title_source_code"
+            android:parentActivityName="fulguris.activity.SettingsActivity"
+            android:theme="@style/Theme.App.DayNight" />
+
+        <activity
+            android:name="fulguris.activity.ReadingActivity"
+            android:exported="false"
+            android:process=":fulguris"
+            android:taskAffinity="${applicationId}.fulguris"
+            android:colorMode="wideColorGamut"
+            android:resizeableActivity="true"
+            android:label="@string/reading_mode"
+            android:theme="@style/Theme.App.DayNight" />
+
+        <provider
+            android:name="fulguris.FulgurisFileProvider"
+            android:authorities="${applicationId}.fulguris.fileprovider"
+            android:exported="false"
+            android:process=":fulguris"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/filepaths" />
+        </provider>
+
+    </application>
+
+</manifest>

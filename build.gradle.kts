@@ -17,6 +17,9 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose") version "2.4.20" apply false
     id("org.jetbrains.kotlin.plugin.serialization") version "2.4.20" apply false
     id("com.google.devtools.ksp") version "2.3.11" apply false
+    // :fulguris (built-in Fulguris browser) uses Dagger Hilt; :app needs the plugin too because its App is the Application. 2.59+ is required by AGP 9,
+    // 2.60+ by Kotlin 2.4 metadata. The same version number is in fulguris/build.gradle.kts and app/build.gradle.kts.
+    id("com.google.dagger.hilt.android") version "2.60.1" apply false
 }
 
 // Read by :Bcore (Groovy) as rootProject.ext.xxx

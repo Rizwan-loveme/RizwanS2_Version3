@@ -8,6 +8,8 @@ import com.junkfood.seal.SealInit
 import com.snatik.storage.app.StorageStudioInit
 import com.srizwan.win11.parallel.DaemonSetting
 import com.srizwan.win11.parallel.InstallInBoxSetting
+import dagger.hilt.android.HiltAndroidApp
+import fulguris.FulgurisInit
 import me.zhanghai.android.files.app.OpenManagerInit
 import top.niunaijun.blackbox.BlackBoxCore
 import top.niunaijun.blackbox.app.configuration.ClientConfiguration
@@ -34,13 +36,18 @@ import java.io.File
  *
  * The built-in Seal downloader (:seal, package com.junkfood.seal) runs in the launcher's own process: SealInit.init(this) is called at the end of
  * onCreate (launcher process only). Seal has no Application of its own and no second crash handler: the launcher's crash handler covers it.
+ *
+ * The built-in Fulguris browser (:fulguris, package fulguris) runs in its own processes (":fulguris", ":fulguris_incognito"). It needs this class to be a Hilt
+ * application (@HiltAndroidApp). In those processes only Fulguris is started (FulgurisInit): no BlackBox, no J2ME, no launcher log / crash handler.
  */
+@HiltAndroidApp
 class App : com.amaze.filemanager.application.AppConfig() {
 
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(base)
         if (isMameProcess()) return // step 7: MAME has no need of the Win11 engines
         if (isShizukuProcess()) return // Shizuku user service of OpenManager / Storage Studio: no engines in the shell process
+        if (isFulgurisProcess()) return // Fulguris browser: its own process, no engines
         if (isMidletProcess()) {
             ru.playsoftware.j2meloader.EmulatorApplication.attachMidletProcess(this)
             return
@@ -64,6 +71,14 @@ class App : com.amaze.filemanager.application.AppConfig() {
 
     override fun onCreate() {
         super.onCreate()
+        if (isFulgurisProcess()) {
+            try {
+                FulgurisInit.init(this)
+            } catch (e: Throwable) {
+                Log.e("App", "Fulguris init failed", e)
+            }
+            return
+        }
         if (isMameProcess() || isMidletProcess() || isShizukuProcess()) return
         try {
             BlackBoxCore.get().doCreate()
@@ -108,6 +123,9 @@ class App : com.amaze.filemanager.application.AppConfig() {
 
     /** true in a Shizuku user-service process (process name == package name + ":shizuku"). */
     private fun isShizukuProcess(): Boolean = currentProcessName() == "$packageName:shizuku"
+
+    /** true in the Fulguris processes (":fulguris", ":fulguris_incognito"). */
+    private fun isFulgurisProcess(): Boolean = FulgurisInit.isFulgurisProcess(packageName, currentProcessName())
 
     /** true in the MAME process (process name == package name + ":mame"; every activity of :mame has android:process=":mame"). */
     private fun isMameProcess(): Boolean = currentProcessName() == "$packageName:mame"

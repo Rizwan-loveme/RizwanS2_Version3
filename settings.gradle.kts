@@ -80,6 +80,26 @@ run {
     }
 }
 
+// Fulguris (Slion/Fulguris, CPAL-1.0 / MPL-2.0) as a built-in app: upstream sources (+ its Preference and AppIntro submodules) are fetched at the commit
+// pinned in fulguris/UPSTREAM_VERSION. MUST stay after the OpenManager block: its resource-clash scan reads the fetched resources of all three above.
+// Needs bash + git + python3 (Linux / macOS / CI). Offline / own copy: FULGURIS_SKIP_FETCH=1.
+run {
+    val fulgurisDir = File(settingsDir, "fulguris")
+    val fetchScript = File(fulgurisDir, "tools/fetch-upstream.sh")
+    if (fetchScript.isFile) {
+        try {
+            val proc = ProcessBuilder("bash", fetchScript.absolutePath).directory(fulgurisDir).inheritIO().start()
+            if (proc.waitFor() != 0) {
+                throw GradleException("fulguris/tools/fetch-upstream.sh failed (see the lines above). Needs bash, git, python3 and access to github.com.")
+            }
+        } catch (e: java.io.IOException) {
+            if (!File(fulgurisDir, "upstream/.prepared").isFile) {
+                throw GradleException("Cannot run bash to fetch Fulguris (fulguris/tools/fetch-upstream.sh): ${e.message}")
+            }
+        }
+    }
+}
+
 rootProject.name = "Win11"
 include(":app")
 // BlackBox engine (parallel apps / "Open in black box"): see NOTICE-BlackBox.md
@@ -140,3 +160,10 @@ include(":storagestudio")
 // Pinned in openmanager/UPSTREAM_VERSION, see NOTICE-OpenManager.md and openmanager/README.md. Sources are fetched at build time (block above).
 // Used by the Start menu, the Home screen, the terminal and the rizwans2://openmanager deep link.
 include(":openmanager")
+// Fulguris (Slion/Fulguris, CPAL-1.0 / MPL-2.0) as the built-in "Fulguris" browser, package "fulguris" (upstream namespace kept), runs in its own process.
+// Pinned in fulguris/UPSTREAM_VERSION, see NOTICE-Fulguris.md and fulguris/README.md. Sources are fetched at build time (block above).
+// :fulguris-preference and :fulguris-appintro build the two library submodules from fulguris/upstream/subs/.
+// Used by the Start menu, the Home screen, the terminal and the rizwans2://fulguris deep link.
+include(":fulguris")
+include(":fulguris-preference")
+include(":fulguris-appintro")

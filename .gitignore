@@ -22,3 +22,5 @@ amaze/upstream/
 storagestudio/upstream/
 # OpenManager sources are fetched at build time (openmanager/tools/fetch-upstream.sh)
 openmanager/upstream/
+# Fulguris sources are fetched at build time (fulguris/tools/fetch-upstream.sh)
+fulguris/upstream/
