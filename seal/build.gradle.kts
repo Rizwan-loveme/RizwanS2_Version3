@@ -111,8 +111,10 @@ dependencies {
     // differs: upstream 1.7.2 (built for Kotlin 2.0); this project compiles with Kotlin 2.2.10, so the runtime for the serialization plugin is 1.9.0 (built for Kotlin 2.2)
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
 
-    implementation("io.insert-koin:koin-android:4.0.0")
-    implementation("io.insert-koin:koin-androidx-compose:4.0.0")
+    // Black-screen fix: was 4.0.0. :storagestudio uses 4.2.2, so Gradle runs 4.2.2 in the app, but Seal's inline koinInject() was compiled against 4.0.0 and calls
+    // InjectKt.access$koinInject$lambda-0, which no longer exists in 4.2.2 -> NoSuchMethodError in DownloadPageV2 on open. Same version in both modules fixes it.
+    implementation("io.insert-koin:koin-android:4.2.2")
+    implementation("io.insert-koin:koin-androidx-compose:4.2.2")
 
     // differs: upstream Room 2.6.1 (KSP1 era); 2.8.5 is the version :j2me already uses in this project and works with KSP2 / Kotlin 2.2
     val roomVersion = "2.8.5"

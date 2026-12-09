@@ -68,7 +68,7 @@ All three: no fetch / cache step for Seal (sources in the repo, engine from Mave
   So — unlike PPSSPP / MAME — **nothing has to be cloned or downloaded at build time**: the Kotlin source goes into the project, the rest comes from Maven.
 - Dependencies (versions from upstream's `libs.versions.toml`): Compose BOM `2025.03.01` (alpha BOM), material3 + window-size-class, icons-extended, navigation-compose 2.8.9, lifecycle 2.8.7,
   activity-compose 1.10.1, accompanist 0.34.0 (permissions, webview, pager-indicators), coil-compose 2.5.0, kotlinx-serialization-json 1.7.2, kotlinx-datetime 0.6.1, coroutines 1.9.0,
-  Koin 4.0.0 (android + compose), Room 2.6.1 (+ KSP), OkHttp 5.0.0-alpha.10, MMKV 1.3.12 (pinned to 1.3.x for 32-bit), constraintlayout-compose, graphics-shapes, material 1.12.0, appcompat 1.7.0.
+  Koin 4.2.2 (android + compose; matches :storagestudio, see black-screen fix), Room 2.6.1 (+ KSP), OkHttp 5.0.0-alpha.10, MMKV 1.3.12 (pinned to 1.3.x for 32-bit), constraintlayout-compose, graphics-shapes, material 1.12.0, appcompat 1.7.0.
 - Where it hooks into Android (upstream manifest): `MainActivity` (LAUNCHER, SEND text/plain, VIEW http/https/video/audio), `QuickDownloadActivity` (dialog for shared links), `CrashReportActivity`,
   `DownloadService` (foreground, `specialUse`), `NotificationActionReceiver`, FileProvider `${applicationId}.provider` (paths: external + cache), `AppLocalesMetadataHolderService`.
   Permissions: INTERNET, ACCESS_NETWORK_STATE, FOREGROUND_SERVICE (+ `_SPECIAL_USE`), POST_NOTIFICATIONS (33+), REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, REQUEST_INSTALL_PACKAGES, MANAGE_EXTERNAL_STORAGE, WRITE_EXTERNAL_STORAGE (max 29).
@@ -246,7 +246,7 @@ Dependencies of `:seal` (versions inline; upstream's `libs.versions.toml` as bas
 | OkHttp | 5.0.0-alpha.10 | **4.12.0** | `:youtube` uses 4.12.0; Gradle would put the whole app (NewPipe downloader included) on the alpha. Seal's source needed 3 edits: `Response.body` is nullable in 4.x, so `.body` -> `.body!!` (`UpdateUtil.kt` x2, `SponsorUtil.kt` x1; marked "Win11:" in the code and applied by `tools/import-upstream.py`, so a re-import keeps them; since part 4 `UpdateUtil.kt` is replaced by a cut-down overlay file, so only the `SponsorUtil.kt` patch is left) |
 
 Same as upstream: Compose alpha BOM 2025.03.01 (Seal uses Material 3 APIs that are only in the alpha BOM), material3 + window-size-class, icons-extended, navigation-compose 2.8.9, activity-compose 1.10.1, lifecycle-runtime-compose 2.8.7,
-constraintlayout-compose 1.1.0, graphics-shapes 1.0.1, accompanist 0.34.0 (permissions, webview, pager-indicators), coil-compose 2.5.0, Koin 4.0.0 (android + compose), MMKV 1.3.12,
+constraintlayout-compose 1.1.0, graphics-shapes 1.0.1, accompanist 0.34.0 (permissions, webview, pager-indicators), coil-compose 2.5.0, Koin 4.2.2 (android + compose; matches :storagestudio, see black-screen fix), MMKV 1.3.12,
 material 1.12.0, appcompat 1.7.0, core-ktx 1.15.0, **youtubedl-android 0.17.3** (`library`, `ffmpeg`, `aria2c`, Maven Central `io.github.junkfood02.youtubedl-android`).
 Not taken over: the version catalog, `ktfmt`, `androidx.test` / `espresso` / `junit` (no tests here), the `:app`-only ABI split and signing logic.
 
