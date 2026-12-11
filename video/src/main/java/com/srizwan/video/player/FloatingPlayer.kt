@@ -337,12 +337,13 @@ object FloatingPlayer {
         return (system / 255f).coerceIn(0f, 1f)
     }
 
-    /** The brightness belongs to the popup window (WindowManager.LayoutParams.screenBrightness): no "write settings" needed. */
+    /** The phone's brightness ([SystemBrightness]); without that permission only the popup window's. */
     private fun setBrightness(b: VpFloatPlayerBinding, fraction: Float) {
         val value = fraction.coerceIn(0.02f, 1f) // 0 would switch the screen off on some phones
-        popupBrightness = value
+        val window = themed?.let { SystemBrightness.apply(it, value) } ?: value
+        popupBrightness = window // -1: the system value is the current one
         params?.let {
-            it.screenBrightness = value
+            it.screenBrightness = window
             updateLayout()
         }
         flashHint(b, R.drawable.vp_ic_brightness, Math.round(value * 100f))

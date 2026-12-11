@@ -103,11 +103,13 @@ class PlayerActivity : AppCompatActivity() {
         setContentView(b.root)
 
         // no url = opened from the playback notification: use the video that is loaded
-        url = intent?.getStringExtra(EXTRA_URL).orEmpty().ifBlank { YtPlayer.currentUrl.orEmpty() }
+        url = intent?.getStringExtra(EXTRA_URL).orEmpty()
+            .ifBlank { PlayQueue.current ?: YtPlayer.currentUrl.orEmpty() }
         if (url.isBlank()) {
             finish()
             return
         }
+        PlayQueue.sync(url)
         styleGlass()
         b.retryButton.setImageDrawable(VectorLabelDrawable(this, null, R.drawable.ic_retry, iconSizeDp = 24f))
         b.resumeRestart.setImageDrawable(VectorLabelDrawable(this, null, R.drawable.ic_restart, iconSizeDp = 20f))
@@ -125,6 +127,7 @@ class PlayerActivity : AppCompatActivity() {
         ).attach()
         b.controls.onFullscreenClick = { setFullscreen(!fullscreen) }
         b.controls.onVisibilityChanged = { shown -> b.chipRow.visibility = if (shown) View.VISIBLE else View.GONE }
+        b.controls.onSkip = { skip(it) }
         b.qualityButton.setOnClickListener { showQualitySheet() }
         b.backgroundButton.setOnClickListener { toggleBackground() }
         b.floatButton.setImageDrawable(VectorLabelDrawable(this, null, R.drawable.ic_float, iconSizeDp = 20f))
@@ -158,6 +161,7 @@ class PlayerActivity : AppCompatActivity() {
         val newUrl = intent.getStringExtra(EXTRA_URL).orEmpty()
         if (newUrl.isBlank() || newUrl == url) return
         url = newUrl
+        PlayQueue.sync(url)
         if (started) attachPlayer()
         if (!YtPlayer.isLoaded(url)) fetchAndPlay()
     }
@@ -170,6 +174,8 @@ class PlayerActivity : AppCompatActivity() {
         GlassToast.host = this
         // the popup window gives the picture back to this screen
         FloatingPlayer.hide()
+        // Prev / Next in the popup may have moved to another video of the playlist
+        PlayQueue.current?.let { url = it }
         // the video picture was switched off while playing in the background: back on
         YtPlayer.setVideoEnabled(true)
         attachPlayer()
@@ -437,6 +443,19 @@ class PlayerActivity : AppCompatActivity() {
             GlassSheet.Row(R.drawable.ic_speed, PlayerPrefs.speedLabel(it), Math.abs(it - current) < 0.001f)
         }
         GlassSheet.show(this, rows) { which -> player.setPlaybackSpeed(speeds[which]) }
+    }
+
+    /** Prev / Next video of the playlist. */
+    private fun skip(delta: Int) {
+        PlayQueue.move(delta, { target ->
+            if (isDestroyed) return@move
+            YtPlayer.saveResume()
+            YtPlayer.peek()?.pause()
+            url = target
+            hideResumeHint()
+            b.controls.refreshSkip()
+            fetchAndPlay()
+        }, { GlassToast.show(this, R.drawable.ic_wifi_off) })
     }
 
     /** Fetches the stream list on a background thread, then starts playback on the main thread. */

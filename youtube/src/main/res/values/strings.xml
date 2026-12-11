@@ -37,4 +37,6 @@
     <string name="yt_cd_channel_avatar">Channel picture</string>
     <string name="yt_cd_description">Show more or less of the description</string>
     <string name="yt_cd_home">Home</string>
+    <string name="yt_cd_prev_video">Previous video</string>
+    <string name="yt_cd_next_video">Next video</string>
 </resources>

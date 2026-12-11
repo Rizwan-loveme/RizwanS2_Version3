@@ -23,6 +23,8 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import com.srizwan.YouTube.R
+import com.srizwan.YouTube.data.YtHistory
+import com.srizwan.YouTube.data.YtRepository
 import com.srizwan.YouTube.databinding.FloatPlayerBinding
 import com.srizwan.YouTube.ui.GlassDrawable
 import com.srizwan.YouTube.ui.GlassToast
@@ -123,6 +125,7 @@ object FloatingPlayer {
         YtPlayer.setVideoEnabled(true)
         b.floatPlayer.player = player
         b.floatControls.compact = true
+        b.floatControls.onSkip = { skip(it) }
         b.floatControls.bind(player)
         setCloseVisible(b, b.floatControls.isOpen, animate = false)
         player.addListener(playerListener)
@@ -167,6 +170,28 @@ object FloatingPlayer {
         }
     }
 
+    /** Prev / Next video of the playlist, without leaving the popup. */
+    private fun skip(delta: Int) {
+        val ctx = themed ?: return
+        PlayQueue.move(delta, { target ->
+            YtPlayer.saveResume()
+            YtPlayer.peek()?.pause()
+            binding?.floatControls?.refreshSkip()
+            YtRepository.async({ YtRepository.stream(target) }) { result ->
+                if (binding == null || PlayQueue.current != target) return@async
+                result.mapCatching { details ->
+                    YtPlayer.load(ctx, details, height = PlayerPrefs.quality(ctx), playWhenReady = true)
+                    YtHistory.init(ctx)
+                    YtHistory.addWatch(
+                        url = target, title = details.title, thumb = details.thumb,
+                        channel = details.uploader, channelUrl = details.uploaderUrl,
+                        duration = details.duration
+                    )
+                }.onFailure { GlassToast.show(ctx, R.drawable.ic_error) }
+            }
+        }, { GlassToast.show(ctx, R.drawable.ic_wifi_off) })
+    }
+
     /** The window goes away; the video keeps playing (the player screen takes it over). */
     fun hide() {
         slide?.cancel()
@@ -178,6 +203,7 @@ object FloatingPlayer {
         attachedPlayer = null
         if (b != null) {
             b.floatControls.onVisibilityChanged = null
+            b.floatControls.onSkip = null
             b.floatClose.animate().cancel()
             b.floatExpand.animate().cancel()
             b.floatHint.animate().cancel()
@@ -337,12 +363,13 @@ object FloatingPlayer {
         return (system / 255f).coerceIn(0f, 1f)
     }
 
-    /** The brightness belongs to the popup window (WindowManager.LayoutParams.screenBrightness): no "write settings" needed. */
+    /** The phone's brightness ([SystemBrightness]); without that permission only the popup window's. */
     private fun setBrightness(b: FloatPlayerBinding, fraction: Float) {
         val value = fraction.coerceIn(0.02f, 1f) // 0 would switch the screen off on some phones
-        popupBrightness = value
+        val window = themed?.let { SystemBrightness.apply(it, value) } ?: value
+        popupBrightness = window // -1: the system value is the current one
         params?.let {
-            it.screenBrightness = value
+            it.screenBrightness = window
             updateLayout()
         }
         flashHint(b, R.drawable.ic_brightness, Math.round(value * 100f))

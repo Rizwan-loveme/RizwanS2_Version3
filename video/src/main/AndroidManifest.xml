@@ -11,6 +11,7 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- "Display over other apps": the floating popup player (FloatingPlayer) and the glass toast over other apps -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
 
     <application>
         <!-- Built-in Video app: the glass list of the videos on the device (Start menu / Home screen icon). -->

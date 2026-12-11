@@ -26,6 +26,7 @@ import com.srizwan.YouTube.ui.VectorText
  * [create] and [bind] are public so other lists (the search results) draw exactly the same card.
  */
 class VideoCardAdapter(
+    private val numbered: Boolean = false,
     private val onClick: (YtItem.Video) -> Unit
 ) : RecyclerView.Adapter<VideoCardAdapter.VH>() {
 
@@ -36,7 +37,8 @@ class VideoCardAdapter(
         val thumb: ImageView,
         val badge: ImageView,
         val title: VectorText,
-        val meta: VectorText
+        val meta: VectorText,
+        val number: ImageView
     ) : RecyclerView.ViewHolder(card)
 
     /** A frame that is always 16:9 for the width it gets. */
@@ -62,9 +64,15 @@ class VideoCardAdapter(
 
     override fun getItemCount(): Int = items.size
 
+    /** All loaded videos in list order. */
+    fun urls(): List<String> = items.map { it.url }
+
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH = create(parent)
 
-    override fun onBindViewHolder(h: VH, position: Int) = bind(h, items[position], onClick)
+    override fun onBindViewHolder(h: VH, position: Int) {
+        bind(h, items[position], onClick)
+        if (numbered) showBadge(h.number, "${position + 1}", 0xCC000000.toInt(), h.card.resources.displayMetrics.density)
+    }
 
     companion object {
 
@@ -82,6 +90,10 @@ class VideoCardAdapter(
                 setPadding(dp(6), dp(4), dp(6), dp(4))
                 visibility = View.GONE
             }
+            val number = ImageView(ctx).apply {
+                setPadding(dp(8), dp(4), dp(8), dp(4))
+                visibility = View.GONE
+            }
             val thumbBox = RatioFrame(ctx).apply {
                 clipToOutline = true
                 outlineProvider = object : ViewOutlineProvider() {
@@ -90,6 +102,9 @@ class VideoCardAdapter(
                     }
                 }
                 addView(thumb, FrameLayout.LayoutParams(-1, -1))
+                addView(number, FrameLayout.LayoutParams(-2, -2, Gravity.START or Gravity.TOP).apply {
+                    setMargins(dp(6), dp(6), 0, 0)
+                })
                 addView(badge, FrameLayout.LayoutParams(-2, -2, Gravity.END or Gravity.BOTTOM).apply {
                     setMargins(0, 0, dp(6), dp(6))
                 })
@@ -115,7 +130,7 @@ class VideoCardAdapter(
                     setMargins(dp(10), dp(6), dp(10), dp(6))
                 }
             }
-            return VH(card, thumb, badge, title, meta)
+            return VH(card, thumb, badge, title, meta, number)
         }
 
         fun bind(h: VH, v: YtItem.Video, onClick: (YtItem.Video) -> Unit) {

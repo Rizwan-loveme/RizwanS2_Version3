@@ -24,6 +24,8 @@ import androidx.recyclerview.widget.RecyclerView
 import com.srizwan.YouTube.R
 import com.srizwan.YouTube.YtNav
 import com.srizwan.YouTube.data.PlaylistDetails
+import com.srizwan.YouTube.player.PlayQueue
+import com.srizwan.YouTube.player.PlayerActivity
 import com.srizwan.YouTube.data.YtItem
 import com.srizwan.YouTube.data.YtRepository
 import com.srizwan.YouTube.home.VideoCardAdapter
@@ -108,7 +110,10 @@ class PlaylistActivity : AppCompatActivity() {
             addView(header, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = px(2) })
         }
 
-        adapter = VideoCardAdapter { YtNav.openVideo(this, it.url) }
+        adapter = VideoCardAdapter(numbered = true) {
+            PlayQueue.set(url, adapter.urls(), it.url, next)
+            PlayerActivity.start(this, it.url)
+        }
         grid = GridLayoutManager(this, spanCount())
         list = RecyclerView(this).apply {
             layoutManager = grid

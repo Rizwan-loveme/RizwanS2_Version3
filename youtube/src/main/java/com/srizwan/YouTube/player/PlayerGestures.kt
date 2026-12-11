@@ -185,7 +185,7 @@ class PlayerGestures(
         // 0 would switch the screen off on some phones: keep a faint minimum
         val value = fraction.coerceIn(0.02f, 1f)
         val lp = activity.window.attributes
-        lp.screenBrightness = value
+        lp.screenBrightness = SystemBrightness.apply(activity, value)
         activity.window.attributes = lp
         hint.setImageDrawable(
             VectorLabelDrawable(activity, "${Math.round(value * 100f)}%", R.drawable.ic_brightness, textSizeDp = 16f, iconSizeDp = 24f)

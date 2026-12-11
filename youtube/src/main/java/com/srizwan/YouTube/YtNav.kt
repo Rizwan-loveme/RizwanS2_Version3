@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import com.srizwan.YouTube.channel.ChannelActivity
 import com.srizwan.YouTube.history.HistoryActivity
+import com.srizwan.YouTube.player.PlayQueue
 import com.srizwan.YouTube.player.PlayerActivity
 import com.srizwan.YouTube.playlist.PlaylistActivity
 import com.srizwan.YouTube.search.SearchActivity
@@ -16,7 +17,10 @@ import com.srizwan.YouTube.ui.YtTab
  */
 object YtNav {
 
-    fun openVideo(context: Context, url: String) = PlayerActivity.start(context, url)
+    fun openVideo(context: Context, url: String) {
+        PlayQueue.clear() // a single video: no Prev / Next
+        PlayerActivity.start(context, url)
+    }
 
     fun openSearch(context: Context, query: String? = null) = SearchActivity.start(context, query)
 

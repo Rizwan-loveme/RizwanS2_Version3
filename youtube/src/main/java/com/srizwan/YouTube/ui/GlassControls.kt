@@ -19,6 +19,7 @@ import androidx.core.content.ContextCompat
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import com.srizwan.YouTube.R
+import com.srizwan.YouTube.player.PlayQueue
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -52,6 +53,9 @@ class GlassControls @JvmOverloads constructor(
     /** The fullscreen button was tapped. */
     var onFullscreenClick: (() -> Unit)? = null
 
+    /** Prev (-1) / Next (+1) video of the playlist was tapped. */
+    var onSkip: ((Int) -> Unit)? = null
+
     private var player: Player? = null
     private var shownNow = true
     private var scrubbing = false
@@ -63,6 +67,8 @@ class GlassControls @JvmOverloads constructor(
     private val playPause = iconButton(R.drawable.ic_play).apply {
         background = GlassDrawable(context, 40f, strong = true)
     }
+    private val prevVideo = iconButton(R.drawable.ic_skip_prev)
+    private val nextVideo = iconButton(R.drawable.ic_skip_next)
     private val position = ImageView(context)
     private val duration = ImageView(context)
     private val fullscreen = iconButton(R.drawable.ic_fullscreen)
@@ -71,9 +77,11 @@ class GlassControls @JvmOverloads constructor(
     private val centre = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER
+        addView(prevVideo)
         addView(rewind)
         addView(playPause)
         addView(forward)
+        addView(nextVideo)
     }
     private val bottom = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
@@ -118,6 +126,10 @@ class GlassControls @JvmOverloads constructor(
         forward.setOnClickListener { seekBy(SEEK_MS) }
         playPause.setOnClickListener { togglePlay() }
         fullscreen.setOnClickListener { onFullscreenClick?.invoke() }
+        prevVideo.contentDescription = context.getString(R.string.yt_cd_prev_video)
+        nextVideo.contentDescription = context.getString(R.string.yt_cd_next_video)
+        prevVideo.setOnClickListener { onSkip?.invoke(-1) }
+        nextVideo.setOnClickListener { onSkip?.invoke(1) }
         seek.onScrub = { fraction, finished -> onScrub(fraction, finished) }
         applyCompact()
         refreshState()
@@ -148,6 +160,7 @@ class GlassControls @JvmOverloads constructor(
 
     fun show() {
         shownNow = true
+        refreshSkip()
         animate().cancel()
         if (visibility != VISIBLE) {
             alpha = 0f
@@ -170,6 +183,31 @@ class GlassControls @JvmOverloads constructor(
         onVisibilityChanged?.invoke(false)
     }
 
+    /**
+     * Prev / Next are shown only for a playlist video; dimmed at the first / last one. Five buttons need less
+     * space between them, and a very small popup drops -10 s / +10 s to make room.
+     */
+    fun refreshSkip() {
+        val queued = PlayQueue.current != null
+        val big = if (compact) (if (queued) 32f else 36f) else 48f
+        val gap = if (compact) (if (queued) 2f else 6f) else (if (queued) 6f else 14f)
+        for (v in listOf(prevVideo, rewind, forward, nextVideo)) setSize(v, big, gap)
+        setSize(playPause, if (compact) (if (queued) 44f else 48f) else 64f, gap)
+        val seekVis = if (queued && width > 0 && width < dp(200f)) GONE else VISIBLE
+        rewind.visibility = seekVis
+        forward.visibility = seekVis
+        for ((v, on) in listOf(prevVideo to PlayQueue.hasPrev, nextVideo to PlayQueue.hasNext)) {
+            v.visibility = if (queued) VISIBLE else GONE
+            v.isEnabled = on
+            v.alpha = if (on) 1f else 0.35f
+        }
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        post { refreshSkip() }
+    }
+
     fun setFullscreen(on: Boolean) {
         fullscreen.setImageDrawable(
             VectorLabelDrawable(context, null, if (on) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen, iconSizeDp = 26f)
@@ -179,11 +217,7 @@ class GlassControls @JvmOverloads constructor(
     // ---- internals ----
 
     private fun applyCompact() {
-        val big = if (compact) 36f else 48f
-        val bigPlay = if (compact) 48f else 64f
-        setSize(rewind, big)
-        setSize(forward, big)
-        setSize(playPause, bigPlay)
+        refreshSkip()
         val vis = if (compact) GONE else VISIBLE
         position.visibility = vis
         duration.visibility = vis
@@ -194,12 +228,12 @@ class GlassControls @JvmOverloads constructor(
         refreshState()
     }
 
-    private fun setSize(v: View, sizeDp: Float) {
+    private fun setSize(v: View, sizeDp: Float, gapDp: Float) {
         val lp = (v.layoutParams as? LinearLayout.LayoutParams) ?: LinearLayout.LayoutParams(0, 0)
         lp.width = dp(sizeDp)
         lp.height = dp(sizeDp)
-        lp.marginStart = dp(if (compact) 6f else 14f)
-        lp.marginEnd = dp(if (compact) 6f else 14f)
+        lp.marginStart = dp(gapDp)
+        lp.marginEnd = dp(gapDp)
         v.layoutParams = lp
         v.setPadding(dp(sizeDp * 0.22f), dp(sizeDp * 0.22f), dp(sizeDp * 0.22f), dp(sizeDp * 0.22f))
     }
