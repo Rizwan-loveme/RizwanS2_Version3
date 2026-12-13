@@ -154,6 +154,8 @@ dependencies {
     implementation("org.jsoup:jsoup:1.17.2")
     // Desugaring for :youtube
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
+    // Runtime copy of :blackbox's local libraries (compileOnly there). Keep last, so their resources never win over another module's.
+    implementation(files("../blackbox/libs/catloading-release.aar", "../blackbox/libs/floatingview-release.aar"))
 }
 
 // Release build #18 failed in :openmanager:checkReleaseAarMetadata: me.zhanghai.android.libarchive:library:1.1.7 asks for compileSdk 37.2 (android-37.2),

@@ -43,6 +43,8 @@ tasks.configureEach {
 
 dependencies {
     implementation(project(":Bcore"))
+    // Upstream's local libraries (CatLoadingView, FloatingView). compileOnly: AGP cannot put a local .aar inside a library's AAR; :app packages them.
+    compileOnly(files("libs/catloading-release.aar", "libs/floatingview-release.aar"))
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.constraintlayout:constraintlayout:2.2.0")
