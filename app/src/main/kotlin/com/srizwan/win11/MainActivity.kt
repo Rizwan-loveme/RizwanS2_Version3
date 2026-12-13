@@ -766,10 +766,7 @@ class MainActivity : AppCompatActivity() {
                     openFulguris()
                 } else if (section == "quickball") {
                     openQuickBall()
-                } else if (section == "parallel") {
-                    try { startActivity(Intent(this, com.srizwan.win11.parallel.ParallelActivity::class.java)) }
-                    catch (e: Throwable) { AppLog.e(LOGT, "cannot open ParallelActivity", e) }
-                } else {
+                                } else {
                     switchToSection(section)
                 }
             }
@@ -962,7 +959,6 @@ class MainActivity : AppCompatActivity() {
                 "start" -> { switchToSection("desktop"); shell.openStart() }
                 "quick" -> shell.onQuick?.invoke()
                 "calculator", "calc" -> startActivity(Intent(this, CalculatorActivity::class.java))
-                "parallel" -> startActivity(Intent(this, com.srizwan.win11.parallel.ParallelActivity::class.java))
                 "youtube" -> startActivity(Intent(this, com.srizwan.YouTube.YouTubeActivity::class.java))
                 "video" -> startActivity(Intent(this, com.srizwan.video.home.VideoHomeActivity::class.java))
                 "gallery" -> startActivity(Intent(this, com.srizwan.gallery.home.GalleryHomeActivity::class.java))

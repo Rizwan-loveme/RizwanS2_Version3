@@ -6,13 +6,9 @@ import android.os.Build
 import android.util.Log
 import com.junkfood.seal.SealInit
 import com.snatik.storage.app.StorageStudioInit
-import com.srizwan.win11.parallel.DaemonSetting
-import com.srizwan.win11.parallel.InstallInBoxSetting
 import dagger.hilt.android.HiltAndroidApp
 import fulguris.FulgurisInit
 import me.zhanghai.android.files.app.OpenManagerInit
-import top.niunaijun.blackbox.BlackBoxCore
-import top.niunaijun.blackbox.app.configuration.ClientConfiguration
 import java.io.File
 
 /**
@@ -57,19 +53,7 @@ class App : com.amaze.filemanager.application.AppConfig() {
         }
         // J2ME screens in the launcher process need the Application (Room database, MIDlet list); nothing else happens here.
         ru.playsoftware.j2meloader.EmulatorApplication.attach(this)
-        try {
-            BlackBoxCore.get().doAttachBaseContext(base, object : ClientConfiguration() {
-                override fun getHostPackageName(): String = base.packageName
-                // the "background service" switch on the Parallel screen (read again on every call)
-                override fun isEnableDaemonService(): Boolean = DaemonSetting.isEnabled(base)
-                // part 31: the "install inside the box" switch on the Parallel screen (read in the cloned app's process)
-                override fun isInstallInsideBox(): Boolean = InstallInBoxSetting.isEnabled(base)
-                // Never upload logcat to any server.
-                override fun getLogSenderChatId(): String = ""
-            })
-        } catch (e: Throwable) {
-            Log.e("App", "engine attach failed", e)
-        }
+        com.onebitmonochrome.blacksbbox.app.App.attach(this, base)
     }
 
     override fun onCreate() {
@@ -83,11 +67,7 @@ class App : com.amaze.filemanager.application.AppConfig() {
             return
         }
         if (isMameProcess() || isMidletProcess() || isShizukuProcess() || isQuickBallProcess()) return
-        try {
-            BlackBoxCore.get().doCreate()
-        } catch (e: Throwable) {
-            Log.e("App", "engine create failed", e)
-        }
+        com.onebitmonochrome.blacksbbox.app.App.create()
         if (!isLauncherProcess()) return
         AppLog.init(this)
         AppLog.installCrashHandler()

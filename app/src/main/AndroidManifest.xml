@@ -197,30 +197,6 @@
             android:name=".SmsSentReceiver"
             android:exported="false" />
 
-        <!-- ── Parallel apps manager (BlackBox engine: clones, open, clear data, remove) ── -->
-        <activity
-            android:name=".parallel.ParallelActivity"
-            android:exported="false"
-            android:theme="@android:style/Theme.Material.Light.NoActionBar"
-            android:label="Parallel"
-            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize|uiMode"
-            android:windowSoftInputMode="adjustResize" />
-
-        <activity
-            android:name=".parallel.FakeLocationActivity"
-            android:exported="false"
-            android:theme="@android:style/Theme.Material.Light.NoActionBar"
-            android:label="Fake location"
-            android:windowSoftInputMode="adjustResize"
-            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize|uiMode" />
-
-        <activity
-            android:name=".parallel.PermissionsActivity"
-            android:exported="false"
-            android:theme="@android:style/Theme.Material.Light.NoActionBar"
-            android:label="Permissions"
-            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize|uiMode" />
-
         <!-- ── Built-in Calculator ── -->
         <activity
             android:name=".CalculatorActivity"

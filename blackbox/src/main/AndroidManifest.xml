@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
+
+    
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29" />
+    <uses-permission android:name="com.samsung.android.samsungaccount.permission.ACCOUNT_MANAGER" />
+
+
+    <application>
+        <activity
+            android:theme="@style/bx_Theme.BlackBox"
+            android:name=".view.fake.FollowMyLocationOverlay"
+            android:exported="false" />
+        <activity
+            android:name=".view.shealth.SaSdkRedirectActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="samsunghealthhybridweb"
+                    android:scheme="sasdk" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:theme="@style/bx_Theme.BlackBox" android:name=".view.setting.SettingActivity" />
+        <activity
+            android:theme="@style/bx_Theme.BlackBox" android:name=".view.gms.GmsManagerActivity" />
+        <activity
+            android:theme="@style/bx_Theme.BlackBox" android:name=".view.spoof.DeviceSpoofingActivity" />
+        <activity
+            android:theme="@style/bx_Theme.BlackBox"
+            android:name=".view.gallery.BlackBoxGalleryPreviewActivity"
+            android:exported="false" />
+        <activity
+            android:theme="@style/bx_Theme.BlackBox"
+            android:name=".view.gallery.BlackBoxGalleryActivity"
+            android:exported="false" />
+        <activity
+            android:theme="@style/bx_Theme.BlackBox"
+            android:name=".view.gallery.BlackBoxGalleryImportActivity"
+            android:exported="false"
+            android:label="@string/bx_blackbox_gallery_share_label">
+        </activity>
+        <activity
+            android:theme="@style/bx_Theme.BlackBox"
+            android:name=".view.install.ApkInstallImportActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:label="@string/bx_apk_install_share_label">
+        </activity>
+        <activity
+            android:name=".view.main.WelcomeActivity"
+            android:exported="false"
+            android:hardwareAccelerated="false"
+            android:launchMode="singleTop"
+            android:theme="@style/bx_WelcomeTheme">
+        </activity>
+        <activity
+            android:theme="@style/bx_Theme.BlackBox" android:name=".view.list.ListActivity" />
+        <activity
+            android:theme="@style/bx_Theme.BlackBox" android:name=".view.fake.FakeManagerActivity" />
+
+        <activity
+            android:theme="@style/bx_Theme.BlackBox"
+            android:name=".view.main.ShortcutActivity"
+            android:excludeFromRecents="true"
+            android:exported="true" />
+        <activity
+            android:theme="@style/bx_Theme.BlackBox"
+            android:name=".view.main.MainActivity"
+            android:exported="false"
+            android:hardwareAccelerated="false">
+        </activity>
+
+        <provider
+            android:name=".BxFileProvider"
+            android:authorities="${applicationId}.bx.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/bx_file_paths" />
+        </provider>
+    </application>
+</manifest>

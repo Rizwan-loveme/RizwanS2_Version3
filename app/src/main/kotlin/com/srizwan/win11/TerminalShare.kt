@@ -17,7 +17,7 @@ import ohi.andre.consolelauncher.TuiHost
 //    Hiding also unpins, like AppRepository.hide(). Pinned built-in apps are keys of the form "<app package>/builtin.<name>".
 //  * Built-in apps (the entries of AppRepository.builtInApps() that make sense as a command): name, label and key below. The keys MUST stay equal to the
 //    BUILTIN_CLS_* constants of StartApps.kt; the label is the name shown in the Start menu. Notifications is left out (a settings screen, no deep link).
-//  * Opening one: Gallery, Video, YouTube, Camera, Calculator and Parallel are separate activities: started directly from the terminal screen (the terminal stays
+//  * Opening one: Gallery, Video, YouTube, Camera and Calculator are separate activities: started directly from the terminal screen (the terminal stays
 //    under them, Back returns). Files, Browser, Messages, J2ME, PPSSPP, MAME, Storage Studio, OpenManager, Fulguris and the Downloader are screens / launchers of MainActivity, so
 //    they go through its deep link (rizwans2://<name>, an explicit start of MainActivity, which is never forwarded back to the terminal): in the TERMINAL theme
 //    MainActivity is created on top of the terminal (Back returns to it; a Home press shows the terminal again, step 9); in the Win11 theme MainActivity is already
@@ -46,7 +46,6 @@ object TerminalShare : TuiHost.Share {
         add(BuiltIn("browser", "Browser", "builtin.browser"))
         add(BuiltIn("sms", "Messages", "builtin.sms"))
         add(BuiltIn("calculator", "Calculator", "builtin.calculator"))
-        add(BuiltIn("parallel", "Parallel", "builtin.parallel"))
         add(BuiltIn("youtube", "YouTube", "builtin.youtube"))
         add(BuiltIn("video", "Video", "builtin.video"))
         add(BuiltIn("gallery", "Gallery", "builtin.gallery"))
@@ -111,7 +110,6 @@ object TerminalShare : TuiHost.Share {
                 "video" -> from.startActivity(Intent(from, com.srizwan.video.home.VideoHomeActivity::class.java))
                 "youtube" -> from.startActivity(Intent(from, com.srizwan.YouTube.YouTubeActivity::class.java))
                 "calculator" -> from.startActivity(Intent(from, CalculatorActivity::class.java))
-                "parallel" -> from.startActivity(Intent(from, com.srizwan.win11.parallel.ParallelActivity::class.java))
                 "camera" -> com.srizwan.camera.CameraActivity.start(from, com.srizwan.camera.CameraActivity.MODE_PHOTO)
                 else -> from.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("rizwans2://${b.name}"), from, MainActivity::class.java))
             }

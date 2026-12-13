@@ -93,3 +93,5 @@
 # libmame4droid-jni.so and libMAME4droid.so call Java by name (JNI); the settings screen (res/xml/mm_userpreferences.xml) and the manifest name its classes as strings.
 # The same rule is in mame/consumer-rules.pro; repeated here so it holds even if the consumer file is ever dropped.
 -keep class com.seleuco.mame4droid.** { *; }
+
+-keep class com.onebitmonochrome.** { *; }

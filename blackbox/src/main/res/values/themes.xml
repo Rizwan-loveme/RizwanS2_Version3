@@ -1,0 +1,33 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    
+    <style name="bx_Theme.BlackBox" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        
+        <item name="colorPrimary">@color/bx_primary</item>
+        <item name="colorPrimaryVariant">@color/bx_primary_dark</item>
+        <item name="colorOnPrimary">@color/bx_white</item>
+        
+        <item name="colorSecondary">@color/bx_primary_light</item>
+        <item name="colorSecondaryVariant">@color/bx_primary</item>
+        <item name="colorOnSecondary">@color/bx_white</item>
+        <item name="android:colorBackground">@color/bx_background</item>
+        <item name="colorSurface">@color/bx_surface</item>
+        <item name="colorOnSurface">@color/bx_on_surface</item>
+        
+        <item name="android:statusBarColor" tools:targetApi="l">?attr/colorPrimaryVariant</item>
+        <item name="android:navigationBarColor" tools:targetApi="o_mr1">@color/bx_background</item>
+        <item name="android:windowBackground">@color/bx_background</item>
+        
+
+        <item name="actionMenuTextColor">@color/bx_on_surface</item>
+    </style>
+
+    <style name="bx_ToolBarColorStyle" parent="ThemeOverlay.AppCompat.ActionBar">
+        <item name="actionMenuTextColor">@color/bx_white</item>
+        <item name="colorControlNormal">@color/bx_white</item>
+    </style>
+
+    <style name="bx_WelcomeTheme" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="android:windowBackground">@drawable/bx_splash</item>
+    </style>
+
+</resources>

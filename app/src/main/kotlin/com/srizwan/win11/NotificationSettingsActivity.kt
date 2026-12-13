@@ -323,6 +323,13 @@ class NotificationSettingsActivity : AppCompatActivity() {
         appsHint.textSize = 11f
         appsHint.setPadding(dp(4), 0, dp(4), dp(8))
         col.addView(appsHint)
+        val blackBox = android.widget.Button(this)
+        blackBox.text = "Black box"
+        blackBox.isAllCaps = false
+        blackBox.setOnClickListener {
+            startActivity(android.content.Intent(this, com.onebitmonochrome.blacksbbox.view.main.MainActivity::class.java))
+        }
+        col.addView(blackBox)
         col.addView(buildAppSearch())
         col.addView(buildBulkRow())
         appsStatus = TextView(this)

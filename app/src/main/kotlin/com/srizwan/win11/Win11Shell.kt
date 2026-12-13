@@ -1283,11 +1283,9 @@ class Win11Shell(
             menu.menu.add(0, 2, 0, if (appRepo.isPinned(e)) "Unpin from Start" else "Pin to Start")
             menu.menu.add(0, 3, 1, "Hide app")
         }
-        if (!e.isBuiltIn) menu.menu.add(0, 6, 2, ParallelApps.MENU_TEXT)
         if (!e.isBuiltIn) menu.menu.add(0, 4, 3, "App info")
         menu.setOnMenuItemClickListener { item ->
             when (item.itemId) {
-                6 -> openParallel(e)
                 1 -> { appRepo.unhide(e); refreshAllApps() }
                 2 -> { appRepo.togglePin(e); refreshAllApps() }
                 3 -> {
@@ -1299,11 +1297,6 @@ class Win11Shell(
             true
         }
         menu.show()
-    }
-
-    /** "Open in black box (parallel)": runs a second copy of the app in the virtual space (see ParallelApps.kt). */
-    private fun openParallel(e: AppEntry) {
-        if (ParallelApps.open(ctx, e.pkg, e.label)) closeStart(animated = false)
     }
 
     private fun openAppInfo(e: AppEntry) {
@@ -1455,11 +1448,9 @@ class Win11Shell(
         menu.menu.add(0, 1, 0, "Pin to Start")
         menu.menu.add(0, 2, 1, "Remove from recent")
         menu.menu.add(0, 5, 2, "Hide app")
-        if (!e.isBuiltIn) menu.menu.add(0, 6, 3, ParallelApps.MENU_TEXT)
         if (!e.isBuiltIn) menu.menu.add(0, 3, 4, "App info")
         menu.setOnMenuItemClickListener { item ->
             when (item.itemId) {
-                6 -> openParallel(e)
                 1 -> { appRepo.pin(e); refreshPinnedGrid() }
                 2 -> { appRepo.removeRecent(e); refreshPinnedGrid() }
                 3 -> openAppInfo(e)
@@ -1478,11 +1469,9 @@ class Win11Shell(
         menu.menu.add(0, 1, 0, "Unpin from Start")
         menu.menu.add(0, 2, 1, "Move to front")
         menu.menu.add(0, 5, 2, "Hide app")
-        if (!e.isBuiltIn) menu.menu.add(0, 6, 3, ParallelApps.MENU_TEXT)
         if (!e.isBuiltIn) menu.menu.add(0, 3, 4, "App info")
         menu.setOnMenuItemClickListener { item ->
             when (item.itemId) {
-                6 -> openParallel(e)
                 1 -> { appRepo.unpin(e); refreshPinnedGrid() }
                 2 -> { appRepo.moveToFront(e); refreshPinnedGrid() }
                 3 -> openAppInfo(e)

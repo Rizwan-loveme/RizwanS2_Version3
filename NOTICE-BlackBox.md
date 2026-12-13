@@ -17,3 +17,9 @@ Supabase secrets in the workflows. Kept: workflow structure (debug build, signed
 
 ## Build toolchain
 AGP 8.13.2, Gradle 8.14.3, Kotlin 1.9.23, JDK 21, NDK 29.0.13846066 (matches the engine; AGP 9 is not compatible with it).
+
+## Engine replaced (2026-12-13)
+`Bcore`, `black-reflection`, `compiler`, `blackbox` (upstream `app`) and `blackbox-gallery-stub` now come from
+https://github.com/Black00Z/Blacks-BlackBox (Apache-2.0, see `LICENSE-BlackBox`). The sections above that describe the
+NewBlackbox engine and its Parallel screens are history. Changes: log upload and `closecode` removed, screens built as a
+library with `bx_` resources, no own launcher / share entry points, material-dialogs replaced, AGP 9 build files.

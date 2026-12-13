@@ -99,7 +99,6 @@ class AppRepository(private val ctx: Context) {
         private const val BUILTIN_CLS_BROWSER = "builtin.browser"
         private const val BUILTIN_CLS_NOTIF = "builtin.notifications"
         private const val BUILTIN_CLS_CALC = "builtin.calculator"
-        private const val BUILTIN_CLS_PARALLEL = "builtin.parallel"
         private const val BUILTIN_CLS_YOUTUBE = "builtin.youtube"
         private const val BUILTIN_CLS_VIDEO = "builtin.video"
         private const val BUILTIN_CLS_GALLERY = "builtin.gallery"
@@ -152,9 +151,6 @@ class AppRepository(private val ctx: Context) {
         /** Rounded screen with a hollow play triangle (even-odd fill): the built-in YouTube app. */
         private const val YOUTUBE_PATH =
             "M21.6,7.2c-0.2,-0.9 -0.9,-1.5 -1.8,-1.7C18.2,5 12,5 12,5s-6.2,0 -7.8,0.5c-0.9,0.2 -1.6,0.8 -1.8,1.7C2,8.8 2,12 2,12s0,3.2 0.4,4.8c0.2,0.9 0.9,1.5 1.8,1.7C5.8,19 12,19 12,19s6.2,0 7.8,-0.5c0.9,-0.2 1.6,-0.8 1.8,-1.7C22,15.2 22,12 22,12s0,-3.2 -0.4,-4.8z M10,15V9l5.2,3z"
-        /** Two overlapping sheets (copy icon): the Parallel manager. */
-        private const val PARALLEL_PATH =
-            "M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"
 
         // Calculator glyph (same path as ic_w_calculator.xml, even-odd fill)
         private const val CALC_PATH =
@@ -269,12 +265,6 @@ class AppRepository(private val ctx: Context) {
             "Calculator", ctx.packageName, BUILTIN_CLS_CALC,
             BuiltInIconDrawable(CALC_PATH, Color.parseColor("#9AA7FF"), evenOdd = true),
             section = "calculator"
-        ),
-        // Parallel apps manager (BlackBox virtual space): see parallel/ParallelActivity.kt
-        AppEntry(
-            "Parallel", ctx.packageName, BUILTIN_CLS_PARALLEL,
-            BuiltInIconDrawable(PARALLEL_PATH, Color.parseColor("#8C7BFF")),
-            section = "parallel"
         ),
         // Built-in YouTube app (:youtube module, com.srizwan.YouTube.YouTubeActivity), vector icon only
         AppEntry(

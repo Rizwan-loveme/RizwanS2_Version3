@@ -101,6 +101,7 @@ kapt {
 dependencies {
     // BlackBox virtual-space engine (parallel apps)
     implementation(project(":Bcore"))
+    implementation(project(":blackbox"))
     // Built-in YouTube app (package com.srizwan.YouTube)
     implementation(project(":youtube"))
     // Glass video player + built-in Video app (package com.srizwan.video), used by the File Manager

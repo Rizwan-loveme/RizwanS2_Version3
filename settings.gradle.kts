@@ -125,6 +125,8 @@ include(":app")
 include(":Bcore")
 include(":black-reflection")
 include(":compiler")
+include(":blackbox")
+include(":blackbox-gallery-stub")
 // Built-in YouTube app (native client: NewPipeExtractor + Media3), package com.srizwan.YouTube
 include(":youtube")
 // Glass video player (Media3 ExoPlayer, 4K ready) + the built-in Video app, package com.srizwan.video.

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<com.google.android.material.appbar.MaterialToolbar xmlns:android="http://schemas.android.com/apk/res/android"
+        xmlns:app="http://schemas.android.com/apk/res-auto"
+        android:id="@+id/toolbar"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:theme="@style/bx_ToolBarColorStyle"
+        android:background="@color/bx_primary"
+        android:elevation="0dp"
+        app:title="@string/bx_app_name"
+        app:subtitleTextColor="@color/bx_white"
+        app:titleTextColor="@color/bx_white">
+
+</com.google.android.material.appbar.MaterialToolbar>
