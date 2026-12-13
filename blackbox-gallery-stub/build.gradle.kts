@@ -13,6 +13,8 @@ android {
         versionCode = 1
         versionName = "1.0"
     }
+    // Guest APK that only runs inside BlackBox: targetSdk 28 is kept on purpose, so lint's Google Play rule must not stop the release build.
+    lint { disable += "ExpiredTargetSdkVersion" }
     buildFeatures { viewBinding = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
