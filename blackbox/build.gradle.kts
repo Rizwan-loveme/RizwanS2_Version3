@@ -18,7 +18,11 @@ android {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
     }
-    sourceSets.getByName("main").assets.srcDir(galleryAssets.get().asFile)
+    sourceSets {
+        getByName("main") {
+            assets.srcDir(galleryAssets.get().asFile)
+        }
+    }
 }
 
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21) } }
@@ -32,6 +36,10 @@ val copyGalleryApk = tasks.register<Copy>("copyBlackBoxGuestGalleryApk") {
     into(galleryAssets)
 }
 tasks.named("preBuild") { dependsOn(copyGalleryApk) }
+// asset merge and lint tasks read the generated folder too: declare it, or Gradle fails on an implicit dependency
+tasks.configureEach {
+    if (name.contains("Lint") || (name.startsWith("merge") && name.endsWith("Assets"))) dependsOn(copyGalleryApk)
+}
 
 dependencies {
     implementation(project(":Bcore"))
