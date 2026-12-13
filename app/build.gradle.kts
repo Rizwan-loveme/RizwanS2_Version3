@@ -98,6 +98,12 @@ kapt {
     correctErrorTypes = true
 }
 
+// com.tbuonomo:dotsindicator:4.2 (:blackbox) pulls kotlin-android-extensions-runtime 1.4.31, whose kotlinx.android.parcel.* classes
+// are also in kotlin-parcelize-runtime (checkReleaseDuplicateClasses). Keep only the parcelize one.
+configurations.all {
+    exclude(group = "org.jetbrains.kotlin", module = "kotlin-android-extensions-runtime")
+}
+
 dependencies {
     // BlackBox virtual-space engine (parallel apps)
     implementation(project(":Bcore"))
