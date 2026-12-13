@@ -312,6 +312,13 @@ jobs:
           bash fulguris/tools/fetch-upstream.sh
           echo "Fulguris: $(cat fulguris/UPSTREAM_VERSION)"; du -sh fulguris/upstream
 
+      # QuickBall (chayanforyou/QuickBall): fetched at the commit pinned in quickball/UPSTREAM_VERSION and patched (quickball/tools/).
+      - name: Fetch QuickBall source
+        run: |
+          set -e
+          bash quickball/tools/fetch-upstream.sh
+          echo "QuickBall: $(cat quickball/UPSTREAM_VERSION)"; du -sh quickball/upstream
+
       # MAME (:mame module): the MAME core libMAME4droid.so (367 MB, taken out of the official v1.41.2 release APK) and res/raw/files.zip (64 MB)
       # are not in the repo. mame/tools/fetch-upstream.sh downloads them (curl with retries) and checks every SHA-256 against mame/UPSTREAM_SHA256;
       # a wrong hash or a wrong MameLaunch.UPSTREAM_VERSION stops the run here, early. The Gradle task fetchMameCore runs the same script before

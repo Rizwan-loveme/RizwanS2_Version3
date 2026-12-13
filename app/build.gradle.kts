@@ -128,6 +128,8 @@ dependencies {
     implementation(project(":openmanager"))
     // Fulguris: built-in web browser, package fulguris. Sources are fetched at build time (fulguris/tools/fetch-upstream.sh).
     implementation(project(":fulguris"))
+    // QuickBall floating ball. Sources are fetched at build time (quickball/tools/fetch-upstream.sh).
+    implementation(project(":quickball"))
     implementation("com.google.dagger:hilt-android:2.60.1")
     kapt("com.google.dagger:hilt-compiler:2.60.1")
     // :openmanager (smbj and friends): one BouncyCastle in the APK

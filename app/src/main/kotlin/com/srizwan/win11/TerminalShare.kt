@@ -59,6 +59,7 @@ object TerminalShare : TuiHost.Share {
         add(BuiltIn("storagestudio", STUDIO_NAME, "builtin.storagestudio"))
         add(BuiltIn("openmanager", OPENMANAGER_NAME, "builtin.openmanager"))
         add(BuiltIn("fulguris", FULGURIS_NAME, "builtin.fulguris"))
+        add(BuiltIn("quickball", QUICKBALL_NAME, "builtin.quickball"))
     }
 
     // ── lists (the Start menu's preferences) ─────────────────────────

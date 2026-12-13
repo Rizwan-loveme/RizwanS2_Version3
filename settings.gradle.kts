@@ -100,6 +100,25 @@ run {
     }
 }
 
+// QuickBall (chayanforyou/QuickBall, GPL-3.0) floating ball: upstream sources are fetched at the commit pinned in quickball/UPSTREAM_VERSION.
+// Needs bash + git + python3 (Linux / macOS / CI). Offline / own copy: QUICKBALL_SKIP_FETCH=1.
+run {
+    val quickBallDir = File(settingsDir, "quickball")
+    val fetchScript = File(quickBallDir, "tools/fetch-upstream.sh")
+    if (fetchScript.isFile) {
+        try {
+            val proc = ProcessBuilder("bash", fetchScript.absolutePath).directory(quickBallDir).inheritIO().start()
+            if (proc.waitFor() != 0) {
+                throw GradleException("quickball/tools/fetch-upstream.sh failed (see the lines above). Needs bash, git, python3 and access to github.com.")
+            }
+        } catch (e: java.io.IOException) {
+            if (!File(quickBallDir, "upstream/.prepared").isFile) {
+                throw GradleException("Cannot run bash to fetch QuickBall (quickball/tools/fetch-upstream.sh): ${e.message}")
+            }
+        }
+    }
+}
+
 rootProject.name = "Win11"
 include(":app")
 // BlackBox engine (parallel apps / "Open in black box"): see NOTICE-BlackBox.md
@@ -167,3 +186,5 @@ include(":openmanager")
 include(":fulguris")
 include(":fulguris-preference")
 include(":fulguris-appintro")
+// QuickBall floating ball (:quickball), package io.github.chayanforyou.quickball, its own process. See NOTICE-QuickBall.md and quickball/README.md.
+include(":quickball")

@@ -24,3 +24,4 @@ storagestudio/upstream/
 openmanager/upstream/
 # Fulguris sources are fetched at build time (fulguris/tools/fetch-upstream.sh)
 fulguris/upstream/
+quickball/upstream/

@@ -764,6 +764,8 @@ class MainActivity : AppCompatActivity() {
                     openOpenManager()
                 } else if (section == "fulguris") {
                     openFulguris()
+                } else if (section == "quickball") {
+                    openQuickBall()
                 } else if (section == "parallel") {
                     try { startActivity(Intent(this, com.srizwan.win11.parallel.ParallelActivity::class.java)) }
                     catch (e: Throwable) { AppLog.e(LOGT, "cannot open ParallelActivity", e) }
@@ -935,7 +937,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * rizwans2://open | files (optional ?path=folder) | browser | dialer | sms | youtube | video | gallery | camera (optional ?mode=video) | j2me | ppsspp | amaze (optional ?path=folder) | terminal | theme (shows the current one) | theme/choose (the two theme cards) | theme/terminal | theme/win11 | seal (alias downloader; optional ?url=<http(s) link> opens its download sheet for that link) | mame | storagestudio (alias studio) | openmanager (alias om) | fulguris (optional ?url=<http(s) link>) | chooser | start | quick  (anything else just opens the launcher).
+     * rizwans2://open | files (optional ?path=folder) | browser | dialer | sms | youtube | video | gallery | camera (optional ?mode=video) | j2me | ppsspp | amaze (optional ?path=folder) | terminal | theme (shows the current one) | theme/choose (the two theme cards) | theme/terminal | theme/win11 | seal (alias downloader; optional ?url=<http(s) link> opens its download sheet for that link) | mame | storagestudio (alias studio) | openmanager (alias om) | fulguris (optional ?url=<http(s) link>) | quickball | chooser | start | quick  (anything else just opens the launcher).
      * Numbers: rizwans2://1, rizwans2://#1 and rizwans2://app/1 open app number 1 of the Start menu's "All apps" list (as shown on screen).
      */
     internal fun handleDeepLink(uri: Uri) {
@@ -995,6 +997,8 @@ class MainActivity : AppCompatActivity() {
                 "openmanager", "om" -> openOpenManager()
                 // Fulguris (:fulguris, FulgurisLauncher.kt): rizwans2://fulguris, rizwans2://fulguris?url=https://... opens that page
                 "fulguris" -> openFulguris(uri.getQueryParameter("url"))
+                // QuickBall (:quickball, QuickBallLauncher.kt): rizwans2://quickball
+                "quickball" -> openQuickBall()
                 // Chooser step 11: the settings of the own Open with / Share sheets (grid or list, saved apps, recent apps)
                 "chooser" -> com.srizwan.chooser.settings.ChooserSettings.open(this)
                 else -> { // "open" and anything unknown

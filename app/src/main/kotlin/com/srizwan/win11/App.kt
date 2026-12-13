@@ -39,6 +39,8 @@ import java.io.File
  *
  * The built-in Fulguris browser (:fulguris, package fulguris) runs in its own processes (":fulguris", ":fulguris_incognito"). It needs this class to be a Hilt
  * application (@HiltAndroidApp). In those processes only Fulguris is started (FulgurisInit): no BlackBox, no J2ME, no launcher log / crash handler.
+ *
+ * The built-in QuickBall floating ball (:quickball) runs in its own process (":quickball"). Nothing of the launcher is started there.
  */
 @HiltAndroidApp
 class App : com.amaze.filemanager.application.AppConfig() {
@@ -48,6 +50,7 @@ class App : com.amaze.filemanager.application.AppConfig() {
         if (isMameProcess()) return // step 7: MAME has no need of the Win11 engines
         if (isShizukuProcess()) return // Shizuku user service of OpenManager / Storage Studio: no engines in the shell process
         if (isFulgurisProcess()) return // Fulguris browser: its own process, no engines
+        if (isQuickBallProcess()) return // QuickBall: its own process, no engines
         if (isMidletProcess()) {
             ru.playsoftware.j2meloader.EmulatorApplication.attachMidletProcess(this)
             return
@@ -79,7 +82,7 @@ class App : com.amaze.filemanager.application.AppConfig() {
             }
             return
         }
-        if (isMameProcess() || isMidletProcess() || isShizukuProcess()) return
+        if (isMameProcess() || isMidletProcess() || isShizukuProcess() || isQuickBallProcess()) return
         try {
             BlackBoxCore.get().doCreate()
         } catch (e: Throwable) {
@@ -126,6 +129,9 @@ class App : com.amaze.filemanager.application.AppConfig() {
 
     /** true in the Fulguris processes (":fulguris", ":fulguris_incognito"). */
     private fun isFulgurisProcess(): Boolean = FulgurisInit.isFulgurisProcess(packageName, currentProcessName())
+
+    /** true in the QuickBall process (process name == package name + ":quickball"). */
+    private fun isQuickBallProcess(): Boolean = currentProcessName() == "$packageName:quickball"
 
     /** true in the MAME process (process name == package name + ":mame"; every activity of :mame has android:process=":mame"). */
     private fun isMameProcess(): Boolean = currentProcessName() == "$packageName:mame"
