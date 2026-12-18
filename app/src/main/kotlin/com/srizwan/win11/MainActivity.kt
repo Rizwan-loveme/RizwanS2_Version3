@@ -372,6 +372,7 @@ class MainActivity : AppCompatActivity() {
     override fun onPause() {
         super.onPause()
         AppLog.d(LOGT, "onPause")
+        try { if (::explorerUi.isInitialized) explorerUi.setHostActive(false) } catch (e: Exception) { }
         saveState()
         // a tab that is playing audio / video keeps playing in the background (BrowserMedia.kt)
         webTabs.forEach {
@@ -391,6 +392,8 @@ class MainActivity : AppCompatActivity() {
             try { it.webView.onResume() } catch (e: Exception) { }
         }
         resumePopups()
+        // back from another app / the gallery / the video player: new files in the open folder show up at once
+        try { if (::explorerUi.isInitialized) explorerUi.setHostActive(true) } catch (e: Exception) { }
         // back from a file manager / gallery: the Downloads list may be out of date
         if (::downloadsView.isInitialized && downloadsView.visibility == View.VISIBLE) DlEngine.refreshFromStorage()
         if (isUIInitialized) tabLayout.visibility = View.VISIBLE

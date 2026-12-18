@@ -20,4 +20,10 @@
     <string name="vp_cd_refresh">Refresh the list</string>
     <string name="vp_cd_empty">No videos found</string>
     <string name="vp_cd_lock">Permission needed</string>
+    <string name="vp_cd_subtitle">Subtitles</string>
+    <string name="vp_sub_add">Add SRT from file</string>
+    <string name="vp_sub_toggle">Show subtitles</string>
+    <string name="vp_sub_remove">Remove subtitle</string>
+    <string name="vp_sub_loaded">Subtitle added</string>
+    <string name="vp_sub_failed">Could not read this subtitle file</string>
 </resources>

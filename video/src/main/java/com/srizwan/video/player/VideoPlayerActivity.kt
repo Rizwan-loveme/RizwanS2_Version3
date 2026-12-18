@@ -73,6 +73,12 @@ class VideoPlayerActivity : AppCompatActivity() {
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
+    // Subtitle (.srt) picked from a file: copied into the cache as clean UTF-8 (SubtitleFiles) and added to the playing video
+    private val subtitlePicker =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) importSubtitle(uri)
+        }
+
     private val listener = object : Player.Listener {
         override fun onPlayerError(error: PlaybackException) {
             showError(iconFor(error))
@@ -92,10 +98,12 @@ class VideoPlayerActivity : AppCompatActivity() {
             hideResumeHint()
             updateTitle()
             updateQualityChip()
+            updateSubtitleChip()
         }
 
         override fun onTracksChanged(tracks: Tracks) {
             updateQualityChip()
+            updateSubtitleChip()
         }
 
         override fun onVideoSizeChanged(videoSize: VideoSize) {
@@ -146,6 +154,7 @@ class VideoPlayerActivity : AppCompatActivity() {
             b.titleView.visibility = v
         }
         b.qualityButton.setOnClickListener { showQualitySheet() }
+        b.subtitleButton.setOnClickListener { showSubtitleSheet() }
         b.backgroundButton.setOnClickListener { toggleBackground() }
         placeTitleAboveOrBeside()
         b.floatButton.setImageDrawable(VectorLabelDrawable(this, null, R.drawable.vp_ic_float, iconSizeDp = 20f))
@@ -155,6 +164,7 @@ class VideoPlayerActivity : AppCompatActivity() {
         updateSpeedChip(VideoPrefs.speed(this))
         updateQualityChip()
         updateBackgroundChip()
+        updateSubtitleChip()
         updateTitle()
         askNotificationPermissionOnce()
         // opened while the phone is already sideways: start in fullscreen
@@ -169,7 +179,7 @@ class VideoPlayerActivity : AppCompatActivity() {
 
     /** Glass background for every chip and hint (the look is code, so there is no shape xml). */
     private fun styleGlass() {
-        listOf(b.shareButton, b.floatButton, b.backgroundButton, b.qualityButton, b.speedButton).forEach {
+        listOf(b.shareButton, b.floatButton, b.backgroundButton, b.subtitleButton, b.qualityButton, b.speedButton).forEach {
             it.background = GlassDrawable(this, 20f)
         }
         listOf(b.seekHintLeft, b.seekHintRight, b.gestureHint).forEach {
@@ -408,6 +418,7 @@ class VideoPlayerActivity : AppCompatActivity() {
         b.controls.bind(player)
         updateSpeedChip(player.playbackParameters.speed)
         updateQualityChip()
+        updateSubtitleChip()
         updateTitle()
     }
 
@@ -505,6 +516,57 @@ class VideoPlayerActivity : AppCompatActivity() {
             VideoEngine.setMaxHeight(if (which == 0) VideoEngine.AUTO else heights[which - 1])
             updateQualityChip()
         }
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Subtitles (.srt)
+    // ---------------------------------------------------------------------------------------------
+
+    /** The subtitle chip is dim until a subtitle is loaded and shown. */
+    private fun updateSubtitleChip() {
+        b.subtitleButton.setImageDrawable(VectorLabelDrawable(this, null, R.drawable.vp_ic_subtitles, iconSizeDp = 20f))
+        b.subtitleButton.alpha = if (VideoEngine.hasSubtitle() && VideoEngine.subtitlesOn) 1f else 0.6f
+    }
+
+    /** Subtitle sheet: add an SRT from a file; with a subtitle loaded also show / hide it and remove it. */
+    private fun showSubtitleSheet() {
+        if (VideoEngine.peek() == null) return
+        val rows = ArrayList<GlassSheet.Row>(3)
+        rows.add(GlassSheet.Row(R.drawable.vp_ic_subtitle_add, getString(R.string.vp_sub_add), false))
+        val has = VideoEngine.hasSubtitle()
+        if (has) {
+            rows.add(GlassSheet.Row(R.drawable.vp_ic_subtitles, getString(R.string.vp_sub_toggle), VideoEngine.subtitlesOn))
+            rows.add(GlassSheet.Row(R.drawable.vp_ic_delete, getString(R.string.vp_sub_remove), false))
+        }
+        GlassSheet.show(this, rows) { which ->
+            when (which) {
+                0 -> try {
+                    // an .srt has no fixed mime type, so every file is offered
+                    subtitlePicker.launch(arrayOf("*/*"))
+                } catch (e: Throwable) {
+                    GlassToast.show(this, R.drawable.vp_ic_error, getString(R.string.vp_sub_failed))
+                }
+                1 -> { VideoEngine.setSubtitlesEnabled(!VideoEngine.subtitlesOn); updateSubtitleChip() }
+                2 -> { VideoEngine.clearSubtitle(); updateSubtitleChip() }
+            }
+        }
+    }
+
+    /** Copies the picked file on a background thread, then adds it to the playing video. */
+    private fun importSubtitle(uri: Uri) {
+        val app = applicationContext
+        Thread {
+            val result = SubtitleFiles.importUri(app, uri)
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (result != null && VideoEngine.setSubtitle(result.file, result.name)) {
+                    updateSubtitleChip()
+                    GlassToast.show(this, R.drawable.vp_ic_check, getString(R.string.vp_sub_loaded))
+                } else {
+                    GlassToast.show(this, R.drawable.vp_ic_error, getString(R.string.vp_sub_failed))
+                }
+            }
+        }.start()
     }
 
     private fun updateSpeedChip(speed: Float) {

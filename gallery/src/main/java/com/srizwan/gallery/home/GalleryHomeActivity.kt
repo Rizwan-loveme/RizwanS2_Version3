@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import android.provider.MediaStore
 import android.provider.Settings
 import android.text.Editable
 import android.text.InputType
@@ -37,6 +38,8 @@ import com.srizwan.gallery.data.GalleryImage
 import com.srizwan.gallery.data.GalleryPermission
 import com.srizwan.gallery.data.GalleryPrefs
 import com.srizwan.gallery.data.GalleryRepository
+import com.srizwan.gallery.data.MediaDirs
+import com.srizwan.gallery.data.MediaWatch
 import com.srizwan.gallery.ui.GlassBar
 import com.srizwan.gallery.ui.GlassDrawable
 import com.srizwan.gallery.ui.GlassEmptyState
@@ -119,6 +122,9 @@ class GalleryHomeActivity : AppCompatActivity() {
     private var lastLoadAt = 0L
     private var permissionAsked = false
 
+    /** Reloads the list by itself when a picture is added, changed or deleted anywhere (camera, download, another app). */
+    private var watch: MediaWatch? = null
+
     /** "All files access" as it was at the last load: a change (the user allowed it in the settings) reloads with the folder scan. */
     private var lastAllFiles = false
 
@@ -154,14 +160,17 @@ class GalleryHomeActivity : AppCompatActivity() {
         super.onStart()
         GlassToast.host = this
         refreshIfNeeded()
+        startWatch()
     }
 
     override fun onStop() {
         if (GlassToast.host === this) GlassToast.host = null
+        watch?.stop()
         super.onStop()
     }
 
     override fun onDestroy() {
+        watch?.stop()
         scope.cancel()
         super.onDestroy()
     }
@@ -391,6 +400,27 @@ class GalleryHomeActivity : AppCompatActivity() {
 
     // ── loading and filtering ────────────────────────────────────────────────
 
+    /** Starts the live watch of MediaStore and of the folders the pictures are in (see [MediaWatch]). */
+    private fun startWatch() {
+        val w = watch ?: MediaWatch(
+            this,
+            listOf(MediaStore.Images.Media.EXTERNAL_CONTENT_URI),
+            GalleryRepository.EXTENSIONS,
+            MediaDirs.pictures()
+        ) { onPicturesChanged() }.also { watch = it }
+        w.setDirs(watchDirsOf(all))
+        w.start()
+    }
+
+    private fun watchDirsOf(list: List<GalleryImage>): List<String> =
+        list.asSequence().map { it.folderPath }.distinct().take(40).toList()
+
+    /** A picture was added / changed / deleted somewhere: load the list again (the folder scan included). */
+    private fun onPicturesChanged() {
+        if (isDestroyed || !GalleryPermission.has(this)) return
+        reload(force = true)
+    }
+
     /** Loads (or reloads) the pictures when the screen comes to the front. */
     private fun refreshIfNeeded() {
         if (!GalleryPermission.has(this)) {
@@ -442,6 +472,7 @@ class GalleryHomeActivity : AppCompatActivity() {
                 return@launch
             }
             all = list
+            watch?.setDirs(watchDirsOf(list))
             rebuild()
         }
     }

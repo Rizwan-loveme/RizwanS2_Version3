@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.provider.MediaStore
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.View
@@ -23,6 +24,7 @@ import com.srizwan.gallery.data.GalleryImage
 import com.srizwan.gallery.data.GalleryPermission
 import com.srizwan.gallery.data.GalleryPrefs
 import com.srizwan.gallery.data.GalleryRepository
+import com.srizwan.gallery.data.MediaWatch
 import com.srizwan.gallery.data.SortBy
 import com.srizwan.gallery.home.GalleryNav
 import com.srizwan.gallery.home.PhotoItem
@@ -121,11 +123,28 @@ class GalleryAlbumActivity : AppCompatActivity() {
         }
         GlassToast.host = this
         load()
+        startWatch()
     }
 
     override fun onStop() {
         if (GlassToast.host === this) GlassToast.host = null
+        watch?.stop()
         super.onStop()
+    }
+
+    /** New / deleted pictures in this album's folder (or anywhere in MediaStore) reload the album by themselves. */
+    private var watch: MediaWatch? = null
+
+    private fun startWatch() {
+        val w = watch ?: MediaWatch(
+            this,
+            listOf(MediaStore.Images.Media.EXTERNAL_CONTENT_URI),
+            GalleryRepository.EXTENSIONS,
+            listOf(folderPath)
+        ) {
+            if (!isDestroyed && GalleryPermission.has(this)) load(force = true)
+        }.also { watch = it }
+        w.start()
     }
 
     /** Rotation / split screen (the screen is not recreated): new insets, the skeleton and the thumbnails follow the new width. */
@@ -136,6 +155,7 @@ class GalleryAlbumActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        watch?.stop()
         scope.cancel()
         super.onDestroy()
     }

@@ -74,6 +74,16 @@
             android:paddingEnd="10dp" />
 
         <ImageView
+            android:id="@+id/subtitle_button"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:layout_marginEnd="8dp"
+            android:contentDescription="@string/vp_cd_subtitle"
+            android:minWidth="40dp"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp" />
+
+        <ImageView
             android:id="@+id/quality_button"
             android:layout_width="wrap_content"
             android:layout_height="40dp"

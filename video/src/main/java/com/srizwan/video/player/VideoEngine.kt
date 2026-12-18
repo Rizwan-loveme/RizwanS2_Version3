@@ -10,7 +10,10 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
@@ -191,6 +194,7 @@ object VideoEngine {
             .build()
         player.setPlaybackSpeed(VideoPrefs.speed(app))
         player.addListener(endListener)
+        player.addListener(subtitleListener)
         exo = player
         handler.removeCallbacks(saveTick)
         handler.postDelayed(saveTick, SAVE_INTERVAL_MS)
@@ -227,10 +231,17 @@ object VideoEngine {
         val shownName = name?.takeIf { it.isNotBlank() }
             ?: uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
             ?: "Video"
-        val item = MediaItem.Builder()
+        // a subtitle that sits beside the video (Name.srt) is loaded with it; a new video never keeps the old subtitle
+        val sidecar = try { SubtitleFiles.sidecarFor(context, source) } catch (e: Throwable) { null }
+        subtitleUri = sidecar?.let { Uri.fromFile(it.file) }
+        subtitleName = sidecar?.name
+        subtitlesOn = true
+        val itemBuilder = MediaItem.Builder()
             .setUri(uri)
             .setMediaMetadata(MediaMetadata.Builder().setTitle(shownName).build())
-            .build()
+        subtitleUri?.let { itemBuilder.setSubtitleConfigurations(listOf(subtitleConfig(it, subtitleName))) }
+        val item = itemBuilder.build()
+        resetTextSelection(player)
         maxHeight = AUTO
         applyHeightLimit(player, AUTO)
         // The state is set BEFORE the item goes into the player: ExoPlayer calls its listeners from inside
@@ -242,6 +253,119 @@ object VideoEngine {
         player.setMediaItem(item, start.coerceAtLeast(0L))
         player.prepare()
         player.playWhenReady = playWhenReady
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Subtitles (.srt)
+    // ---------------------------------------------------------------------------------------------
+
+    private const val SUBTITLE_ID = "vp_srt"
+
+    /** The subtitle file of the loaded video (a cleaned copy in the cache), or null when there is none. */
+    var subtitleUri: Uri? = null
+        private set
+
+    /** Name of that subtitle file, for the sheet. */
+    var subtitleName: String? = null
+        private set
+
+    /** The subtitle is shown (true) or hidden (false); only meaningful while [subtitleUri] is set. */
+    var subtitlesOn: Boolean = true
+        private set
+
+    fun hasSubtitle(): Boolean = subtitleUri != null
+
+    private fun subtitleConfig(uri: Uri, name: String?): MediaItem.SubtitleConfiguration =
+        MediaItem.SubtitleConfiguration.Builder(uri)
+            .setId(SUBTITLE_ID)
+            .setMimeType(MimeTypes.APPLICATION_SUBRIP)
+            .setLabel(name)
+            .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+            .build()
+
+    /** A new video starts with its text track switched on and no old choice left over. */
+    private fun resetTextSelection(player: ExoPlayer) {
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+            .build()
+    }
+
+    /**
+     * Adds the subtitle [file] to the video that plays now and shows it. The picture and the position stay
+     * (the player re-reads the same video with the subtitle attached). False when nothing is loaded.
+     */
+    fun setSubtitle(file: File, name: String?): Boolean {
+        val player = exo ?: return false
+        val item = player.currentMediaItem ?: return false
+        val uri = Uri.fromFile(file)
+        subtitleUri = uri
+        subtitleName = name?.takeIf { it.isNotBlank() } ?: file.name
+        subtitlesOn = true
+        reattach(player, item.buildUpon().setSubtitleConfigurations(listOf(subtitleConfig(uri, subtitleName))).build())
+        return true
+    }
+
+    /** Takes the subtitle away again (the video itself is untouched). */
+    fun clearSubtitle() {
+        val player = exo ?: return
+        val item = player.currentMediaItem ?: return
+        subtitleUri = null
+        subtitleName = null
+        subtitlesOn = true
+        reattach(player, item.buildUpon().setSubtitleConfigurations(emptyList()).build())
+    }
+
+    /** Subtitle on / off without removing it. */
+    fun setSubtitlesEnabled(on: Boolean) {
+        val player = exo ?: return
+        if (subtitleUri == null) return
+        subtitlesOn = on
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !on)
+            .build()
+        if (on) selectOurSubtitle(player.currentTracks)
+    }
+
+    private fun reattach(player: ExoPlayer, item: MediaItem) {
+        val position = player.currentPosition
+        val play = player.playWhenReady
+        resetTextSelection(player)
+        player.setMediaItem(item, position)
+        player.prepare()
+        player.playWhenReady = play
+    }
+
+    /** Makes sure the loaded subtitle is the selected text track (or hides every text track when it is off). */
+    private fun selectOurSubtitle(tracks: Tracks) {
+        val player = exo ?: return
+        if (subtitleUri == null) return
+        val params = player.trackSelectionParameters
+        if (!subtitlesOn) {
+            if (!params.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)) {
+                player.trackSelectionParameters = params.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
+            }
+            return
+        }
+        for (group in tracks.groups) {
+            if (group.type != C.TRACK_TYPE_TEXT) continue
+            for (i in 0 until group.length) {
+                if (group.getTrackFormat(i).id != SUBTITLE_ID) continue
+                if (!group.isTrackSelected(i)) {
+                    player.trackSelectionParameters = params.buildUpon()
+                        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                        .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, i))
+                        .build()
+                }
+                return
+            }
+        }
+    }
+
+    private val subtitleListener = object : Player.Listener {
+        override fun onTracksChanged(tracks: Tracks) {
+            selectOurSubtitle(tracks)
+        }
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -325,6 +449,7 @@ object VideoEngine {
         saveResume()
         handler.removeCallbacks(saveTick)
         exo?.removeListener(endListener)
+        exo?.removeListener(subtitleListener)
         exo?.release()
         exo = null
         ctx?.let { PlaybackService.stop(it) }
@@ -333,6 +458,9 @@ object VideoEngine {
         queue = emptyList()
         queueIndex = -1
         title = null
+        subtitleUri = null
+        subtitleName = null
+        subtitlesOn = true
         maxHeight = AUTO
         resumedFromMs = 0L
     }

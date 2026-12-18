@@ -61,6 +61,9 @@ class VideoHomeActivity : AppCompatActivity() {
     private lateinit var list: RecyclerView
     private lateinit var stateBox: ImageView
     private var loading = false
+    /** a change arrived while the list was loading: load once more when that load is done */
+    private var reloadAgain = false
+    private var watch: MediaWatch? = null
     private var items: List<Item> = emptyList()
     private var sort = VideoSort.DATE_NEW
 
@@ -122,9 +125,31 @@ class VideoHomeActivity : AppCompatActivity() {
         super.onResume()
         // also refreshes the "continue" badges after coming back from the player
         load()
+        startWatch()
     }
 
+    override fun onPause() {
+        watch?.stop()
+        super.onPause()
+    }
+
+    /** New / changed / deleted videos anywhere (camera, download, another app, a file manager) reload the list by themselves. */
+    private fun startWatch() {
+        val w = watch ?: MediaWatch(
+            this,
+            listOf(MediaStore.Video.Media.EXTERNAL_CONTENT_URI),
+            VIDEO_EXTENSIONS,
+            MediaDirs.videos()
+        ) { if (!isDestroyed) load() }.also { watch = it }
+        w.setDirs(watchDirsOf(items))
+        w.start()
+    }
+
+    private fun watchDirsOf(list: List<Item>): List<String> =
+        list.asSequence().mapNotNull { it.path.substringBeforeLast('/', "").ifEmpty { null } }.distinct().take(40).toList()
+
     override fun onDestroy() {
+        watch?.stop()
         io.shutdown()
         super.onDestroy()
     }
@@ -156,7 +181,7 @@ class VideoHomeActivity : AppCompatActivity() {
             adapter.submit(emptyList())
             return
         }
-        if (loading) return
+        if (loading) { reloadAgain = true; return }
         loading = true
         val app = applicationContext
         io.execute {
@@ -165,7 +190,9 @@ class VideoHomeActivity : AppCompatActivity() {
                 loading = false
                 if (isDestroyed) return@post
                 items = result
+                watch?.setDirs(watchDirsOf(result))
                 adapter.submit(sort.sorted(result))
+                if (reloadAgain) { reloadAgain = false; load() }
                 if (result.isEmpty()) showState(R.drawable.vp_ic_play, R.string.vp_cd_empty) { load() } else stateBox.visibility = View.GONE
             }
         }

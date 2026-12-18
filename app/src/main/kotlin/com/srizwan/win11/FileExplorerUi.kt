@@ -675,6 +675,121 @@ class ExplorerUi(
         return RippleDrawable(ColorStateList.valueOf(WX.RIPPLE), glass, mask)
     }
 
+    // ── Auto refresh ─────────────────────────────────────────────
+    // A file that is created, deleted or moved in the open folder (by another app, the camera, a download,
+    // a copy) shows up without pulling or reopening: a FileObserver on the folder reloads it quietly (no
+    // skeleton, DiffUtil animates only the changed rows, the scroll position stays). A slow poll of the
+    // folder's date is the safety net for file systems that do not report events. New / removed pictures,
+    // videos and music are also handed to the media scanner, so Gallery and Video lists follow too.
+    private var watcher: android.os.FileObserver? = null
+    private var watchedPath: String? = null
+    private var hostActive = true
+    private var autoDirty = false
+    private var lastStamp = 0L
+    private var loading = false
+    private val autoRunnable = Runnable { autoRefreshNow() }
+    private val pollRunnable = object : Runnable {
+        override fun run() {
+            pollTick()
+            if (hostActive) mainHandler.postDelayed(this, AUTO_POLL_MS)
+        }
+    }
+
+    init {
+        mainHandler.postDelayed(pollRunnable, AUTO_POLL_MS)
+    }
+
+    /** The screen goes to the background (false) or comes back (true): coming back reloads what changed meanwhile. */
+    fun setHostActive(on: Boolean) {
+        hostActive = on
+        mainHandler.removeCallbacks(pollRunnable)
+        if (on) {
+            mainHandler.postDelayed(pollRunnable, AUTO_POLL_MS)
+            mainHandler.removeCallbacks(autoRunnable)
+            mainHandler.postDelayed(autoRunnable, 150L)
+        } else {
+            mainHandler.removeCallbacks(autoRunnable)
+        }
+    }
+
+    /** Quiet reload of the open folder right now (used after something else changed files). */
+    fun refreshNow() {
+        autoDirty = true
+        mainHandler.removeCallbacks(autoRunnable)
+        mainHandler.post(autoRunnable)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun watchDir(dir: File) {
+        val path = dir.absolutePath
+        if (path == watchedPath && watcher != null) return
+        stopWatch()
+        watchedPath = path
+        val mask = android.os.FileObserver.CREATE or android.os.FileObserver.DELETE or
+            android.os.FileObserver.MOVED_FROM or android.os.FileObserver.MOVED_TO or
+            android.os.FileObserver.CLOSE_WRITE or android.os.FileObserver.DELETE_SELF or
+            android.os.FileObserver.MOVE_SELF
+        val o = object : android.os.FileObserver(path, mask) {
+            override fun onEvent(event: Int, name: String?) {
+                mainHandler.post { onDirEvent(event and android.os.FileObserver.ALL_EVENTS, path, name) }
+            }
+        }
+        try {
+            o.startWatching()
+            watcher = o
+        } catch (_: Throwable) {
+            watcher = null     // the poll below still notices the change
+        }
+    }
+
+    private fun stopWatch() {
+        try { watcher?.stopWatching() } catch (_: Throwable) { }
+        watcher = null
+        watchedPath = null
+    }
+
+    private fun onDirEvent(event: Int, dirPath: String, name: String?) {
+        if (dirPath != watchedPath) return
+        if (name != null && !name.startsWith(".")) {
+            val ext = name.substringAfterLast('.', "").lowercase()
+            val scanEvents = android.os.FileObserver.CLOSE_WRITE or android.os.FileObserver.MOVED_TO or
+                android.os.FileObserver.DELETE or android.os.FileObserver.MOVED_FROM
+            if (ext in SCAN_EXT && (event and scanEvents) != 0) {
+                try {
+                    android.media.MediaScannerConnection.scanFile(
+                        ctx.applicationContext, arrayOf("$dirPath/$name"), null, null
+                    )
+                } catch (_: Throwable) { }
+            }
+        }
+        autoDirty = true
+        mainHandler.removeCallbacks(autoRunnable)
+        if (hostActive) mainHandler.postDelayed(autoRunnable, 400L)
+    }
+
+    private fun pollTick() {
+        val d = lastDir ?: return
+        if (!root.isShown || loading) return
+        val stamp = try { d.lastModified() } catch (_: Throwable) { 0L }
+        if (autoDirty || (lastStamp != 0L && stamp != lastStamp)) autoRefreshNow()
+    }
+
+    private fun autoRefreshNow() {
+        val d = lastDir ?: return
+        val sr = lastRoot ?: return
+        mainHandler.removeCallbacks(autoRunnable)
+        if (!root.isShown) { autoDirty = true; return }       // not on screen: reload when it is shown again
+        if (loading) { mainHandler.postDelayed(autoRunnable, 600L); return }   // a normal load is running
+        autoDirty = false
+        val gen = loadGen
+        loader.load(d) { result ->
+            if (gen != loadGen || loading) return@load
+            if (lastDir?.absolutePath != d.absolutePath) return@load
+            // only a good result replaces the list: a failed quiet reload never turns it into an error card
+            if (result is FolderResult.Content) applyResult(d, sr, result)
+        }
+    }
+
     // ── Public API ───────────────────────────────────────────────
 
     /**
@@ -685,6 +800,8 @@ class ExplorerUi(
     fun load(dir: File, storageRoot: File) {
         lastDir = dir
         lastRoot = storageRoot
+        loading = true
+        watchDir(dir)
         renderCrumbs(dir, storageRoot)
         pathCaption.text = dir.absolutePath.replace(storageRoot.absolutePath, "/storage/emulated/0")
 
@@ -699,6 +816,7 @@ class ExplorerUi(
             val deliver = Runnable {
                 if (gen != loadGen) return@Runnable      // a newer load / cancel came meanwhile
                 deliverRunnable = null
+                loading = false
                 applyResult(dir, storageRoot, result)
                 if (result is FolderResult.Content && result.items.size >= 1000) {
                     try {
@@ -721,8 +839,10 @@ class ExplorerUi(
 
     private fun applyResult(dir: File, storageRoot: File, result: FolderResult) {
         when (result) {
-            is FolderResult.Content ->
+            is FolderResult.Content -> {
+                lastStamp = try { dir.lastModified() } catch (_: Throwable) { 0L }
                 show(dir, storageRoot, result.items, result.free, result.total)
+            }
             is FolderResult.Denied -> showErrorState(
                 StateKind.DENIED,
                 "Permission denied",
@@ -844,6 +964,7 @@ class ExplorerUi(
     fun cancelLoad() {
         loader.cancel()
         loadGen++
+        loading = false
         deliverRunnable?.let { mainHandler.removeCallbacks(it) }
         deliverRunnable = null
         mainHandler.removeCallbacks(showLoadingRunnable)
@@ -853,6 +974,9 @@ class ExplorerUi(
     /** Release the worker threads for good. Call from Activity.onDestroy(). */
     fun destroy() {
         loadGen++
+        loading = false
+        stopWatch()
+        hostActive = false
         deliverRunnable?.let { mainHandler.removeCallbacks(it) }
         deliverRunnable = null
         skeleton.setActive(false)
@@ -1888,3 +2012,11 @@ internal class FastScrollBar(
         super.onDetachedFromWindow()
     }
 }
+
+// Auto refresh (ExplorerUi): poll interval of the safety net, and the file types handed to the media scanner.
+private const val AUTO_POLL_MS = 2500L
+private val SCAN_EXT = setOf(
+    "jpg", "jpeg", "png", "gif", "bmp", "webp", "heic", "heif",
+    "mp4", "mkv", "webm", "avi", "mov", "3gp", "m4v", "ts", "flv", "wmv",
+    "mp3", "m4a", "wav", "ogg", "opus", "flac", "aac"
+)
