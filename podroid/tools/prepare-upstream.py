@@ -16,6 +16,9 @@ Each text patch asserts how often its anchor is found, so a changed upstream fai
                         The JNI symbol names depend on the Java class (com.termux.terminal.JNI), not on the library file name, so nothing else changes.
   7. Kotlin 2.4        : HomeViewModel.meta combines six flows of different types with the vararg combine(); Kotlin 2.4 made the inferred reified type
                         (Comparable<*> & Serializable) an error (TYPE_INTERSECTION_AS_REIFIED_ERROR, release build #39). The type argument is written out.
+  8. Terminal package  : :openmanager vendors Termux's terminal too (com.termux.terminal / com.termux.view); two modules with the same classes stop :app:mergeDexRelease
+                        ("Type com.termux.view.GestureAndScaleRecognizer$1 is defined multiple times", release build #40). Podroid's copy is moved to
+                        com.podroid.termux.terminal / com.podroid.termux.view (folders, package / import lines, the JNI function names in termux.c).
 """
 import os
 import re
@@ -251,5 +254,38 @@ for dp, _, fns in os.walk(UP):
 
 # ---------------------------------------------------------------- 7. Kotlin 2.4: explicit type argument for the vararg combine()
 patch("ui/screens/home/HomeViewModel.kt", "    val meta: StateFlow<HomeMeta> = combine(\n", "    val meta: StateFlow<HomeMeta> = combine<Any?, HomeMeta>(\n", "Kotlin 2.4: combine<Any?, HomeMeta>")
+
+# ---------------------------------------------------------------- 8. terminal package com.termux.{terminal,view} -> com.podroid.termux.{terminal,view}
+TERM_PKG = re.compile(r"\bcom\.termux\.(terminal|view)\b")
+TE_JAVA = os.path.join(UP, "terminal-emulator", "src", "main", "java")
+TV_JAVA = os.path.join(TV, "java")
+renamed = 0
+for base in (TE_JAVA, TV_JAVA, JAVA):
+    for fp in sources(base):
+        s = orig = read(fp)
+        s = TERM_PKG.sub(lambda m: "com.podroid.termux." + m.group(1), s)
+        if s != orig:
+            write(fp, s)
+            renamed += 1
+for base in (TE_JAVA, TV_JAVA):
+    old = os.path.join(base, "com", "termux")
+    new = os.path.join(base, "com", "podroid", "termux")
+    if not os.path.isdir(old):
+        die("folder missing: " + old)
+    os.makedirs(os.path.dirname(new), exist_ok=True)
+    shutil.move(old, new)
+patch_abs(os.path.join(TE, "jni", "termux.c"), "Java_com_termux_terminal_JNI_createSubprocess(", "Java_com_podroid_termux_terminal_JNI_createSubprocess(", "native: JNI function names")
+cfile = os.path.join(TE, "jni", "termux.c")
+cs = read(cfile)
+cs = cs.replace("Java_com_termux_terminal_JNI_", "Java_com_podroid_termux_terminal_JNI_")
+write(cfile, cs)
+for base in (TE_JAVA, TV_JAVA, JAVA, os.path.join(TE, "jni")):
+    for dp, _, fns in os.walk(base):
+        for fn in fns:
+            if fn.endswith((".kt", ".java", ".c", ".h")):
+                t = read(os.path.join(dp, fn))
+                if TERM_PKG.search(t) or "Java_com_termux_" in t:
+                    die("old com.termux package name left in " + os.path.join(dp, fn))
+print("  terminal package renamed to com.podroid.termux in %d files" % renamed)
 
 print("prepare-upstream: done")

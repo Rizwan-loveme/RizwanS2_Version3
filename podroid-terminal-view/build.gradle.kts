@@ -1,4 +1,4 @@
-// Podroid's vendored Termux terminal view (MatanZ/termux-app:sixel4), namespace com.termux.view.
+// Podroid's vendored Termux terminal view (MatanZ/termux-app:sixel4), namespace com.podroid.termux.view (package renamed by prepare-upstream.py: :openmanager has com.termux.* classes too).
 // The sources are fetched at build time with Podroid (podroid/tools/fetch-upstream.sh), see ../podroid/README.md.
 plugins {
     id("com.android.library")
@@ -7,7 +7,7 @@ plugins {
 val src = "../podroid/upstream/terminal-view/src/main"
 
 android {
-    namespace = "com.termux.view"
+    namespace = "com.podroid.termux.view"
     compileSdk = 37
 
     defaultConfig {
