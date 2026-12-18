@@ -14,6 +14,8 @@ Each text patch asserts how often its anchor is found, so a changed upstream fai
   6. Native library   : the terminal's libtermux.so is built as libpodroidtermux.so (ndk-build module + System.loadLibrary). :openmanager ships its own libtermux.so, and
                         two libraries with the same path stop :app:mergeReleaseNativeLibs ("2 files found with path 'lib/arm64-v8a/libtermux.so'", release build #38).
                         The JNI symbol names depend on the Java class (com.termux.terminal.JNI), not on the library file name, so nothing else changes.
+  7. Kotlin 2.4        : HomeViewModel.meta combines six flows of different types with the vararg combine(); Kotlin 2.4 made the inferred reified type
+                        (Comparable<*> & Serializable) an error (TYPE_INTERSECTION_AS_REIFIED_ERROR, release build #39). The type argument is written out.
 """
 import os
 import re
@@ -246,5 +248,8 @@ for dp, _, fns in os.walk(UP):
     for fn in fns:
         if fn.endswith((".kt", ".java")) and 'loadLibrary("termux")' in read(os.path.join(dp, fn)):
             die("another loadLibrary(\"termux\") is left in " + os.path.join(dp, fn))
+
+# ---------------------------------------------------------------- 7. Kotlin 2.4: explicit type argument for the vararg combine()
+patch("ui/screens/home/HomeViewModel.kt", "    val meta: StateFlow<HomeMeta> = combine(\n", "    val meta: StateFlow<HomeMeta> = combine<Any?, HomeMeta>(\n", "Kotlin 2.4: combine<Any?, HomeMeta>")
 
 print("prepare-upstream: done")
