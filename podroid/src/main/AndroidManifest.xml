@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Podroid (:podroid) library manifest, based on upstream (GPL-2.0-or-later, https://github.com/ExTV/Podroid).
+  No launcher entry (the launcher opens com.excp.podroid.MainActivity itself), no <application> attributes (the app's extractNativeLibs / largeHeap apply),
+  and every component runs in the process ":podroid". The two provider authorities carry ".podroid" so they never clash with the launcher's own.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Network (SLIRP user networking, QMP socket, X11 viewer) -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!-- Keep the CPU awake while the VM is running -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <!-- Terminal bell haptic feedback -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <!-- Foreground service for the QEMU process -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+
+    <!-- Autostart the VM on boot when the setting is enabled -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- Android 13+: the foreground service notification -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Direct battery-exemption dialog in the setup wizard -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+    <!-- Full storage access to share the Downloads folder with the VM -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+
+    <uses-feature android:name="android.hardware.opengles.aep" android:required="false" />
+
+    <!-- USB host mode: external USB devices into the VM (per-device consent at run time) -->
+    <uses-feature android:name="android.hardware.usb.host" android:required="false" />
+
+    <!-- Android Virtualization Framework (AVF / pKVM) opt-in: granted with adb on pKVM-capable devices, QEMU is used otherwise -->
+    <uses-feature
+        android:name="android.software.virtualization_framework"
+        android:required="false" />
+    <uses-permission android:name="android.permission.MANAGE_VIRTUAL_MACHINE" />
+    <uses-permission android:name="android.permission.USE_CUSTOM_VIRTUAL_MACHINE" />
+
+    <application>
+
+        <!-- Main activity: the single-activity Compose app -->
+        <activity
+            android:name="com.excp.podroid.MainActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden|keyboard"
+            android:exported="true"
+            android:label="Podroid"
+            android:launchMode="singleTop"
+            android:process=":podroid"
+            android:taskAffinity="${applicationId}.podroid"
+            android:theme="@style/pd_Theme.Podroid"
+            android:windowSoftInputMode="adjustResize">
+            <!-- foreground launch path for automation: an activity launch may always start a foreground service -->
+            <intent-filter>
+                <action android:name="com.excp.podroid.action.START_VM" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- FileProvider for sharing the console log (own subclass: the launcher has a FileProvider of its own) -->
+        <provider
+            android:name="com.excp.podroid.PodroidFileProvider"
+            android:authorities="${applicationId}.podroid.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true"
+            android:process=":podroid">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/pd_file_paths" />
+        </provider>
+
+        <!-- adb-only control surface for test automation (ControlProvider.call() checks shell / root / DUMP in code) -->
+        <provider
+            android:name="com.excp.podroid.engine.control.ControlProvider"
+            android:authorities="${applicationId}.podroid.control"
+            android:exported="true"
+            android:permission="android.permission.DUMP"
+            android:process=":podroid" />
+
+        <!-- Foreground service that hosts the VM -->
+        <service
+            android:name="com.excp.podroid.service.PodroidService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse"
+            android:process=":podroid">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Podman emulation via QEMU" />
+        </service>
+
+        <!-- Boot autostart + Tasker / automation entry point: it only starts / stops the VM through PodroidService -->
+        <receiver
+            android:name="com.excp.podroid.service.VmControlReceiver"
+            android:exported="true"
+            android:process=":podroid">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="com.excp.podroid.action.START_VM" />
+                <action android:name="com.excp.podroid.action.STOP_VM" />
+            </intent-filter>
+        </receiver>
+
+    </application>
+
+</manifest>

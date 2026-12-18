@@ -137,6 +137,8 @@ dependencies {
     implementation(project(":fulguris"))
     // QuickBall floating ball. Sources are fetched at build time (quickball/tools/fetch-upstream.sh).
     implementation(project(":quickball"))
+    // Podroid: built-in rootless Podman / Alpine Linux VM, package com.excp.podroid. Sources and VM files are fetched at build time (podroid/tools/fetch-upstream.sh).
+    implementation(project(":podroid"))
     implementation("com.google.dagger:hilt-android:2.60.1")
     kapt("com.google.dagger:hilt-compiler:2.60.1")
     // :openmanager (smbj and friends): one BouncyCastle in the APK

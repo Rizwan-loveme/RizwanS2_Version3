@@ -119,6 +119,26 @@ run {
     }
 }
 
+// Podroid (ExTV/Podroid, GPL-2.0-or-later) rootless Podman / Alpine Linux VM: upstream sources are fetched at the commit pinned in podroid/UPSTREAM_VERSION, and the prebuilt VM
+// files (QEMU, UML, kernel, initrd, rootfs) are taken out of the official release APK named in podroid/RELEASE_TAG (about 325 MB, curl with retries).
+// Needs bash + git + python3 + curl (Linux / macOS / CI). Offline / own copy: PODROID_SKIP_FETCH=1 (sources in podroid/upstream) or PODROID_APK=/path/to/release.apk.
+run {
+    val podroidDir = File(settingsDir, "podroid")
+    val fetchScript = File(podroidDir, "tools/fetch-upstream.sh")
+    if (fetchScript.isFile) {
+        try {
+            val proc = ProcessBuilder("bash", fetchScript.absolutePath).directory(podroidDir).inheritIO().start()
+            if (proc.waitFor() != 0) {
+                throw GradleException("podroid/tools/fetch-upstream.sh failed (see the lines above). Needs bash, git, python3, curl and access to github.com.")
+            }
+        } catch (e: java.io.IOException) {
+            if (!File(podroidDir, "upstream/.prepared").isFile) {
+                throw GradleException("Cannot run bash to fetch Podroid (podroid/tools/fetch-upstream.sh): ${e.message}")
+            }
+        }
+    }
+}
+
 rootProject.name = "Win11"
 include(":app")
 // BlackBox engine (parallel apps / "Open in black box"): see NOTICE-BlackBox.md
@@ -190,3 +210,9 @@ include(":fulguris-preference")
 include(":fulguris-appintro")
 // QuickBall floating ball (:quickball), package io.github.chayanforyou.quickball, its own process. See NOTICE-QuickBall.md and quickball/README.md.
 include(":quickball")
+// Podroid (ExTV/Podroid): the built-in "Podroid" app, package com.excp.podroid (upstream kept), runs in its own process ":podroid". Pinned in podroid/UPSTREAM_VERSION + RELEASE_TAG,
+// see NOTICE-Podroid.md and podroid/README.md. Sources and VM files are fetched at build time (block above).
+// :podroid-terminal-emulator / :podroid-terminal-view build Podroid's vendored Termux terminal from podroid/upstream/.
+include(":podroid")
+include(":podroid-terminal-emulator")
+include(":podroid-terminal-view")

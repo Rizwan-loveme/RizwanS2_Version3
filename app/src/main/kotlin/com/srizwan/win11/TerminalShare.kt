@@ -59,6 +59,7 @@ object TerminalShare : TuiHost.Share {
         add(BuiltIn("openmanager", OPENMANAGER_NAME, "builtin.openmanager"))
         add(BuiltIn("fulguris", FULGURIS_NAME, "builtin.fulguris"))
         add(BuiltIn("quickball", QUICKBALL_NAME, "builtin.quickball"))
+        if (isPodroidSupported()) add(BuiltIn("podroid", PODROID_NAME, "builtin.podroid"))
     }
 
     // ── lists (the Start menu's preferences) ─────────────────────────

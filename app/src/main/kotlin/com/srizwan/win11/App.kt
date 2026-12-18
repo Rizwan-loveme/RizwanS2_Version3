@@ -37,6 +37,8 @@ import java.io.File
  * application (@HiltAndroidApp). In those processes only Fulguris is started (FulgurisInit): no BlackBox, no J2ME, no launcher log / crash handler.
  *
  * The built-in QuickBall floating ball (:quickball) runs in its own process (":quickball"). Nothing of the launcher is started there.
+ *
+ * The built-in Podroid (:podroid, a Linux VM) runs in its own process (":podroid"). It needs this class to be the Hilt application; only PodroidInit is started there.
  */
 @HiltAndroidApp
 class App : com.amaze.filemanager.application.AppConfig() {
@@ -47,6 +49,7 @@ class App : com.amaze.filemanager.application.AppConfig() {
         if (isShizukuProcess()) return // Shizuku user service of OpenManager / Storage Studio: no engines in the shell process
         if (isFulgurisProcess()) return // Fulguris browser: its own process, no engines
         if (isQuickBallProcess()) return // QuickBall: its own process, no engines
+        if (isPodroidProcess()) return // Podroid: its own process, no engines
         if (isMidletProcess()) {
             ru.playsoftware.j2meloader.EmulatorApplication.attachMidletProcess(this)
             return
@@ -63,6 +66,15 @@ class App : com.amaze.filemanager.application.AppConfig() {
                 FulgurisInit.init(this)
             } catch (e: Throwable) {
                 Log.e("App", "Fulguris init failed", e)
+            }
+            return
+        }
+        if (isPodroidProcess()) {
+            // Podroid (:podroid): the hidden-API exemption and the extraction of its VM files (what upstream's Application does). Only that runs in its process.
+            try {
+                com.excp.podroid.PodroidInit.init(this)
+            } catch (e: Throwable) {
+                Log.e("App", "Podroid init failed", e)
             }
             return
         }
@@ -109,6 +121,9 @@ class App : com.amaze.filemanager.application.AppConfig() {
 
     /** true in the Fulguris processes (":fulguris", ":fulguris_incognito"). */
     private fun isFulgurisProcess(): Boolean = FulgurisInit.isFulgurisProcess(packageName, currentProcessName())
+
+    /** true in the Podroid process (process name == package name + ":podroid"). */
+    private fun isPodroidProcess(): Boolean = com.excp.podroid.PodroidInit.isPodroidProcess(packageName, currentProcessName())
 
     /** true in the QuickBall process (process name == package name + ":quickball"). */
     private fun isQuickBallProcess(): Boolean = currentProcessName() == "$packageName:quickball"

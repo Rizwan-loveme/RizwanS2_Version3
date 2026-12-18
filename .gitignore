@@ -25,3 +25,5 @@ openmanager/upstream/
 # Fulguris sources are fetched at build time (fulguris/tools/fetch-upstream.sh)
 fulguris/upstream/
 quickball/upstream/
+# Podroid sources + prebuilt VM files are fetched at build time (podroid/tools/fetch-upstream.sh)
+podroid/upstream/

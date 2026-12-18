@@ -112,6 +112,10 @@ class AppRepository(private val ctx: Context) {
         private const val BUILTIN_CLS_OPENMANAGER = "builtin.openmanager"
         private const val BUILTIN_CLS_FULGURIS = "builtin.fulguris"
         private const val BUILTIN_CLS_QUICKBALL = "builtin.quickball"
+        private const val BUILTIN_CLS_PODROID = "builtin.podroid"
+        /** A terminal window with a prompt (even-odd fill): the built-in Podroid app (:podroid module). */
+        private const val PODROID_PATH =
+            "M20,4H4C2.89,4 2,4.89 2,6v12c0,1.1 0.89,2 2,2h16c1.1,0 2,-0.9 2,-2V6C22,4.89 21.1,4 20,4zM20,18H4V8h16V18zM18,17h-6v-2h6V17zM7.5,17l-1.41,-1.41L8.67,13l-2.59,-2.59L7.5,9l4,4L7.5,17z"
         /** Ball with a ring (even-odd fill): the built-in QuickBall app (:quickball module). */
         private const val QUICKBALL_PATH =
             "M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM12,5C8.13,5 5,8.13 5,12s3.13,7 7,7 7,-3.13 7,-7S15.87,5 12,5zM12,8C9.79,8 8,9.79 8,12s1.79,4 4,4 4,-1.79 4,-4S14.21,8 12,8z"
@@ -339,6 +343,15 @@ class AppRepository(private val ctx: Context) {
                 "MAME", ctx.packageName, BUILTIN_CLS_MAME,
                 BuiltInIconDrawable(MAME_PATH, Color.parseColor("#F25F5C"), evenOdd = true),
                 section = "mame"
+            )
+        ) else emptyList()
+    ) + (
+        // Built-in Podroid app (:podroid module, com.excp.podroid.MainActivity), vector icon only. Its VM files are 64-bit ARM only: no entry on other phones.
+        if (isPodroidSupported()) listOf(
+            AppEntry(
+                PODROID_NAME, ctx.packageName, BUILTIN_CLS_PODROID,
+                BuiltInIconDrawable(PODROID_PATH, Color.parseColor("#4DD0A1"), evenOdd = true),
+                section = "podroid"
             )
         ) else emptyList()
     ) + (
