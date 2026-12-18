@@ -11,6 +11,9 @@ Each text patch asserts how often its anchor is found, so a changed upstream fai
                         in Podroid's own process ":podroid". Its asset extraction and hidden-API exemption run there as before.
   4. Isolation        : own FileProvider authority ("<package>.podroid.fileprovider"), no in-app update check (it would offer upstream's APK).
   5. Resources        : every resource of Podroid gets the prefix "pd_", the ones of its terminal view "pdt_" (nothing clashes with the other modules).
+  6. Native library   : the terminal's libtermux.so is built as libpodroidtermux.so (ndk-build module + System.loadLibrary). :openmanager ships its own libtermux.so, and
+                        two libraries with the same path stop :app:mergeReleaseNativeLibs ("2 files found with path 'lib/arm64-v8a/libtermux.so'", release build #38).
+                        The JNI symbol names depend on the Java class (com.termux.terminal.JNI), not on the library file name, so nothing else changes.
 """
 import os
 import re
@@ -226,4 +229,22 @@ manifest = re.sub(r"<!--.*?-->", "", read(os.path.join(HERE, "src", "main", "And
 for m in xml_ref.finditer(manifest):
     if (m.group(1), m.group(2)) not in final and not (m.group(1) == "style" and ("style", m.group(2)) in final):
         die("src/main/AndroidManifest.xml uses @%s/%s, which does not exist (prefixed with pd_?)" % (m.group(1), m.group(2)))
+# ---------------------------------------------------------------- 6. native library name (libtermux.so -> libpodroidtermux.so)
+def patch_abs(path, old, new, what):
+    s = read(path).replace("\r\n", "\n")
+    n = s.count(old)
+    if n != 1:
+        die("%s: anchor found %d times (expected 1) in %s" % (what, n, path))
+    write(path, s.replace(old, new))
+    print("  patched: " + what)
+
+
+TE = os.path.join(UP, "terminal-emulator", "src", "main")
+patch_abs(os.path.join(TE, "jni", "Android.mk"), "LOCAL_MODULE:= libtermux\n", "LOCAL_MODULE:= libpodroidtermux\n", "native: ndk-build module name")
+patch_abs(os.path.join(TE, "java", "com", "termux", "terminal", "JNI.java"), 'System.loadLibrary("termux");', 'System.loadLibrary("podroidtermux");', "native: System.loadLibrary")
+for dp, _, fns in os.walk(UP):
+    for fn in fns:
+        if fn.endswith((".kt", ".java")) and 'loadLibrary("termux")' in read(os.path.join(dp, fn)):
+            die("another loadLibrary(\"termux\") is left in " + os.path.join(dp, fn))
+
 print("prepare-upstream: done")

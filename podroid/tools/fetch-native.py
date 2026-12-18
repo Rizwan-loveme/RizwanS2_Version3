@@ -7,7 +7,7 @@ the project's own build of exactly these files.
   <dest>/jniLibs/arm64-v8a/lib{podroid-*,qemu-*,slirp,uml*}.so      (native libs: QEMU is run as a file, so :app packages them extracted)
   <dest>/assets/podroid/{vmlinuz-virt,initrd.img,alpine-rootfs.squashfs}
 
-libtermux.so is not taken: :podroid-terminal-emulator builds it from source. Own copy of the APK: PODROID_APK=/path/file.apk (no download).
+The terminal library (built as libpodroidtermux.so) is not taken: :podroid-terminal-emulator builds it from source. Own copy of the APK: PODROID_APK=/path/file.apk (no download).
 """
 import os
 import re

@@ -1,5 +1,5 @@
 // Podroid's vendored Termux terminal emulator (MatanZ/termux-app:sixel4, GPL-3.0 with the Termux exceptions as in Podroid's CREDITS.md), namespace com.termux.emulator.
-// The sources are fetched at build time with Podroid (podroid/tools/fetch-upstream.sh), see ../podroid/README.md. Its native libtermux.so is built here with ndk-build.
+// The sources are fetched at build time with Podroid (podroid/tools/fetch-upstream.sh), see ../podroid/README.md. Its native library is built here with ndk-build as libpodroidtermux.so (renamed from libtermux.so by prepare-upstream.py: :openmanager ships a libtermux.so, a duplicate stops :app:mergeReleaseNativeLibs).
 plugins {
     id("com.android.library")
 }
