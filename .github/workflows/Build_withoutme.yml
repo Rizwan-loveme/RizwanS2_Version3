@@ -52,6 +52,9 @@ name: Android Release Build (Signed, choose modules)
 # Optional input "apk_abis" (default empty = nothing is filtered): e.g. arm64-v8a,armeabi-v7a keeps only these ABIs in the APK (passes -PapkAbis to Gradle, see app/build.gradle.kts).
 # It is the largest size saving available (drops the x86 / x86_64 copies), but it changes every module's packaged output, so it is off by default. arm64-v8a must stay in the list.
 #
+# App / APK name (input "apk_name", optional): the app name shown on the phone (android:label of <application> in app/src/main/AndroidManifest.xml) is changed in this run's
+# temporary checkout; the same name is also used for the release title and the APK file name (spaces become '-'). Empty = the app name stays RizwanS2 and the file is app-release-signed.apk.
+#
 # Package rename: the old -> new replacement happens only inside this run's
 # temporary checkout. Nothing is committed or pushed, so your repo is untouched.
 #
@@ -76,6 +79,11 @@ on:
       new_package_name:
         description: 'New package name (e.g. com.example.newapp, case-sensitive)'
         required: true
+        type: string
+      apk_name:
+        description: 'App / APK name (shown under the app icon, also the APK file and release name). Empty = keep RizwanS2'
+        required: false
+        default: ''
         type: string
       apk_abis:
         description: 'Optional: keep only these ABIs in the APK, comma separated (e.g. arm64-v8a,armeabi-v7a). Empty = all ABIs (default, unchanged build)'
@@ -275,6 +283,35 @@ jobs:
           fi
 
           echo "Done: '$OLD_PKG' -> '$NEW_PKG', no references left."
+
+      # App / APK name: replaces the literal android:label="RizwanS2" of <application> in the app manifest (the only place the app name is defined; the other
+      # android:label values belong to single activities). Also sets APK_LABEL / APK_FILE for the release steps below. Empty input = nothing changes.
+      - name: Apply app / APK name
+        env:
+          APK_NAME_IN: ${{ inputs.apk_name }}
+        run: |
+          set -e
+          python3 - <<'PY'
+          import os, re
+          from xml.sax.saxutils import escape
+          raw = os.environ.get('APK_NAME_IN', '').strip()
+          env = os.environ['GITHUB_ENV']
+          if not raw:
+              open(env, 'a').write('APK_LABEL=${{ env.APP_NAME }}\nAPK_FILE=app-release-signed.apk\n')
+              print('apk_name empty: app name stays RizwanS2')
+              raise SystemExit(0)
+          assert '\n' not in raw and len(raw) <= 60, 'apk_name must be one line, 60 characters at most'
+          p = 'app/src/main/AndroidManifest.xml'
+          t = open(p, encoding='utf-8').read()
+          old = 'android:label="RizwanS2"'
+          assert t.count(old) == 1, 'android:label="RizwanS2" not found exactly once in the app manifest'
+          label = escape(raw, {'"': '&quot;'})
+          t = t.replace(old, 'android:label="%s"' % label)
+          open(p, 'w', encoding='utf-8').write(t)
+          safe = re.sub(r'[^A-Za-z0-9._-]+', '-', raw).strip('-') or 'app'
+          open(env, 'a').write('APK_LABEL=%s\nAPK_FILE=%s-release-signed.apk\n' % (raw, safe))
+          print('App name set to:', raw, '| APK file:', safe + '-release-signed.apk')
+          PY
 
       # Optional ABI filter (Seal part 7 / 8): -PapkAbis=... keeps only the listed ABIs in the APK (app/build.gradle.kts). Empty input = nothing is filtered.
       # arm64-v8a is required: PPSSPP, MAME and the APK checks below are all arm64.
@@ -837,15 +874,24 @@ jobs:
         if: always()
         run: rm -f release.jks
 
+      - name: Name the APK file
+        run: |
+          set -e
+          if [ "$APK_FILE" != "app-release-signed.apk" ]; then
+            mv app-release-signed.apk "$APK_FILE"
+          fi
+          ls -lh "$APK_FILE"
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: app-release-signed.apk
+          files: ${{ env.APK_FILE }}
           tag_name: withoutme-release-${{ github.run_number }}
-          name: ${{ env.APP_NAME }} v${{ github.run_number }} (Signed Release)
+          name: ${{ env.APK_LABEL }} v${{ github.run_number }} (Signed Release)
           body: |
             Signed Android release APK.
 
+            App name: ${{ env.APK_LABEL }}
             Package name: `${{ inputs.new_package_name }}` (previously `${{ inputs.old_package_name }}`)
             Build: #${{ github.run_number }} (Build_withoutme.yml)
             Modules: MAME ${{ inputs.include_mame }}, PPSSPP ${{ inputs.include_ppsspp }}, J2ME ${{ inputs.include_j2me }}, Seal (Downloader) ${{ inputs.include_seal }}
@@ -853,7 +899,7 @@ jobs:
             Commit: `${{ github.sha }}`
             SHA-256: `${{ steps.verify.outputs.sha256 }}`
 
-            Download: app-release-signed.apk
+            Download: ${{ env.APK_FILE }}
           draft: false
           prerelease: false
         env:
