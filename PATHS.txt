@@ -1,5 +1,9 @@
-BrowserHome.kt -> app/src/main/kotlin/com/srizwan/win11/BrowserHome.kt
-BrowserUi.kt -> app/src/main/kotlin/com/srizwan/win11/BrowserUi.kt
-MainActivity.kt -> app/src/main/kotlin/com/srizwan/win11/MainActivity.kt
-BrowserPopup.kt -> app/src/main/kotlin/com/srizwan/win11/BrowserPopup.kt
-CHANGES-browser-homepage.md -> docs/CHANGES-browser-homepage.md
+AndroidManifest.xml -> chooser/src/main/AndroidManifest.xml
+FilePickerActivity.kt -> chooser/src/main/java/com/srizwan/chooser/picker/FilePickerActivity.kt
+PickerCategories.kt -> chooser/src/main/java/com/srizwan/chooser/picker/PickerCategories.kt
+PickerDrawer.kt -> chooser/src/main/java/com/srizwan/chooser/picker/PickerDrawer.kt
+ch_ic_menu.xml -> chooser/src/main/res/drawable/ch_ic_menu.xml
+colors.xml -> chooser/src/main/res/values/colors.xml
+strings.xml -> chooser/src/main/res/values/strings.xml
+themes.xml -> chooser/src/main/res/values/themes.xml
+CHANGES-chooser-dialog-drawer.md -> docs/CHANGES-chooser-dialog-drawer.md

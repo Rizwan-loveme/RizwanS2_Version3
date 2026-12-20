@@ -1,0 +1,8 @@
+<resources>
+    <color name="ch_bg">#0B0D10</color>
+    <color name="ch_text">#FFFFFF</color>
+    <color name="ch_text_dim">#B3FFFFFF</color>
+    <color name="ch_accent">#4CC2FF</color>
+    <!-- dim behind the file picker dialog -->
+    <color name="ch_scrim">#66000000</color>
+</resources>
