@@ -1,0 +1,10 @@
+<resources>
+    <!-- Dark like WhatsApp Web's own dark mode. Drawn edge to edge, the activity pads itself with the system bar / keyboard insets. -->
+    <style name="Theme.WhatsAppWeb" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/wa_bg</item>
+        <item name="android:statusBarColor">@color/wa_bar</item>
+        <item name="android:navigationBarColor">@color/wa_bg</item>
+        <item name="colorAccent">@color/wa_accent</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

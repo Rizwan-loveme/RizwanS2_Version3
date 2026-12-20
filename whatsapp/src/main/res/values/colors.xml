@@ -1,0 +1,7 @@
+<resources>
+    <color name="wa_bg">#0B141A</color>
+    <color name="wa_bar">#1F2C34</color>
+    <color name="wa_text">#E9EDEF</color>
+    <color name="wa_text_dim">#8696A0</color>
+    <color name="wa_accent">#25D366</color>
+</resources>

@@ -114,6 +114,10 @@ class AppRepository(private val ctx: Context) {
         private const val BUILTIN_CLS_FULGURIS = "builtin.fulguris"
         private const val BUILTIN_CLS_QUICKBALL = "builtin.quickball"
         private const val BUILTIN_CLS_PODROID = "builtin.podroid"
+        private const val BUILTIN_CLS_WHATSAPP = "builtin.whatsapp"
+        /** A chat bubble with a hollow handset (even-odd fill): the built-in WhatsApp Web app (:whatsapp module). */
+        private const val WHATSAPP_PATH =
+            "M12,2C6.48,2 2,6.48 2,12c0,1.85 0.5,3.58 1.38,5.07L2,22l5.05,-1.33C8.5,21.5 10.2,22 12,22c5.52,0 10,-4.48 10,-10S17.52,2 12,2zM16.6,14.5c-0.2,-0.1 -1.2,-0.6 -1.4,-0.7s-0.3,-0.1 -0.5,0.1 -0.6,0.7 -0.7,0.9 -0.3,0.1 -0.5,0 -0.9,-0.3 -1.8,-1.1c-0.7,-0.6 -1.1,-1.3 -1.2,-1.5s0,-0.3 0.1,-0.4l0.3,-0.4c0.1,-0.1 0.1,-0.2 0.2,-0.4s0,-0.3 0,-0.4 -0.5,-1.2 -0.7,-1.6c-0.2,-0.4 -0.4,-0.4 -0.5,-0.4h-0.4c-0.1,0 -0.4,0.1 -0.6,0.3 -0.2,0.2 -0.8,0.8 -0.8,1.9s0.8,2.2 0.9,2.3c0.1,0.2 1.6,2.5 3.9,3.5 0.5,0.2 1,0.4 1.3,0.5 0.5,0.2 1,0.1 1.4,0.1 0.4,-0.1 1.2,-0.5 1.4,-1s0.2,-0.9 0.1,-1c-0.1,-0.1 -0.2,-0.1 -0.4,-0.2z"
         /** A terminal window with a prompt (even-odd fill): the built-in Podroid app (:podroid module). */
         private const val PODROID_PATH =
             "M20,4H4C2.89,4 2,4.89 2,6v12c0,1.1 0.89,2 2,2h16c1.1,0 2,-0.9 2,-2V6C22,4.89 21.1,4 20,4zM20,18H4V8h16V18zM18,17h-6v-2h6V17zM7.5,17l-1.41,-1.41L8.67,13l-2.59,-2.59L7.5,9l4,4L7.5,17z"
@@ -345,6 +349,12 @@ class AppRepository(private val ctx: Context) {
             QUICKBALL_NAME, ctx.packageName, BUILTIN_CLS_QUICKBALL,
             BuiltInIconDrawable(QUICKBALL_PATH, Color.parseColor("#7C8CFF"), evenOdd = true),
             section = "quickball"
+        ),
+        // Built-in WhatsApp Web (:whatsapp module, com.srizwan.whatsapp.WhatsAppActivity), vector icon only
+        AppEntry(
+            WHATSAPP_NAME, ctx.packageName, BUILTIN_CLS_WHATSAPP,
+            BuiltInIconDrawable(WHATSAPP_PATH, Color.parseColor("#25D366"), evenOdd = true),
+            section = "whatsapp"
         )
     ) + (
         // Built-in MAME app (:mame module, com.seleuco.mame4droid.MAME4droid), vector icon only. Its core is 64-bit ARM only: no entry on other phones.

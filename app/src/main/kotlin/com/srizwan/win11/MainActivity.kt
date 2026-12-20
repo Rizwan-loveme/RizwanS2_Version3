@@ -771,6 +771,8 @@ class MainActivity : AppCompatActivity() {
                     openFulguris()
                 } else if (section == "quickball") {
                     openQuickBall()
+                } else if (section == "whatsapp") {
+                    openWhatsApp()
                 } else if (section == "podroid") {
                     openPodroid()
                                 } else {
@@ -941,7 +943,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * rizwans2://open | files (optional ?path=folder) | browser | dialer | sms | youtube | video | gallery | camera (optional ?mode=video) | j2me | ppsspp | amaze (optional ?path=folder) | terminal | theme (shows the current one) | theme/choose (the two theme cards) | theme/terminal | theme/win11 | seal (alias downloader; optional ?url=<http(s) link> opens its download sheet for that link) | mame | storagestudio (alias studio) | openmanager (alias om) | vaultx (alias vx) | fulguris (optional ?url=<http(s) link>) | quickball | podroid | chooser | start | quick  (anything else just opens the launcher).
+     * rizwans2://open | files (optional ?path=folder) | browser | dialer | sms | youtube | video | gallery | camera (optional ?mode=video) | j2me | ppsspp | amaze (optional ?path=folder) | terminal | theme (shows the current one) | theme/choose (the two theme cards) | theme/terminal | theme/win11 | seal (alias downloader; optional ?url=<http(s) link> opens its download sheet for that link) | mame | storagestudio (alias studio) | openmanager (alias om) | vaultx (alias vx) | fulguris (optional ?url=<http(s) link>) | quickball | whatsapp (alias wa; optional ?phone=<number>&text=<message> opens that chat) | podroid | chooser | start | quick  (anything else just opens the launcher).
      * Numbers: rizwans2://1, rizwans2://#1 and rizwans2://app/1 open app number 1 of the Start menu's "All apps" list (as shown on screen).
      */
     internal fun handleDeepLink(uri: Uri) {
@@ -1004,6 +1006,8 @@ class MainActivity : AppCompatActivity() {
                 "fulguris" -> openFulguris(uri.getQueryParameter("url"))
                 // QuickBall (:quickball, QuickBallLauncher.kt): rizwans2://quickball
                 "quickball" -> openQuickBall()
+                // WhatsApp Web (:whatsapp, WhatsAppLauncher.kt): rizwans2://whatsapp (alias wa); rizwans2://whatsapp?phone=8801XXXXXXXXX&text=Hello opens that chat
+                "whatsapp", "wa" -> openWhatsApp(uri.getQueryParameter("phone"), uri.getQueryParameter("text"))
                 // Podroid (:podroid, PodroidLauncher.kt): rizwans2://podroid
                 "podroid" -> openPodroid()
                 // Chooser step 11: the settings of the own Open with / Share sheets (grid or list, saved apps, recent apps)

@@ -240,3 +240,8 @@ include(":quickball")
 include(":podroid")
 include(":podroid-terminal-emulator")
 include(":podroid-terminal-view")
+// WhatsApp Web (:whatsapp), package com.srizwan.whatsapp: the built-in "WhatsApp Web" app, a WebView client of https://web.whatsapp.com with camera / microphone /
+// location / file upload, message notifications (the page's Web Notifications are bridged to Android notifications, kept alive by a foreground service) and downloads.
+// No third-party source code, nothing is fetched at build time. Resources prefixed "wa_". See whatsapp/README.md and docs/CHANGES-whatsapp.md.
+// Used by the Start menu, the Home screen, the terminal and the rizwans2://whatsapp deep link.
+include(":whatsapp")
