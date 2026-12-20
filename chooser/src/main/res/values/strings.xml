@@ -128,4 +128,17 @@
     <string name="ch_picker_documents">Documents</string>
     <string name="ch_picker_cat_empty_title">Nothing here yet</string>
     <string name="ch_picker_cat_empty_text">No files of this kind were found.</string>
+    <string name="ch_cd_batch">Batch upload</string>
+    <string name="ch_batch_toast_on">Batch upload: ON (red)</string>
+    <string name="ch_batch_toast_off">Batch upload: OFF (green)</string>
+    <string name="ch_batch_title">Batch upload queue</string>
+    <string name="ch_batch_next">Next to upload</string>
+    <string name="ch_batch_empty">The queue is empty</string>
+    <string name="ch_batch_count">%d files waiting</string>
+    <string name="ch_batch_auto">Uploading the next file in %d s. Tap anywhere to stop.</string>
+    <string name="ch_batch_upload_now">Upload next</string>
+    <string name="ch_batch_add">Add files</string>
+    <string name="ch_cd_move_up">Move up</string>
+    <string name="ch_cd_move_down">Move down</string>
+    <string name="ch_cd_remove">Remove from queue</string>
 </resources>

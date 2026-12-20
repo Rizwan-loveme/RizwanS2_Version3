@@ -188,6 +188,8 @@ class MainActivity : AppCompatActivity() {
                     FilePicker.uris(result.data).toTypedArray().takeIf { it.isNotEmpty() }
                 else null
             cb.onReceiveValue(results)
+            // Batch upload (red chooser): a file of the batch queue went to the page -> the automatic Send / next-file steps take over
+            BatchAuto.onPickerResult(this, results != null && FilePicker.paths(result.data).isNotEmpty())
         }
 
     /** A website asked for the camera / microphone (getUserMedia): the page's request waits here for the Android permission answer. */

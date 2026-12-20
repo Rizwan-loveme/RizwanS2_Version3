@@ -15,6 +15,7 @@ import java.io.File
  *  - [title]       : replaces the default heading.
  *  - [cameraButton]: shows a Camera button in the top bar (this app's own screens only). Tapping it closes the picker with
  *                    [FilePicker.RESULT_CAMERA] and no data; the caller then opens its own camera. Used by the Browser's uploads.
+ *  - [batchButton] : shows the Batch upload toggle (green / red) in the top bar (this app's own screens only). Used by the Browser's uploads.
  */
 class PickerOptions(
     val multiple: Boolean = false,
@@ -22,7 +23,8 @@ class PickerOptions(
     val foldersOnly: Boolean = false,
     val startDir: File? = null,
     val title: String? = null,
-    val cameraButton: Boolean = false
+    val cameraButton: Boolean = false,
+    val batchButton: Boolean = false
 ) {
     companion object {
 
@@ -61,7 +63,8 @@ class PickerOptions(
                 foldersOnly = intent.getBooleanExtra(FilePicker.EXTRA_FOLDERS_ONLY, false),
                 startDir = intent.getStringExtra(FilePicker.EXTRA_START_DIR)?.takeIf { it.isNotBlank() }?.let { File(it) },
                 title = intent.getStringExtra(FilePicker.EXTRA_TITLE)?.takeIf { it.isNotBlank() }?.take(80),
-                cameraButton = intent.getBooleanExtra(FilePicker.EXTRA_CAMERA_BUTTON, false)
+                cameraButton = intent.getBooleanExtra(FilePicker.EXTRA_CAMERA_BUTTON, false),
+                batchButton = intent.getBooleanExtra(FilePicker.EXTRA_BATCH_BUTTON, false)
             )
         }
     }

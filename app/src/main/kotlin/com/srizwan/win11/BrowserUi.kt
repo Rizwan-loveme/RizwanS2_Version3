@@ -1725,6 +1725,7 @@ internal fun MainActivity.openFileChooser(
 ): Boolean {
     fileUploadCallback?.onReceiveValue(null)
     fileUploadCallback = filePathCallback
+    BatchAuto.pickerOpened = true // the page opened its file chooser (the automatic batch upload waits for it)
     // Own glass file picker (:chooser, step 8) instead of the system's GET_CONTENT screen. The page's accept types and its
     // "multiple" flag are passed on; the result is content:// uris from ChooserFileProvider, which the WebView reads.
     val accept = fileChooserParams?.acceptTypes
@@ -1746,7 +1747,8 @@ internal fun MainActivity.openFileChooser(
         fileChooserLauncher.launch(
             FilePicker.intent(
                 this, multiple = multiple, mimeTypes = accept,
-                cameraButton = uploadAcceptsMedia(accept)
+                cameraButton = uploadAcceptsMedia(accept),
+                batchButton = true // green / red Batch upload toggle: the chosen files go to the page one by one
             )
         )
     } catch (e: Exception) {

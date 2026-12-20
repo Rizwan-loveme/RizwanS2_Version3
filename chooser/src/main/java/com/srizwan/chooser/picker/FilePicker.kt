@@ -33,6 +33,9 @@ object FilePicker {
     /** Own callers only: show a Camera button in the top bar. Tapping it ends the picker with [RESULT_CAMERA] (no data). */
     const val EXTRA_CAMERA_BUTTON = "com.srizwan.chooser.extra.CAMERA_BUTTON"
 
+    /** Own callers only: show the Batch upload toggle (green / red) in the top bar (the Browser's uploads). */
+    const val EXTRA_BATCH_BUTTON = "com.srizwan.chooser.extra.BATCH_BUTTON"
+
     /** Result code of the picker when the user tapped the Camera button (`Activity.RESULT_FIRST_USER`). */
     const val RESULT_CAMERA = Activity.RESULT_FIRST_USER
 
@@ -50,7 +53,8 @@ object FilePicker {
         foldersOnly: Boolean = false,
         startDir: File? = null,
         title: String? = null,
-        cameraButton: Boolean = false
+        cameraButton: Boolean = false,
+        batchButton: Boolean = false
     ): Intent = Intent(context, FilePickerActivity::class.java).apply {
         putExtra(Intent.EXTRA_ALLOW_MULTIPLE, multiple)
         val types = mimeTypes.map { it.trim() }.filter { it.isNotEmpty() }
@@ -59,6 +63,7 @@ object FilePicker {
         if (startDir != null) putExtra(EXTRA_START_DIR, startDir.absolutePath)
         if (!title.isNullOrBlank()) putExtra(EXTRA_TITLE, title)
         if (cameraButton) putExtra(EXTRA_CAMERA_BUTTON, true)
+        if (batchButton) putExtra(EXTRA_BATCH_BUTTON, true)
     }
 
     /** Every uri in a picker result: the clip first, else `data`; empty when nothing was chosen. */

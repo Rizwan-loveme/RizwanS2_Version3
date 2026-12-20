@@ -17,6 +17,7 @@ import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
@@ -28,6 +29,7 @@ import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import androidx.activity.OnBackPressedCallback
 import androidx.annotation.DrawableRes
 import androidx.appcompat.app.AppCompatActivity
@@ -119,6 +121,19 @@ class FilePickerActivity : AppCompatActivity() {
     private lateinit var thumbs: PickerThumbs
     private lateinit var viewToggle: ImageView
 
+    // ── Batch upload (the Browser's uploads): green = normal, red = files are queued and go to the page one by one ──
+    private var batchOn = false
+    private var batchToggle: ImageView? = null
+    private var queuePanel: FrameLayout? = null
+    private var queueRows: LinearLayout? = null
+    private var queueInfo: VectorText? = null
+    private var countdownJob: Job? = null
+    private val batchAvailable get() = options.batchButton && trusted && !options.foldersOnly
+    private val batchActive get() = batchAvailable && batchOn
+
+    /** Many files may be ticked: the page asked for it, or batch mode is red (then the ticked files become the queue). */
+    private val multi get() = options.multiple || batchActive
+
     private fun dp(v: Float) = GlassUi.dp(this, v)
 
     // ── lifecycle ────────────────────────────────────────────────────────
@@ -150,6 +165,8 @@ class FilePickerActivity : AppCompatActivity() {
                 ?: PickerRoots.internal()
         }
 
+        batchOn = batchAvailable && ChooserPrefs.batchOn(this)
+
         edgeToEdge()
         buildUi()
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -157,6 +174,8 @@ class FilePickerActivity : AppCompatActivity() {
         })
         updateChrome()
         reload()
+        // red + files waiting: the next one is selected by itself and goes to the page (the queue can be changed first)
+        if (batchActive && pruneQueue().isNotEmpty()) showQueue(autoStart = true)
     }
 
     override fun onStart() {
@@ -262,6 +281,8 @@ class FilePickerActivity : AppCompatActivity() {
                 setResult(FilePicker.RESULT_CAMERA)
                 finish()
             }
+            // Batch upload toggle: green (default) / red, a vector icon only
+            if (batchAvailable) batchToggle = addAction(R.drawable.ch_ic_batch, R.string.ch_cd_batch) { toggleBatch() }
             addAction(R.drawable.ch_ic_menu, R.string.ch_cd_menu) { toggleDrawer() }
             addAction(R.drawable.ch_ic_search, R.string.ch_cd_search) { openSearch() }
         }
@@ -270,6 +291,7 @@ class FilePickerActivity : AppCompatActivity() {
             if (grid) R.string.ch_cd_view_list else R.string.ch_cd_view_grid
         ) { toggleGrid() }
         bar.addAction(R.drawable.ch_ic_sort, R.string.ch_cd_options) { showOptions() }
+        paintBatchToggle()
 
         crumbRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -535,9 +557,10 @@ class FilePickerActivity : AppCompatActivity() {
     private fun goBack() {
         val dir = currentDir
         when {
+            queuePanel != null -> hideQueue()
             ::drawer.isInitialized && drawer.isOpen -> drawer.close()
             searching -> closeSearch(refresh = true)
-            options.multiple && selected.isNotEmpty() -> clearSelection()
+            multi && selected.isNotEmpty() -> clearSelection()
             category != null -> closeCategory()
             dir != null -> navigate(parentOrHome(dir))
             else -> {
@@ -650,13 +673,13 @@ class FilePickerActivity : AppCompatActivity() {
         when {
             e.isDir -> navigate(e.file)
             options.foldersOnly -> Unit
-            options.multiple -> toggle(e)
+            multi -> toggle(e)
             else -> deliver(listOf(e.file))
         }
     }
 
     private fun onEntryHold(e: PickerEntry) {
-        if (e.kind == PickerEntry.Kind.FILE && options.multiple && !options.foldersOnly) toggle(e)
+        if (e.kind == PickerEntry.Kind.FILE && multi && !options.foldersOnly) toggle(e)
     }
 
     private fun toggle(e: PickerEntry) {
@@ -683,11 +706,11 @@ class FilePickerActivity : AppCompatActivity() {
         if (!::bar.isInitialized) return
         val cat = category
         val title = when {
-            options.multiple && selected.isNotEmpty() -> getString(R.string.ch_picker_selected, selected.size)
+            multi && selected.isNotEmpty() -> getString(R.string.ch_picker_selected, selected.size)
             options.title != null -> options.title
             cat != null -> getString(cat.label)
             options.foldersOnly -> getString(R.string.ch_picker_title_folder)
-            options.multiple -> getString(R.string.ch_picker_title_files)
+            multi -> getString(R.string.ch_picker_title_files)
             else -> getString(R.string.ch_picker_title_file)
         }
         bar.setTitle(title)
@@ -697,7 +720,7 @@ class FilePickerActivity : AppCompatActivity() {
             if (atHome) R.string.ch_cd_close else R.string.ch_cd_back
         )
 
-        val showBottom = options.foldersOnly || (options.multiple && selected.isNotEmpty())
+        val showBottom = options.foldersOnly || (multi && selected.isNotEmpty())
         bottom.visibility = if (showBottom) View.VISIBLE else View.GONE
         if (showBottom) {
             val text = if (options.foldersOnly) currentDir?.name?.ifEmpty { "/" }.orEmpty() else getString(R.string.ch_picker_selected, selected.size)
@@ -718,7 +741,199 @@ class FilePickerActivity : AppCompatActivity() {
             finish()
             return
         }
+        if (batchActive) {
+            // red: the ticked files join the queue (in the order they were ticked); the first one goes to the page
+            val queue = LinkedHashSet(ChooserPrefs.batchQueue(this))
+            queue.addAll(selected)
+            ChooserPrefs.setBatchQueue(this, queue.toList())
+            clearSelection()
+            showQueue(autoStart = true)
+            return
+        }
         deliver(selected.map { File(it) })
+    }
+
+    // ── batch upload ─────────────────────────────────────────────────────
+
+    private fun paintBatchToggle() {
+        batchToggle?.setColorFilter(if (batchOn) BATCH_RED else BATCH_GREEN)
+    }
+
+    private fun toggleBatch() {
+        batchOn = !batchOn
+        ChooserPrefs.setBatchOn(this, batchOn)
+        paintBatchToggle()
+        GlassToast.showOn(
+            this, R.drawable.ch_ic_check,
+            getString(if (batchOn) R.string.ch_batch_toast_on else R.string.ch_batch_toast_off)
+        )
+        if (!batchOn && !options.multiple) clearSelection() else updateChrome()
+        if (batchOn && pruneQueue().isNotEmpty()) showQueue(autoStart = false)
+    }
+
+    /** The queue without files that vanished; saved back. */
+    private fun pruneQueue(): List<String> {
+        val all = ChooserPrefs.batchQueue(this)
+        val ok = all.filter { File(it).isFile }
+        if (ok.size != all.size) ChooserPrefs.setBatchQueue(this, ok)
+        return ok
+    }
+
+    private fun cancelCountdown() {
+        countdownJob?.cancel()
+        countdownJob = null
+        queueInfo?.let { info ->
+            val n = pruneQueue().size
+            info.set(if (n == 0) getString(R.string.ch_batch_empty) else getString(R.string.ch_batch_count, n), 13f, 0xB3FFFFFF.toInt())
+        }
+    }
+
+    private fun hideQueue() {
+        cancelCountdown()
+        queuePanel?.let { (it.parent as? ViewGroup)?.removeView(it) }
+        queuePanel = null
+        queueRows = null
+        queueInfo = null
+    }
+
+    /** Sends the first file of the queue to the page and keeps the rest for the next time the chooser opens. */
+    private fun uploadNext() {
+        val queue = pruneQueue().toMutableList()
+        val first = queue.firstOrNull()
+        if (first == null) {
+            cancelCountdown()
+            renderQueue()
+            return
+        }
+        queue.removeAt(0)
+        ChooserPrefs.setBatchQueue(this, queue)
+        countdownJob?.cancel()
+        deliver(listOf(File(first)))
+    }
+
+    private fun moveInQueue(from: Int, to: Int) {
+        val q = ChooserPrefs.batchQueue(this).toMutableList()
+        if (from !in q.indices || to !in q.indices) return
+        val item = q.removeAt(from)
+        q.add(to, item)
+        ChooserPrefs.setBatchQueue(this, q)
+        renderQueue()
+    }
+
+    private fun removeFromQueue(index: Int) {
+        val q = ChooserPrefs.batchQueue(this).toMutableList()
+        if (index !in q.indices) return
+        q.removeAt(index)
+        ChooserPrefs.setBatchQueue(this, q)
+        renderQueue()
+    }
+
+    private fun renderQueue() {
+        val rows = queueRows ?: return
+        rows.removeAllViews()
+        val q = ChooserPrefs.batchQueue(this)
+        queueInfo?.let { info ->
+            if (countdownJob == null) {
+                info.set(if (q.isEmpty()) getString(R.string.ch_batch_empty) else getString(R.string.ch_batch_count, q.size), 13f, 0xB3FFFFFF.toInt())
+            }
+        }
+        q.forEachIndexed { i, path ->
+            val num = VectorText(this).apply { set((i + 1).toString(), 14f, if (i == 0) BATCH_RED else 0xB3FFFFFF.toInt(), bold = true) }
+            val name = VectorText(this).apply { set(File(path).name, 14f, Color.WHITE, bold = i == 0) }
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = GlassDrawable(this@FilePickerActivity, 18f, strong = i == 0)
+                setPadding(dp(12f), dp(4f), dp(4f), dp(4f))
+                addView(num, LinearLayout.LayoutParams(dp(26f), ViewGroup.LayoutParams.WRAP_CONTENT))
+                addView(name, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(6f) })
+                val up = GlassUi.iconButton(this@FilePickerActivity, R.drawable.ch_ic_arrow_up, R.string.ch_cd_move_up, sizeDp = 38f) {
+                    cancelCountdown(); moveInQueue(i, i - 1)
+                }
+                val down = GlassUi.iconButton(this@FilePickerActivity, R.drawable.ch_ic_arrow_down, R.string.ch_cd_move_down, sizeDp = 38f) {
+                    cancelCountdown(); moveInQueue(i, i + 1)
+                }
+                val del = GlassUi.iconButton(this@FilePickerActivity, R.drawable.ch_ic_close, R.string.ch_cd_remove, sizeDp = 38f) {
+                    cancelCountdown(); removeFromQueue(i)
+                }
+                up.alpha = if (i == 0) 0.3f else 1f
+                down.alpha = if (i == q.size - 1) 0.3f else 1f
+                addView(up); addView(down); addView(del)
+            }
+            rows.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = dp(6f)
+            })
+        }
+    }
+
+    /**
+     * The queue panel over the picker card: the files waiting (the first one is the next to go), with up / down / remove icons.
+     * [autoStart] = the first file goes to the page after a 3 second countdown; a tap anywhere on the panel stops it.
+     */
+    private fun showQueue(autoStart: Boolean) {
+        hideQueue()
+        val title = VectorText(this).apply { set(getString(R.string.ch_batch_title), 18f, Color.WHITE, bold = true) }
+        val info = VectorText(this)
+        queueInfo = info
+        val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        queueRows = rows
+        val scroll = ScrollView(this).apply {
+            overScrollMode = View.OVER_SCROLL_NEVER
+            addView(rows, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        val uploadBtn = GlassButtons.pill(this, getString(R.string.ch_batch_upload_now), primary = true, icon = R.drawable.ch_ic_check) {
+            uploadNext()
+        }
+        val addBtn = GlassButtons.pill(this, getString(R.string.ch_batch_add), primary = false, icon = R.drawable.ch_ic_folder) {
+            hideQueue()
+        }
+        val buttons = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            addView(addBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(10f) })
+            addView(uploadBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        val closeBtn = GlassUi.iconButton(this, R.drawable.ch_ic_close, R.string.ch_cd_close, sizeDp = 42f) { hideQueue() }
+        val head = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(closeBtn)
+        }
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16f), dp(14f), dp(16f), dp(14f))
+            addView(head, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            addView(info, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(4f); bottomMargin = dp(10f)
+            })
+            addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+            addView(buttons, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10f) })
+        }
+        val panel = object : FrameLayout(this) {
+            // any touch stops the countdown (the touch itself still goes on to the buttons)
+            override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+                if (ev.actionMasked == MotionEvent.ACTION_DOWN && countdownJob != null) cancelCountdown()
+                return super.dispatchTouchEvent(ev)
+            }
+        }.apply {
+            background = GlassDrawable(this@FilePickerActivity, 28f, strong = true)
+            isClickable = true
+            addView(column, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        }
+        queuePanel = panel
+        card.addView(panel, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        renderQueue()
+        if (autoStart && pruneQueue().isNotEmpty()) {
+            countdownJob = scope.launch {
+                for (s in 3 downTo 1) {
+                    info.set(getString(R.string.ch_batch_auto, s), 13f, BATCH_RED, bold = true)
+                    delay(1000)
+                }
+                countdownJob = null
+                uploadNext()
+            }
+        }
     }
 
     /** Hands the files back as `content://` uris (own FileProvider) with a read grant; files that vanished are left out. */
@@ -885,5 +1100,7 @@ class FilePickerActivity : AppCompatActivity() {
         private const val STATE_CATEGORY = "picker_category"
         private const val REQ_STORAGE = 7801
         private const val MAX_FOREIGN = 200
+        private const val BATCH_GREEN = 0xFF43D17A.toInt()
+        private const val BATCH_RED = 0xFFFF4D4F.toInt()
     }
 }

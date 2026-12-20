@@ -181,4 +181,24 @@ object ChooserPrefs {
     fun resetPicker(context: Context) {
         prefs(context).edit().remove(PICKER_DIR).remove(PICKER_GRID).remove(PICKER_SORT).remove(PICKER_HIDDEN).apply()
     }
+
+    // ── Batch upload (the Browser's uploads): toggle + queue of files, kept between runs ──
+
+    private const val BATCH_ON = "batch_upload_on"
+    private const val BATCH_QUEUE = "batch_upload_queue"
+
+    /** `true` (red) = batch upload mode; `false` (green, the default) = the picker works as always. */
+    fun batchOn(context: Context): Boolean = prefs(context).getBoolean(BATCH_ON, false)
+
+    fun setBatchOn(context: Context, on: Boolean) {
+        prefs(context).edit().putBoolean(BATCH_ON, on).apply()
+    }
+
+    /** The files still waiting to be uploaded, in upload order (paths). */
+    fun batchQueue(context: Context): List<String> =
+        prefs(context).getString(BATCH_QUEUE, null).orEmpty().split('\n').filter { it.isNotBlank() }
+
+    fun setBatchQueue(context: Context, paths: List<String>) {
+        prefs(context).edit().putString(BATCH_QUEUE, paths.joinToString("\n")).apply()
+    }
 }
