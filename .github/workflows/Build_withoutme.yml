@@ -1,11 +1,13 @@
 name: Android Release Build (Signed, choose modules)
 
-# Build_withoutme.yml = UltimateBuild.yml plus four tick boxes that decide which big built-in apps go into the APK:
+# Build_withoutme.yml = UltimateBuild.yml plus eleven tick boxes that decide which built-in apps go into the APK (the first four are the big ones, the last seven are the fetched-at-build-time apps):
 #   include_mame    (default OFF)  MAME arcade emulator (:mame)
 #   include_ppsspp  (default ON)   PPSSPP PSP emulator (:ppsspp)
 #   include_j2me    (default ON)   J2ME Loader (:j2me + :j2me-dexlib)
 #   include_seal    (default ON)   Seal = "Downloader" (:seal + :seal-color)
-# With all four ticked this file behaves exactly like UltimateBuild.yml. Nothing is committed: every change below happens only in this run's temporary checkout.
+#   include_amaze / include_storagestudio / include_openmanager / include_vaultx / include_fulguris / include_quickball / include_podroid  (all default ON)
+#   Amaze File Manager (:amaze), Storage Studio (:storagestudio), OpenManager (:openmanager), Vault X (:vaultx), Fulguris browser (:fulguris), QuickBall (:quickball), Podroid (:podroid).
+# With all eleven ticked this file behaves exactly like UltimateBuild.yml. Nothing is committed: every change below happens only in this run's temporary checkout.
 #
 # What an UNTICKED box does (the modules always stay in the Gradle build, because :app's Kotlin code uses their classes directly; removing them would break compilation):
 #   MAME    : the 367 MB core + 64 MB files.zip are not downloaded (the "Fetch MAME core" step and the :mame:fetchMameCore task are skipped; APK about 170 MB smaller). A tiny empty
@@ -19,6 +21,11 @@ name: Android Release Build (Signed, choose modules)
 #             a "not included" message. The yt-dlp engine libraries are still packaged (they are Maven libraries that :seal's sources import), so the APK size does NOT shrink; the two Seal APK
 #             checks are skipped.
 #   (For J2ME / Seal / PPSSPP the Start menu entry is removed by a filter in StartApps.builtInApps(); the launcher functions in J2meLauncher.kt / SealLauncher.kt / PpssppLauncher.kt are patched.)
+#   Amaze / Storage Studio / OpenManager / Vault X / Fulguris / QuickBall : switched off at run time only (same as J2ME / Seal): hidden in the Start menu, the open functions in AmazeLauncher.kt /
+#             StorageStudioLauncher.kt / OpenManagerLauncher.kt / VaultXLauncher.kt / FulgurisLauncher.kt / QuickBallLauncher.kt show a "not included in this build" toast (rizwans2:// links and the terminal too).
+#             Their sources are still fetched and compiled, because settings.gradle.kts fetches them before any project is configured and :app's Kotlin code imports their classes: APK size and build time hardly change.
+#   Podroid : switched off at run time as above, AND the 325 MB VM download (fetch-native.py: QEMU, UML, kernel, initrd, rootfs) is skipped: podroid/tools/fetch-upstream.sh is patched in this run's checkout so that
+#             three empty placeholder files are created in assets/podroid/ instead (prepare-upstream.py needs them to exist). isPodroidSupported() returns false. The APK is about 325 MB smaller.
 # The release tag / name carry a "withoutme" marker so they never clash with UltimateBuild.yml's releases (both count their own run numbers); the release text lists which modules were included.
 
 # Builds a signed release APK and publishes it to GitHub Releases.
@@ -92,6 +99,41 @@ on:
         type: boolean
       include_seal:
         description: 'Include Seal / Downloader (yt-dlp). Off = app hidden and disabled at run time (APK size unchanged)'
+        required: false
+        default: true
+        type: boolean
+      include_amaze:
+        description: 'Include Amaze File Manager. Off = app hidden and disabled at run time (APK size unchanged)'
+        required: false
+        default: true
+        type: boolean
+      include_storagestudio:
+        description: 'Include Storage Studio. Off = app hidden and disabled at run time (APK size unchanged)'
+        required: false
+        default: true
+        type: boolean
+      include_openmanager:
+        description: 'Include OpenManager. Off = app hidden and disabled at run time (APK size unchanged)'
+        required: false
+        default: true
+        type: boolean
+      include_vaultx:
+        description: 'Include Vault X. Off = app hidden and disabled at run time (APK size unchanged)'
+        required: false
+        default: true
+        type: boolean
+      include_fulguris:
+        description: 'Include Fulguris browser. Off = app hidden and disabled at run time (APK size unchanged)'
+        required: false
+        default: true
+        type: boolean
+      include_quickball:
+        description: 'Include QuickBall. Off = app hidden and disabled at run time (APK size unchanged)'
+        required: false
+        default: true
+        type: boolean
+      include_podroid:
+        description: 'Include Podroid (Linux VM). Off = skips the 325 MB VM download (APK about 325 MB smaller), app hidden and disabled'
         required: false
         default: true
         type: boolean
@@ -326,14 +368,21 @@ jobs:
           echo "PPSSPP_SKIP=-x :ppsspp:fetchPpssppUpstream" >> "$GITHUB_ENV"
           echo "Building WITHOUT PPSSPP: no clone, no CMake build"
 
-      # Switch off the built-in apps whose box is unticked (PPSSPP / J2ME / Seal): launcher functions return early (toast), file / url checks return false,
+      # Switch off the built-in apps whose box is unticked (PPSSPP / J2ME / Seal / Amaze / Storage Studio / OpenManager / Vault X / Fulguris / QuickBall / Podroid): launcher functions return early (toast), file / url checks return false,
       # and the Start menu list is filtered. MAME is handled by the "Prepare build without MAME" step.
       - name: Turn off unticked built-in apps (Start menu + launchers)
-        if: ${{ !inputs.include_ppsspp || !inputs.include_j2me || !inputs.include_seal }}
+        if: ${{ !inputs.include_ppsspp || !inputs.include_j2me || !inputs.include_seal || !inputs.include_amaze || !inputs.include_storagestudio || !inputs.include_openmanager || !inputs.include_vaultx || !inputs.include_fulguris || !inputs.include_quickball || !inputs.include_podroid }}
         env:
           INC_PPSSPP: ${{ inputs.include_ppsspp }}
           INC_J2ME: ${{ inputs.include_j2me }}
           INC_SEAL: ${{ inputs.include_seal }}
+          INC_AMAZE: ${{ inputs.include_amaze }}
+          INC_STORAGESTUDIO: ${{ inputs.include_storagestudio }}
+          INC_OPENMANAGER: ${{ inputs.include_openmanager }}
+          INC_VAULTX: ${{ inputs.include_vaultx }}
+          INC_FULGURIS: ${{ inputs.include_fulguris }}
+          INC_QUICKBALL: ${{ inputs.include_quickball }}
+          INC_PODROID: ${{ inputs.include_podroid }}
         run: |
           set -e
           python3 - <<'PY'
@@ -368,6 +417,35 @@ jobs:
               patch('SealLauncher.kt', 'internal fun isSealUrl(url: String?): Boolean {', 'Downloader', False)
               patch('SealLauncher.kt', 'internal fun MainActivity.openSeal() {', 'Downloader', True)
               patch('SealLauncher.kt', 'internal fun MainActivity.openSealWithUrl(url: String?) {', 'Downloader', True)
+          # expression-bodied support checks (fun x(): Boolean = <expr>): the expression is replaced by false
+          def patch_expr(fn, old, new):
+              path = find(fn)
+              t = open(path, encoding='utf-8').read()
+              assert t.count(old) == 1, fn + ': ' + old + ' not found exactly once'
+              open(path, 'w', encoding='utf-8').write(t.replace(old, new))
+          if os.environ['INC_AMAZE'] != 'true':
+              off.append('amaze')
+              patch('AmazeLauncher.kt', 'internal fun MainActivity.openAmaze(path: String? = null) {', 'Amaze File Manager', True)
+          if os.environ['INC_STORAGESTUDIO'] != 'true':
+              off.append('storagestudio')
+              patch_expr('StorageStudioLauncher.kt', 'internal fun isStorageStudioSupported(): Boolean = StorageStudioInit.isSupported', 'internal fun isStorageStudioSupported(): Boolean = false')
+              patch('StorageStudioLauncher.kt', 'internal fun MainActivity.openStorageStudio() {', 'Storage Studio', True)
+          if os.environ['INC_OPENMANAGER'] != 'true':
+              off.append('openmanager')
+              patch('OpenManagerLauncher.kt', 'internal fun MainActivity.openOpenManager() {', 'OpenManager', True)
+          if os.environ['INC_VAULTX'] != 'true':
+              off.append('vaultx')
+              patch('VaultXLauncher.kt', 'internal fun MainActivity.openVaultX() {', 'Vault X', True)
+          if os.environ['INC_FULGURIS'] != 'true':
+              off.append('fulguris')
+              patch('FulgurisLauncher.kt', 'internal fun MainActivity.openFulguris(url: String? = null) {', 'Fulguris', True)
+          if os.environ['INC_QUICKBALL'] != 'true':
+              off.append('quickball')
+              patch('QuickBallLauncher.kt', 'internal fun MainActivity.openQuickBall() {', 'QuickBall', True)
+          if os.environ['INC_PODROID'] != 'true':
+              off.append('podroid')
+              patch_expr('PodroidLauncher.kt', 'internal fun isPodroidSupported(): Boolean = Build.SUPPORTED_64_BIT_ABIS.contains("arm64-v8a")', 'internal fun isPodroidSupported(): Boolean = false')
+              patch('PodroidLauncher.kt', 'internal fun MainActivity.openPodroid() {', 'Podroid', True)
           S = find('StartApps.kt')
           t = open(S, encoding='utf-8').read()
           sig = '    private fun builtInApps(): List<AppEntry> = listOf('
@@ -461,6 +539,22 @@ jobs:
 
       # Podroid (ExTV/Podroid): source at the commit pinned in podroid/UPSTREAM_VERSION, plus the prebuilt VM files (QEMU, UML, kernel, initrd, rootfs) out of the official
       # release APK named in podroid/RELEASE_TAG (about 325 MB, curl with retries) and patched (podroid/tools/). Not cached on purpose: the download is quick, and 370 MB would use up the cache quota.
+      # Build without Podroid (include_podroid off): the 325 MB VM download (fetch-native.py) is replaced by three empty placeholder files in assets/podroid/
+      # (prepare-upstream.py checks that they exist). The patched script is the one settings.gradle.kts runs too, so its "already prepared" mark matches and nothing is fetched twice.
+      - name: Prepare build without Podroid VM files
+        if: ${{ !inputs.include_podroid }}
+        run: |
+          set -e
+          python3 - <<'PY'
+          p = 'podroid/tools/fetch-upstream.sh'
+          t = open(p, encoding='utf-8').read()
+          old = 'python3 -I "$HERE/tools/fetch-native.py" "$TAG" "$DEST"'
+          assert t.count(old) == 1, 'fetch-native.py line not found exactly once in podroid/tools/fetch-upstream.sh'
+          new = 'mkdir -p "$DEST/assets/podroid" "$DEST/jniLibs/arm64-v8a"; for f in vmlinuz-virt initrd.img alpine-rootfs.squashfs; do : > "$DEST/assets/podroid/$f"; done; echo "Podroid: VM files skipped (build without Podroid)"'
+          open(p, 'w', encoding='utf-8').write(t.replace(old, new))
+          PY
+          echo "Building WITHOUT Podroid VM files: 325 MB download skipped"
+
       - name: Fetch Podroid source
         timeout-minutes: 20
         run: |
@@ -755,6 +849,7 @@ jobs:
             Package name: `${{ inputs.new_package_name }}` (previously `${{ inputs.old_package_name }}`)
             Build: #${{ github.run_number }} (Build_withoutme.yml)
             Modules: MAME ${{ inputs.include_mame }}, PPSSPP ${{ inputs.include_ppsspp }}, J2ME ${{ inputs.include_j2me }}, Seal (Downloader) ${{ inputs.include_seal }}
+            More modules: Amaze ${{ inputs.include_amaze }}, Storage Studio ${{ inputs.include_storagestudio }}, OpenManager ${{ inputs.include_openmanager }}, Vault X ${{ inputs.include_vaultx }}, Fulguris ${{ inputs.include_fulguris }}, QuickBall ${{ inputs.include_quickball }}, Podroid ${{ inputs.include_podroid }}
             Commit: `${{ github.sha }}`
             SHA-256: `${{ steps.verify.outputs.sha256 }}`
 
