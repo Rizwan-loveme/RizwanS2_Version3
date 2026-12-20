@@ -1,0 +1,5 @@
+BrowserHome.kt -> app/src/main/kotlin/com/srizwan/win11/BrowserHome.kt
+BrowserUi.kt -> app/src/main/kotlin/com/srizwan/win11/BrowserUi.kt
+MainActivity.kt -> app/src/main/kotlin/com/srizwan/win11/MainActivity.kt
+BrowserPopup.kt -> app/src/main/kotlin/com/srizwan/win11/BrowserPopup.kt
+CHANGES-browser-homepage.md -> docs/CHANGES-browser-homepage.md
