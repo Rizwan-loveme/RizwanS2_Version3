@@ -80,7 +80,7 @@ on:
       apk_abis:
         description: 'Optional: keep only these ABIs in the APK, comma separated (e.g. arm64-v8a,armeabi-v7a). Empty = all ABIs (default, unchanged build)'
         required: false
-        default: ''
+        default: 'arm64-v8a'
         type: string
       include_mame:
         description: 'Include the MAME module (downloads the 367 MB core, APK +170 MB). Off = build without MAME (default)'
@@ -90,27 +90,27 @@ on:
       include_ppsspp:
         description: 'Include PPSSPP (PSP emulator). Off = skips the C++ clone + native build (fastest saving)'
         required: false
-        default: true
+        default: false
         type: boolean
       include_j2me:
         description: 'Include J2ME (Java ME games). Off = app hidden and disabled at run time'
         required: false
-        default: true
+        default: false
         type: boolean
       include_seal:
         description: 'Include Seal / Downloader (yt-dlp). Off = app hidden and disabled at run time (APK size unchanged)'
         required: false
-        default: true
+        default: false
         type: boolean
       include_amaze:
         description: 'Include Amaze File Manager. Off = app hidden and disabled at run time (APK size unchanged)'
         required: false
-        default: true
+        default: false
         type: boolean
       include_storagestudio:
         description: 'Include Storage Studio. Off = app hidden and disabled at run time (APK size unchanged)'
         required: false
-        default: true
+        default: false
         type: boolean
       include_openmanager:
         description: 'Include OpenManager. Off = app hidden and disabled at run time (APK size unchanged)'
@@ -125,7 +125,7 @@ on:
       include_fulguris:
         description: 'Include Fulguris browser. Off = app hidden and disabled at run time (APK size unchanged)'
         required: false
-        default: true
+        default: false
         type: boolean
       include_quickball:
         description: 'Include QuickBall. Off = app hidden and disabled at run time (APK size unchanged)'
@@ -135,7 +135,7 @@ on:
       include_podroid:
         description: 'Include Podroid (Linux VM). Off = skips the 325 MB VM download (APK about 325 MB smaller), app hidden and disabled'
         required: false
-        default: true
+        default: false
         type: boolean
       debug_signing:
         description: 'Run signing diagnostics (no secrets are printed)'
