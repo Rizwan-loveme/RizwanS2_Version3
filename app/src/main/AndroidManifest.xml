@@ -31,6 +31,9 @@
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
+    <!-- Files app: install an APK through the system package installer (ApkInstaller.kt). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"
+        tools:ignore="RequestInstallPackagesPolicy" />
 
     <!-- Quick Settings: act directly instead of only opening system screens -->
     <!-- Brightness + auto-rotate (user grants "Modify system settings" once) -->

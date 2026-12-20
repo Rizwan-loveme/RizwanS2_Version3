@@ -99,6 +99,8 @@ internal fun MainActivity.openFile(file: File) {
         isJ2meFile(file.name) -> openJ2meFile(file)
         // .iso .cso .chd .pbp .elf .ppdmp: PSP games start in the built-in PPSSPP (:ppsspp module), see PpssppLauncher.kt
         isPpssppFile(file.name) -> openPpssppFile(file)
+        // .apk: straight to the system package installer (no Open with sheet, no resolver / chooser), see ApkInstaller.kt
+        ApkInstaller.isApk(file.name) -> ApkInstaller.install(this, file)
         // Chooser step 5: no built-in viewer -> our own glass "Open with" sheet (saved "Always" app first), never the system chooser
         else -> OpenWith.show(this, file)
     }
@@ -163,9 +165,11 @@ internal fun MainActivity.showFileOptions(file: File) {
         options.add(0, "Share")
         options.add(0, "Open with...")
     }
+    if (file.isFile && ApkInstaller.isApk(file.name)) options.add(0, "Install")
     W11Dialog.Builder(this).setTitle(file.name)
         .setItems(options.toTypedArray()) { _, which ->
             when (options[which]) {
+                "Install" -> ApkInstaller.install(this, file)
                 "Open with..." -> OpenWith.show(this, file, forceSheet = true)
                 // Chooser step 7: own glass Share sheet (the File Manager had no share action before)
                 "Share" -> Share.file(this, file)

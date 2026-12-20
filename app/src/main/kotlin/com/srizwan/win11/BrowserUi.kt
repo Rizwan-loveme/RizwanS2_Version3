@@ -532,6 +532,11 @@ internal fun MainActivity.openDownloaded(t: DlTask) {
             return
         }
         val mime = t.mime.ifBlank { DlEngine.guessMime(t.fileName) }
+        // .apk: straight to the system package installer (no Open with sheet, no resolver / chooser), see ApkInstaller.kt
+        if (ApkInstaller.isApk(t.fileName, mime)) {
+            ApkInstaller.installDownload(this, uri, t.savedPath, t.fileName)
+            return
+        }
         // Chooser step 5: our own glass "Open with" sheet instead of Intent.createChooser (the system chooser / TranResolver)
         OpenWith.show(this, uri, fileName = t.fileName, mime = mime)
     } catch (e: Exception) {
