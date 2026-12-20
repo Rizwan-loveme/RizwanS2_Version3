@@ -213,9 +213,6 @@ internal fun MainActivity.createSmsView(): LinearLayout {
     (composeBtn.layoutParams as LinearLayout.LayoutParams).leftMargin = dp(8)
     toolbar.addView(composeBtn)
     listPane.addView(toolbar)
-    val roleBanner = smsMakeRoleBanner()
-    smsRoleBanner = roleBanner
-    listPane.addView(roleBanner)
 
     val listFrame = FrameLayout(a)
     listFrame.layoutParams = LinearLayout.LayoutParams(mp, 0, 1f)
@@ -407,7 +404,6 @@ internal fun MainActivity.refreshSmsView() {
     empty.setOnClickListener(null)
     empty.isClickable = false
 
-    smsUpdateRoleBanner()
     val query = smsSearchEdit?.text?.toString()?.lowercase() ?: ""
     val gen = ++smsListGen
     val prevShown = smsConvShown
@@ -1391,7 +1387,6 @@ internal fun MainActivity.sendSms(address: String, body: String): Boolean {
         return false
     }
     try {
-        // default SMS app: the message is also written to the provider (Outbox -> Sent / Failed)
         smsSendAndRecord(this, address, body)
         Toast.makeText(this, "SMS sent to $address", Toast.LENGTH_SHORT).show()
         if (activeSection == "sms") refreshSmsView()

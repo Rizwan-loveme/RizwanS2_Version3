@@ -21,9 +21,6 @@
     <uses-permission android:name="android.permission.SEND_SMS" />
     <uses-permission android:name="android.permission.READ_SMS" />
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
-    <!-- Default SMS app (part 7): MMS / WAP push hooks required by the SMS role -->
-    <uses-permission android:name="android.permission.RECEIVE_MMS" />
-    <uses-permission android:name="android.permission.RECEIVE_WAP_PUSH" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
@@ -68,6 +65,8 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- "Allow" prompt: run in the background without battery optimization (ExternalOpen.kt, maybeAskSetup) -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <!-- Notification pop-ups: vibrate in Vibrate mode, and draw the glass pop-up card over other apps
          (user grants "Display over other apps" once from Notifications settings) -->
@@ -135,7 +134,7 @@
                 <category android:name="android.intent.category.HOME" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
-            <!-- Deep link: rizwans2://open (also rizwans2://files, browser, dialer, sms, youtube, video, gallery, camera (also rizwans2://camera?mode=video), j2me, ppsspp, terminal, theme/terminal and theme/win11 (switch the saved launcher theme; rizwans2://theme alone shows it), seal (also rizwans2://seal?url=https://... = the Downloader app with its download sheet for that link; alias downloader), mame, chooser, start, quick).
+            <!-- Deep link: rizwans2://open (also rizwans2://files, browser, dialer, sms, youtube, video, gallery, camera (also rizwans2://camera?mode=video), j2me, ppsspp, terminal, theme/terminal and theme/win11 (switch the saved launcher theme; rizwans2://theme alone shows it), seal (also rizwans2://seal?url=https://... = the Downloader app with its download sheet for that link; alias downloader), mame, chooser, start, quick, battery (asks to skip battery optimization), defaultbrowser (asks to become the default browser)).
                  By number: rizwans2://1, rizwans2://#1 or rizwans2://app/1 opens app number 1 of the Start menu's "All apps" list. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -143,15 +142,43 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="rizwans2" />
             </intent-filter>
-            <!-- sms: / smsto: / mms: / mmsto: links (needed for the default SMS app role) -->
+            <!-- Default browser: http / https links (this is what makes the app appear in Settings > Default apps > Browser app, and what the browser role asks for).
+                 The page opens in a new tab of the built-in browser (ExternalOpen.kt, handleExternalView). -->
             <intent-filter>
-                <action android:name="android.intent.action.SENDTO" />
+                <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="sms" />
-                <data android:scheme="smsto" />
-                <data android:scheme="mms" />
-                <data android:scheme="mmsto" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+            </intent-filter>
+            <!-- Browser marker: lists the app as a browser (the system's browser picker looks for it) -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.APP_BROWSER" />
+            </intent-filter>
+            <!-- .html files from other apps / "Open with" (file and content uris): they run as a web app in the built-in browser -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="file" />
+                <data android:scheme="content" />
+                <data android:mimeType="text/html" />
+                <data android:mimeType="application/xhtml+xml" />
+            </intent-filter>
+            <!-- Same for senders that give no (or a wrong) MIME type: the .html / .htm name decides -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="file" />
+                <data android:scheme="content" />
+                <data android:host="*" />
+                <data android:mimeType="*/*" />
+                <data android:pathPattern=".*\\.html" />
+                <data android:pathPattern=".*\\.htm" />
+                <data android:pathPattern=".*\\..*\\.html" />
+                <data android:pathPattern=".*\\..*\\.htm" />
             </intent-filter>
         </activity>
 
@@ -165,41 +192,6 @@
                 <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>
         </receiver>
-
-        <!-- ── Default SMS app (part 7): incoming SMS, MMS push hook, quick reply, send status ── -->
-        <receiver
-            android:name=".SmsDeliverReceiver"
-            android:exported="true"
-            android:permission="android.permission.BROADCAST_SMS">
-            <intent-filter>
-                <action android:name="android.provider.Telephony.SMS_DELIVER" />
-            </intent-filter>
-        </receiver>
-        <receiver
-            android:name=".MmsDeliverReceiver"
-            android:exported="true"
-            android:permission="android.permission.BROADCAST_WAP_PUSH">
-            <intent-filter>
-                <action android:name="android.provider.Telephony.WAP_PUSH_DELIVER" />
-                <data android:mimeType="application/vnd.wap.mms-message" />
-            </intent-filter>
-        </receiver>
-        <service
-            android:name=".RespondViaMessageService"
-            android:exported="true"
-            android:permission="android.permission.SEND_RESPOND_VIA_MESSAGE">
-            <intent-filter>
-                <action android:name="android.intent.action.RESPOND_VIA_MESSAGE" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:scheme="sms" />
-                <data android:scheme="smsto" />
-                <data android:scheme="mms" />
-                <data android:scheme="mmsto" />
-            </intent-filter>
-        </service>
-        <receiver
-            android:name=".SmsSentReceiver"
-            android:exported="false" />
 
         <!-- ── Built-in Calculator ── -->
         <activity

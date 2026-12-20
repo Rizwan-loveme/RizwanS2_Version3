@@ -321,7 +321,7 @@ internal fun MainActivity.createBrowserView(): LinearLayout {
     tabBar.addView(tabScroll)
     tabBar.addView(newTabBtn)
 
-    // ── Toolbar: back, forward, address pill, desktop, downloads ──
+    // ── Toolbar: back, home, forward, address pill, desktop, downloads ──
     val toolbar = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
@@ -332,6 +332,13 @@ internal fun MainActivity.createBrowserView(): LinearLayout {
     fwdNavIcon = VectorIconView(this, VectorIconView.BACK).apply { rotation = 180f }
     toolbar.addView(makeToolBtn(backNavIcon, "Back") {
         browserGoBack() // page history first, then the home page the tab came from
+    })
+    // Home (icon only), right beside Back: shows the browser home page in the current tab (BrowserHome.kt)
+    toolbar.addView(makeToolBtn(VectorIconView(this, VectorIconView.HOME), "Home") {
+        try {
+            urlBar.clearFocus()
+            webTabs.getOrNull(currentTabIndex)?.let { showHomeInTab(it) }
+        } catch (e: Exception) { }
     })
     toolbar.addView(makeToolBtn(fwdNavIcon, "Forward") {
         try { webTabs.getOrNull(currentTabIndex)?.webView?.let { if (it.canGoForward()) it.goForwardFromMemory() } } catch (e: Exception) { } // page from memory / cache (BrowserPageMemory.kt)
@@ -544,6 +551,14 @@ internal fun MainActivity.openDownloaded(t: DlTask) {
             ApkInstaller.installDownload(this, uri, t.savedPath, t.fileName)
             return
         }
+        // Built-in apps first, the same routes as the File Manager: image -> Gallery, video -> video player, .html -> web app in the browser,
+        // pdf / txt / zip / J2ME / PSP files -> their built-in screens (openFile). Only what has no built-in app goes on to the "Open with" sheet.
+        val local = t.savedPath.takeIf { it.startsWith("/") }?.let { File(it) }?.takeIf { it.isFile }
+        if (local != null) {
+            openFile(local)
+            return
+        }
+        if (openUriInBuiltin(uri, t.fileName, mime)) return
         // Chooser step 5: our own glass "Open with" sheet instead of Intent.createChooser (the system chooser / TranResolver)
         OpenWith.show(this, uri, fileName = t.fileName, mime = mime)
     } catch (e: Exception) {

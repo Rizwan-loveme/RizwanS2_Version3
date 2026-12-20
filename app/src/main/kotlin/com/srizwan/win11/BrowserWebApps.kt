@@ -128,6 +128,27 @@ internal fun MainActivity.openWebApp(app: WebApp) {
     addNewTab(webAppUrl(app), switch = true)
 }
 
+/**
+ * Opens an .html file of the device as a web app in the built-in browser (the file and the files beside it run together, see the header of this file).
+ * The app is added to the Apps list once (the same file is never added twice); called by the File Manager, the Downloads list and
+ * "Open with" / links from other apps (ExternalOpen.kt).
+ */
+internal fun MainActivity.openHtmlFile(file: File) {
+    val parent = file.parentFile
+    if (!file.isFile || parent == null) {
+        Toast.makeText(this, "File not available", Toast.LENGTH_SHORT).show()
+        return
+    }
+    val list = WebAppStore.load(this)
+    val app = list.firstOrNull { it.kind == WebApp.KIND_FILE && it.root == parent.absolutePath && it.entry == file.name }
+        ?: WebApp(WebAppStore.newId(this), file.nameWithoutExtension, WebApp.KIND_FILE, parent.absolutePath, file.name, "").also {
+            WebAppStore.save(this, list + it)
+        }
+    if (shellInit) shell.closeStart(animated = false)
+    switchToSection("browser") // also closes the Downloads list
+    openWebApp(app)
+}
+
 internal fun MainActivity.removeWebApp(app: WebApp) {
     WebAppStore.save(this, WebAppStore.load(this).filter { it.id != app.id })
 }

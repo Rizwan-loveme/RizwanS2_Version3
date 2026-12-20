@@ -295,7 +295,7 @@ class MainActivity : AppCompatActivity() {
         guard("deep link (cold start)") {
             val d = intent?.data
             if (intent?.action == Intent.ACTION_VIEW && d?.scheme == "rizwans2") handleDeepLink(d)
-            handleSendTo(intent)
+            handleExternalView(intent) // http(s) links and .html files from other apps (ExternalOpen.kt)
             Unit
         }
     }
@@ -363,7 +363,6 @@ class MainActivity : AppCompatActivity() {
         }
         guard("realtime SMS") {
             registerSmsLive()
-            if (isUIInitialized) smsUpdateRoleBanner()
             // came back from the background: catch up on anything that arrived meanwhile
             if (isUIInitialized && activeSection == "sms") smsLiveSoon(100)
         }
@@ -903,8 +902,9 @@ class MainActivity : AppCompatActivity() {
 
         // A rizwans2:// link that arrived before the UI was ready.
         pendingDeepLink?.let { pendingDeepLink = null; handleDeepLink(it) }
-        pendingSendTo?.let { pendingSendTo = null; handleSendTo(it) }
+        pendingExternal?.let { pendingExternal = null; handleExternalView(it) }
         maybeAskTheme()
+        scheduleSetupPrompts() // default browser + battery optimization "Allow" (ExternalOpen.kt)
     }
 
     /**
@@ -952,7 +952,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * rizwans2://open | files (optional ?path=folder) | browser | dialer | sms | youtube | video | gallery | camera (optional ?mode=video) | j2me | ppsspp | amaze (optional ?path=folder) | terminal | theme (shows the current one) | theme/choose (the two theme cards) | theme/terminal | theme/win11 | seal (alias downloader; optional ?url=<http(s) link> opens its download sheet for that link) | mame | storagestudio (alias studio) | openmanager (alias om) | vaultx (alias vx) | fulguris (optional ?url=<http(s) link>) | quickball | whatsapp (alias wa; optional ?phone=<number>&text=<message> opens that chat) | podroid | chooser | start | quick  (anything else just opens the launcher).
+     * rizwans2://open | files (optional ?path=folder) | browser | dialer | sms | youtube | video | gallery | camera (optional ?mode=video) | j2me | ppsspp | amaze (optional ?path=folder) | terminal | theme (shows the current one) | theme/choose (the two theme cards) | theme/terminal | theme/win11 | seal (alias downloader; optional ?url=<http(s) link> opens its download sheet for that link) | mame | storagestudio (alias studio) | openmanager (alias om) | vaultx (alias vx) | fulguris (optional ?url=<http(s) link>) | quickball | whatsapp (alias wa; optional ?phone=<number>&text=<message> opens that chat) | podroid | chooser | battery | defaultbrowser | start | quick  (anything else just opens the launcher).
      * Numbers: rizwans2://1, rizwans2://#1 and rizwans2://app/1 open app number 1 of the Start menu's "All apps" list (as shown on screen).
      */
     internal fun handleDeepLink(uri: Uri) {
@@ -1021,6 +1021,9 @@ class MainActivity : AppCompatActivity() {
                 "podroid" -> openPodroid()
                 // Chooser step 11: the settings of the own Open with / Share sheets (grid or list, saved apps, recent apps)
                 "chooser" -> com.srizwan.chooser.settings.ChooserSettings.open(this)
+                // rizwans2://battery asks to skip battery optimization, rizwans2://defaultbrowser asks to become the default browser (ExternalOpen.kt)
+                "battery" -> askBatteryOptimization(force = true)
+                "defaultbrowser" -> requestDefaultBrowser(force = true)
                 else -> { // "open" and anything unknown
                     if (shell.isStartOpen()) shell.closeStart()
                     switchToSection("desktop")
@@ -1120,9 +1123,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     internal var smsSearchEdit: EditText? = null
-    internal var smsRoleBanner: TextView? = null
-    internal var pendingSendTo: Intent? = null
-    internal val smsRoleLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { smsRoleChanged() }
+    /** A VIEW intent (http(s) link, .html file) that arrived before the UI was ready (ExternalOpen.kt). */
+    internal var pendingExternal: Intent? = null
+    /** Result of the "default browser" role request (ExternalOpen.kt). */
+    internal val defaultBrowserLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { browserRoleChanged() }
 
     // PC-style two-pane state (list on the left, thread on the right)
     internal var smsListPane: LinearLayout? = null
@@ -1225,7 +1229,7 @@ class MainActivity : AppCompatActivity() {
         if (intent?.action == Intent.ACTION_VIEW && intent.data?.scheme == "rizwans2") {
             handleDeepLink(intent.data!!)
         }
-        handleSendTo(intent)
+        handleExternalView(intent)
         if (intent?.hasCategory(Intent.CATEGORY_HOME) == true && isUIInitialized) {
             if (shell.isStartOpen()) shell.closeStart()
             switchToSection("desktop")
