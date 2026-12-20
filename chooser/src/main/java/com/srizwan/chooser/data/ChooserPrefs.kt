@@ -170,7 +170,8 @@ object ChooserPrefs {
         prefs(context).edit().putString(PICKER_SORT, name).apply()
     }
 
-    fun pickerShowHidden(context: Context): Boolean = prefs(context).getBoolean(PICKER_HIDDEN, false)
+    /** Hidden files (names starting with ".") are shown by default; the "Show hidden files" switch in the picker still turns them off. */
+    fun pickerShowHidden(context: Context): Boolean = prefs(context).getBoolean(PICKER_HIDDEN, true)
 
     fun setPickerShowHidden(context: Context, show: Boolean) {
         prefs(context).edit().putBoolean(PICKER_HIDDEN, show).apply()

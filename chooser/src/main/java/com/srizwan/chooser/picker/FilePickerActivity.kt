@@ -85,7 +85,7 @@ class FilePickerActivity : AppCompatActivity() {
     private var currentDir: File? = null
     private var roots: List<PickerEntry> = emptyList()
     private var sort = PickerSort.NAME
-    private var showHidden = false
+    private var showHidden = true
     private var filterOn = false
     private var grid = false
     private var searching = false

@@ -14,8 +14,8 @@ import android.os.Build
 //
 //  - Hide app: the same hidden list the Start menu already uses ("start_menu" / "hidden",
 //    one "package/class" key per line). Hiding by package hides every launcher entry of the
-//    app and removes it from Pinned (like the long-press "Hide app"); the app then lives
-//    under "Hidden apps" in All apps, where "Unhide app" brings it back.
+//    app and removes it from Pinned (like the long-press "Hide app"); the app is then
+//    left out of Start (no "Hidden apps" list); the same switch here brings it back.
 //    [AppRepository.reloadPrefs] re-reads the list when Start opens.
 //  - Black box (default opener): when on, tapping the app in Start (Pinned, Recent, All apps,
 //    search) opens it in the BlackBox virtual space (see ParallelApps.kt) instead of the real

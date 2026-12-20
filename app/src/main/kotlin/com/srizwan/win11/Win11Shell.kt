@@ -292,7 +292,6 @@ class Win11Shell(
     private var allScroll: ScrollView? = null
     private var allList: LinearLayout? = null
     private var letterOverlay: FrameLayout? = null
-    private var showHiddenApps = false
 
     // ── Search (Step 4.4) ────────────────────────────────────────
     private var searchBox: EditText? = null
@@ -1139,7 +1138,7 @@ class Win11Shell(
         letterAnchors.clear()
 
         val visible = appRepo.visibleApps()
-        if (visible.isEmpty() && appRepo.hiddenApps().isEmpty()) {
+        if (visible.isEmpty()) {
             list.addView(TextView(ctx).apply {
                 text = if (appRepo.apps.isEmpty()) "Loading apps…" else "No apps found."
                 setTextColor(W11.TEXT_DIM)
@@ -1163,23 +1162,6 @@ class Win11Shell(
             list.addView(appRow(e, hidden = false))
         }
 
-        // Hidden apps section (collapsed by default)
-        val hidden = appRepo.hiddenApps()
-        if (hidden.isNotEmpty()) {
-            list.addView(TextView(ctx).apply {
-                text = "Hidden apps (${hidden.size})"
-                iconStart(if (showHiddenApps) R.drawable.ic_qs_chevron_down else R.drawable.ic_w_chevron_right, 14, W11.TEXT_DIM, 8)
-                setTextColor(W11.TEXT_DIM)
-                textSize = 12f
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(8), 0, dp(8), 0)
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, dp(40)
-                ).apply { topMargin = dp(8) }
-                setOnClickListener { showHiddenApps = !showHiddenApps; refreshAllApps() }
-            })
-            if (showHiddenApps) for (e in hidden) list.addView(appRow(e, hidden = true))
-        }
         list.addView(View(ctx).apply {
             layoutParams = LinearLayout.LayoutParams(1, dp(12))
         })
@@ -1301,7 +1283,7 @@ class Win11Shell(
                 2 -> { appRepo.togglePin(e); refreshAllApps() }
                 3 -> {
                     appRepo.hide(e); refreshAllApps()
-                    Toast.makeText(ctx, "${e.label} hidden. Find it under Hidden apps.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(ctx, "${e.label} hidden. Unhide it in Notifications > Apps.", Toast.LENGTH_SHORT).show()
                 }
                 4 -> openAppInfo(e)
             }
@@ -1467,7 +1449,7 @@ class Win11Shell(
                 3 -> openAppInfo(e)
                 5 -> {
                     appRepo.hide(e); refreshPinnedGrid()
-                    Toast.makeText(ctx, "${e.label} hidden. Find it in All apps > Hidden apps.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(ctx, "${e.label} hidden. Unhide it in Notifications > Apps.", Toast.LENGTH_SHORT).show()
                 }
             }
             true
@@ -1488,7 +1470,7 @@ class Win11Shell(
                 3 -> openAppInfo(e)
                 5 -> {
                     appRepo.hide(e); refreshPinnedGrid()
-                    Toast.makeText(ctx, "${e.label} hidden. Find it in All apps > Hidden apps.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(ctx, "${e.label} hidden. Unhide it in Notifications > Apps.", Toast.LENGTH_SHORT).show()
                 }
             }
             true
