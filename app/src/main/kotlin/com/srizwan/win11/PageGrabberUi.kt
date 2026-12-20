@@ -52,7 +52,15 @@ import com.srizwan.video.player.VideoPlayerActivity
 private const val PG_PREFS = "page_grabber"
 private const val PG_ROW_NOTE_CAP = 5000
 
-internal fun MainActivity.showPageGrabber(startUrl: String, referer: String, userAgent: String) {
+/**
+ * [imagesOnly] (from the link menu, LinkMenu.kt "Grab images"): this run looks only for images, ignores the saved size / time / type filters,
+ * starts at once and leaves every saved choice of the normal Page Grabber untouched. [wholeSite] = Level 2 + "Same site only"
+ * (the pages linked from the start page are read too), otherwise Level 1 (the images of the start page).
+ */
+internal fun MainActivity.showPageGrabber(
+    startUrl: String, referer: String, userAgent: String,
+    imagesOnly: Boolean = false, wholeSite: Boolean = false
+) {
     val act = this
     val prefs = getSharedPreferences(PG_PREFS, Context.MODE_PRIVATE)
     val ui = Handler(Looper.getMainLooper())
@@ -80,6 +88,15 @@ internal fun MainActivity.showPageGrabber(startUrl: String, referer: String, use
     var fullName = prefs.getBoolean("full_name", false)
     var providers = prefs.getBoolean("providers", true)
 
+    if (imagesOnly) {
+        level = if (wholeSite) 2 else 1
+        sameSite = wholeSite
+        typeAll = false; typeCustom = false
+        for (k in typeOn.keys) typeOn[k] = (k == PgType.IMAGE)
+        minSizeTxt = ""; maxSizeTxt = ""; minTimeTxt = ""; maxTimeTxt = ""
+        providers = false
+    }
+
     val results = ArrayList<PgFile>()
     val selected = HashSet<String>()
     var shown: List<PgFile> = emptyList()
@@ -100,6 +117,7 @@ internal fun MainActivity.showPageGrabber(startUrl: String, referer: String, use
     fun toast(t: String) = Toast.makeText(act, t, Toast.LENGTH_SHORT).show()
 
     fun save() {
+        if (imagesOnly) return          // an images-only run never changes the saved Page Grabber settings
         val e = prefs.edit()
         e.putInt("level", level).putBoolean("same_site", sameSite)
             .putBoolean("t_all", typeAll).putBoolean("t_custom", typeCustom)
@@ -669,4 +687,5 @@ internal fun MainActivity.showPageGrabber(startUrl: String, referer: String, use
         crawler?.cancel()
         ui.removeCallbacks(renderTask)
     }
+    if (imagesOnly) startGrab()
 }

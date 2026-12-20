@@ -813,6 +813,7 @@ internal fun MainActivity.addNewTab(
 
         webView.addJavascriptInterface(BlobBridge(), "AndroidBlobDl")
         webView.addJavascriptInterface(MediaBridge(this, webView), "AndroidMedia")
+        webView.addJavascriptInterface(LinkMenuBridge(this, webView), "AndroidLinkMenu") // link / image long-press popup (LinkMenu.kt)
         installGrabHooks(webView) // Media Grabber: W11Grab bridge + document-start hook (BrowserMediaGrabber.kt)
         webView.setDownloadListener { dlUrl, ua, cd, mime, len ->
             handleDownload(dlUrl, ua, cd, mime, len, webView)
@@ -821,12 +822,10 @@ internal fun MainActivity.addNewTab(
                 val i = webTabs.indexOf(tab); if (i >= 0) closeTab(i)
             }
         }
+        // Link / image long-press: the system long-press (about 0.5 s, fires on a light touch) is swallowed here. The popup is started by the page
+        // script instead (hold time + no finger movement + "Off for this element"), see LinkMenu.kt.
         webView.setOnLongClickListener { v ->
-            val hit = (v as WebView).hitTestResult
-            val extra = hit.extra
-            if (hit.type == WebView.HitTestResult.SRC_ANCHOR_TYPE && !extra.isNullOrEmpty()) {
-                showLinkDialog(extra, webView); true
-            } else false
+            linkMenuConsumesNative((v as WebView).hitTestResult.type)
         }
         webContainer.addView(webView)
         val tabIndex = webTabs.size - 1
@@ -952,38 +951,9 @@ internal fun MainActivity.loadUrlInCurrentTab() {
 }
 
 
+/** Kept under its old name (called from onPageFinished): now installs the link + image long-press popup of LinkMenu.kt. */
 internal fun MainActivity.injectImageLongClickSave(webView: WebView) {
-    val js = """
-            (function() {
-                if (window._imgSaveInjected) return;
-                window._imgSaveInjected = true;
-                document.addEventListener('contextmenu', function(e) {
-                    var t = e.target;
-                    if (t && t.tagName === 'IMG') {
-                        var src = t.src || t.currentSrc || '';
-                        if (src) { e.preventDefault(); AndroidImageSave.onImageLongClick(src, t.alt || ''); }
-                    }
-                }, true);
-                document.addEventListener('touchstart', function(e) {
-                    if (e.touches.length !== 1) return;
-                    var t = e.target;
-                    if (!t || t.tagName !== 'IMG') return;
-                    var src = t.src || t.currentSrc || '';
-                    if (!src) return;
-                    var timer = setTimeout(function() { AndroidImageSave.onImageLongClick(src, t.alt || ''); }, 600);
-                    document.addEventListener('touchend', function cancel() { clearTimeout(timer); document.removeEventListener('touchend', cancel); });
-                    document.addEventListener('touchmove', function cancel2() { clearTimeout(timer); document.removeEventListener('touchmove', cancel2); });
-                }, true);
-            })();
-        """.trimIndent()
-    try { webView.removeJavascriptInterface("AndroidImageSave") } catch (e: Exception) { }
-    webView.addJavascriptInterface(object {
-        @JavascriptInterface
-        fun onImageLongClick(imageUrl: String, alt: String) {
-            runOnUiThread { showImageSaveDialog(imageUrl, webView) }
-        }
-    }, "AndroidImageSave")
-    webView.evaluateJavascript(js, null)
+    installLinkMenu(webView)
 }
 
 
