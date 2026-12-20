@@ -7,6 +7,14 @@
         <item name="colorAccent">@color/ch_accent</item>
     </style>
 
+    <!-- The file picker as a dialog: the screen behind stays visible (dimmed, blurred on Android 12+); the glass card is drawn by FilePickerActivity -->
+    <style name="Theme.Chooser.Picker" parent="Theme.Chooser">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@color/ch_scrim</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
     <!-- Step 10: the see-through screen behind the receive sheet -->
     <style name="Theme.Chooser.Receive" parent="Theme.Chooser">
         <item name="android:windowIsTranslucent">true</item>

@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.Outline
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
@@ -18,6 +19,8 @@ import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
+import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
@@ -30,8 +33,6 @@ import androidx.annotation.DrawableRes
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -60,7 +61,8 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * The own file picker (step 8): a glass screen with the storage roots, folders, a breadcrumb, a list or grid of the files (pictures and
+ * The own file picker (step 8): a transparent glass DIALOG card (not a full screen) with a drawer (Recent, Image, Video, Documents and every
+ * storage: internal, SD card, USB), the storage roots, folders, a breadcrumb, a list or grid of the files (pictures and
  * videos show a thumbnail), recursive search, sort / hidden-files / "only the kind that was asked for" options, one-file or many-file
  * choosing, and a folder mode. Start it with [FilePicker.intent]; the result is described there.
  *
@@ -94,7 +96,13 @@ class FilePickerActivity : AppCompatActivity() {
     private var navBottom = 0
     private val selected = LinkedHashSet<String>()
 
+    /** A drawer place (Recent / Image / Video / Documents) on screen; null = the folders. */
+    private var category: PickerCategory? = null
+    private var categoryCache: List<PickerEntry> = emptyList()
+
     private lateinit var root: FrameLayout
+    private lateinit var card: FrameLayout
+    private lateinit var drawer: PickerDrawer
     private lateinit var topArea: LinearLayout
     private lateinit var bar: GlassBar
     private lateinit var crumbScroll: HorizontalScrollView
@@ -135,6 +143,7 @@ class FilePickerActivity : AppCompatActivity() {
             currentDir = if (savedInstanceState.getBoolean(STATE_HOME)) null else savedInstanceState.getString(STATE_DIR)?.let { File(it) }
             savedInstanceState.getStringArrayList(STATE_SELECTED)?.let { selected.addAll(it) }
             filterOn = savedInstanceState.getBoolean(STATE_FILTER, filterOn)
+            category = savedInstanceState.getString(STATE_CATEGORY)?.let { n -> PickerCategory.values().firstOrNull { it.name == n } }
         } else {
             currentDir = options.startDir?.takeIf { it.isDirectory }
                 ?: ChooserPrefs.pickerDir(this)?.let { File(it) }?.takeIf { it.isDirectory }
@@ -178,6 +187,7 @@ class FilePickerActivity : AppCompatActivity() {
         outState.putString(STATE_DIR, currentDir?.absolutePath)
         outState.putStringArrayList(STATE_SELECTED, ArrayList(selected))
         outState.putBoolean(STATE_FILTER, filterOn)
+        outState.putString(STATE_CATEGORY, category?.name)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -196,14 +206,36 @@ class FilePickerActivity : AppCompatActivity() {
 
     // ── window and views ─────────────────────────────────────────────────
 
+    /** The picker is a dialog card over the screen that opened it: the system bars stay normal, the dim is the window background (Theme.Chooser.Picker). */
     private fun edgeToEdge() {
-        WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = Color.TRANSPARENT
         window.navigationBarColor = Color.TRANSPARENT
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
+        if (Build.VERSION.SDK_INT >= 31) {
+            // the screen behind is blurred (the same window blur the sheets use)
+            window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+            window.attributes = window.attributes.also { it.blurBehindRadius = 34 }
+        }
         WindowInsetsControllerCompat(window, window.decorView).apply {
             isAppearanceLightStatusBars = false
             isAppearanceLightNavigationBars = false
+        }
+    }
+
+    /** The root of the dialog: sizes the glass card (at most 620 x 86 % of the screen, 16 dp from the edges) and closes the picker on a tap outside it. */
+    private inner class DialogRoot : FrameLayout(this@FilePickerActivity) {
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val w = MeasureSpec.getSize(widthMeasureSpec)
+            val h = MeasureSpec.getSize(heightMeasureSpec)
+            val m = dp(16f)
+            val cw = minOf(w - 2 * m, dp(620f))
+            val ch = minOf(h - 2 * m, maxOf(dp(420f), (h * 0.86f).toInt()))
+            val lp = card.layoutParams
+            if (lp.width != cw || lp.height != ch) {
+                lp.width = cw
+                lp.height = ch
+            }
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
         }
     }
 
@@ -230,6 +262,7 @@ class FilePickerActivity : AppCompatActivity() {
                 setResult(FilePicker.RESULT_CAMERA)
                 finish()
             }
+            addAction(R.drawable.ch_ic_menu, R.string.ch_cd_menu) { toggleDrawer() }
             addAction(R.drawable.ch_ic_search, R.string.ch_cd_search) { openSearch() }
         }
         viewToggle = bar.addAction(
@@ -327,16 +360,31 @@ class FilePickerActivity : AppCompatActivity() {
             addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updatePadding() }
         }
 
-        root = FrameLayout(this).apply {
+        val content = FrameLayout(this).apply {
             addView(recycler, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             addView(empty, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
             addView(topArea, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
             addView(this@FilePickerActivity.bottom, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
         }
-        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
-            navBottom = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()).bottom
-            updatePadding()
-            insets
+        drawer = PickerDrawer(this, onCategory = { openCategory(it) }, onStorage = { navigate(it) })
+        card = FrameLayout(this).apply {
+            background = GlassDrawable(this@FilePickerActivity, 28f)
+            isClickable = true // taps on the card do not reach the dim behind it
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setRoundRect(0, 0, view.width, view.height, dp(28f).toFloat())
+                }
+            }
+            clipToOutline = true
+            addView(content, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            addView(drawer, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        }
+        root = DialogRoot().apply {
+            setOnClickListener {
+                setResult(RESULT_CANCELED)
+                finish()
+            }
+            addView(card, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
         }
         setContentView(root)
     }
@@ -354,7 +402,8 @@ class FilePickerActivity : AppCompatActivity() {
 
     private fun spanCount(): Int {
         val dm = resources.displayMetrics
-        val widthDp = dm.widthPixels / dm.density
+        val cardPx = minOf(dm.widthPixels - dp(32f), dp(620f))
+        val widthDp = cardPx / dm.density
         return if (grid) (widthDp / 110f).toInt().coerceIn(3, 7) else if (widthDp >= 640f) 2 else 1
     }
 
@@ -379,11 +428,14 @@ class FilePickerActivity : AppCompatActivity() {
         val foldersOnly = options.foldersOnly
         val hidden = showHidden
         val order = sort
+        val cat = category
         loadJob = scope.launch {
             val loaded = try {
                 withContext(Dispatchers.IO) {
                     val rts = PickerRoots.storages(self)
-                    val entries = if (dir == null) {
+                    val entries = if (cat != null) {
+                        PickerCategories.query(self, cat, filters, applyFilters, hidden)
+                    } else if (dir == null) {
                         rts + PickerRoots.shortcuts(self)
                     } else {
                         PickerLister.list(dir, filters, applyFilters, foldersOnly, hidden, order)
@@ -401,14 +453,15 @@ class FilePickerActivity : AppCompatActivity() {
             if (list == null) {
                 showMessage(R.drawable.ch_ic_lock, getString(R.string.ch_picker_unreadable_title), getString(R.string.ch_picker_unreadable_text), null)
             } else {
-                showList(list, if (filterOn && options.mimeTypes.isNotEmpty()) Reason.FILTERED else Reason.EMPTY)
+                if (cat != null) categoryCache = list
+                showList(list, if (cat != null) Reason.CATEGORY else if (filterOn && options.mimeTypes.isNotEmpty()) Reason.FILTERED else Reason.EMPTY)
             }
             rebuildCrumbs()
             updateChrome()
         }
     }
 
-    private enum class Reason { EMPTY, FILTERED, NO_MATCH }
+    private enum class Reason { EMPTY, FILTERED, NO_MATCH, CATEGORY }
 
     private fun showList(list: List<PickerEntry>, reasonIfEmpty: Reason) {
         adapter.selected = selected
@@ -422,6 +475,7 @@ class FilePickerActivity : AppCompatActivity() {
             Reason.EMPTY -> showMessage(R.drawable.ch_ic_folder, getString(R.string.ch_picker_empty_title), getString(R.string.ch_picker_empty_text), null)
             Reason.FILTERED -> showMessage(R.drawable.ch_ic_filter, getString(R.string.ch_picker_filtered_title), getString(R.string.ch_picker_filtered_text), null)
             Reason.NO_MATCH -> showMessage(R.drawable.ch_ic_search, getString(R.string.ch_picker_nomatch_title), getString(R.string.ch_picker_nomatch_text), null)
+            Reason.CATEGORY -> showMessage(R.drawable.ch_ic_folder, getString(R.string.ch_picker_cat_empty_title), getString(R.string.ch_picker_cat_empty_text), null)
         }
     }
 
@@ -470,6 +524,7 @@ class FilePickerActivity : AppCompatActivity() {
 
     private fun navigate(dir: File?) {
         if (searching) closeSearch(refresh = false)
+        category = null
         currentDir = dir
         if (dir != null) ChooserPrefs.setPickerDir(this, dir.absolutePath)
         reload()
@@ -480,14 +535,49 @@ class FilePickerActivity : AppCompatActivity() {
     private fun goBack() {
         val dir = currentDir
         when {
+            ::drawer.isInitialized && drawer.isOpen -> drawer.close()
             searching -> closeSearch(refresh = true)
             options.multiple && selected.isNotEmpty() -> clearSelection()
+            category != null -> closeCategory()
             dir != null -> navigate(parentOrHome(dir))
             else -> {
                 setResult(RESULT_CANCELED)
                 finish()
             }
         }
+    }
+
+    // ── drawer ───────────────────────────────────────────────────────────
+
+    private fun toggleDrawer() {
+        if (drawer.isOpen) {
+            drawer.close()
+            return
+        }
+        hideKeyboard()
+        val dir = currentDir
+        val storages = roots.ifEmpty {
+            listOf(PickerEntry(PickerRoots.internal(), getString(R.string.ch_picker_internal), PickerEntry.Kind.ROOT, -1L, 0L, "", null, R.drawable.ch_ic_storage))
+        }
+        val rootPath = if (dir != null) PickerRoots.rootOf(dir, storages)?.path else null
+        drawer.setContent(category, rootPath, storages, showCategories = !options.foldersOnly)
+        drawer.open()
+    }
+
+    private fun openCategory(cat: PickerCategory) {
+        if (searching) closeSearch(refresh = false)
+        category = cat
+        categoryCache = emptyList()
+        reload()
+        rebuildCrumbs()
+        updateChrome()
+    }
+
+    private fun closeCategory() {
+        category = null
+        reload()
+        rebuildCrumbs()
+        updateChrome()
     }
 
     /** The folder above [dir]; null (= the storage screen) at a storage root or when the parent cannot be read. */
@@ -501,8 +591,12 @@ class FilePickerActivity : AppCompatActivity() {
     private fun rebuildCrumbs() {
         crumbRow.removeAllViews()
         val dir = currentDir
-        addCrumb(getString(R.string.ch_picker_home), R.drawable.ch_ic_home, last = dir == null) { navigate(null) }
-        if (dir != null) {
+        val cat = category
+        addCrumb(getString(R.string.ch_picker_home), R.drawable.ch_ic_home, last = dir == null && cat == null) { navigate(null) }
+        if (cat != null) {
+            addChevron()
+            addCrumb(getString(cat.label), cat.icon, last = true) { }
+        } else if (dir != null) {
             val rootEntry = PickerRoots.rootOf(dir, roots)
             val base = rootEntry?.file ?: File("/")
             val basePath = base.absolutePath.trimEnd('/')
@@ -587,15 +681,17 @@ class FilePickerActivity : AppCompatActivity() {
     /** Title, back icon, bottom bar and the Select button follow the state. */
     private fun updateChrome() {
         if (!::bar.isInitialized) return
+        val cat = category
         val title = when {
             options.multiple && selected.isNotEmpty() -> getString(R.string.ch_picker_selected, selected.size)
             options.title != null -> options.title
+            cat != null -> getString(cat.label)
             options.foldersOnly -> getString(R.string.ch_picker_title_folder)
             options.multiple -> getString(R.string.ch_picker_title_files)
             else -> getString(R.string.ch_picker_title_file)
         }
         bar.setTitle(title)
-        val atHome = currentDir == null && !searching && selected.isEmpty()
+        val atHome = currentDir == null && category == null && !searching && selected.isEmpty()
         bar.setBackIcon(
             if (atHome) R.drawable.ch_ic_close else R.drawable.ch_ic_back,
             if (atHome) R.string.ch_cd_close else R.string.ch_cd_back
@@ -750,6 +846,14 @@ class FilePickerActivity : AppCompatActivity() {
         loadJob?.cancel()
         if (!hasAccess()) return
         val gen = ++generation
+        val cat = category
+        if (cat != null) {
+            // inside Recent / Image / Video / Documents the search narrows that list by name
+            val q = text.trim().lowercase()
+            showingSearchResults = true
+            showList(categoryCache.filter { it.name.lowercase().contains(q) }, Reason.NO_MATCH)
+            return
+        }
         val base = currentDir ?: PickerRoots.internal()
         val filters = options.mimeTypes
         val applyFilters = filterOn
@@ -778,6 +882,7 @@ class FilePickerActivity : AppCompatActivity() {
         private const val STATE_DIR = "picker_dir"
         private const val STATE_SELECTED = "picker_selected"
         private const val STATE_FILTER = "picker_filter"
+        private const val STATE_CATEGORY = "picker_category"
         private const val REQ_STORAGE = 7801
         private const val MAX_FOREIGN = 200
     }

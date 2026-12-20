@@ -119,4 +119,13 @@
     <string name="ch_kind_view">Open</string>
     <string name="ch_kind_send">Share</string>
     <string name="ch_set_any_file">any file</string>
+
+    <!-- File picker dialog: drawer -->
+    <string name="ch_cd_menu">Menu</string>
+    <string name="ch_picker_recent">Recent</string>
+    <string name="ch_picker_images">Image</string>
+    <string name="ch_picker_videos">Video</string>
+    <string name="ch_picker_documents">Documents</string>
+    <string name="ch_picker_cat_empty_title">Nothing here yet</string>
+    <string name="ch_picker_cat_empty_text">No files of this kind were found.</string>
 </resources>

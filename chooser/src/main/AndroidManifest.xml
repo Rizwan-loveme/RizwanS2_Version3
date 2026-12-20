@@ -22,7 +22,7 @@
         <activity
             android:name="com.srizwan.chooser.picker.FilePickerActivity"
             android:exported="true"
-            android:theme="@style/Theme.Chooser"
+            android:theme="@style/Theme.Chooser.Picker"
             android:label="Files"
             android:windowSoftInputMode="adjustResize|stateHidden"
             android:configChanges="orientation|screenSize|keyboardHidden|keyboard|screenLayout|smallestScreenSize|uiMode|layoutDirection">
