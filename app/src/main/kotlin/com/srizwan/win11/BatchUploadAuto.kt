@@ -1,6 +1,7 @@
 package com.srizwan.win11
 
 import android.graphics.Color
+import android.content.Context
 import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
@@ -8,6 +9,7 @@ import android.os.SystemClock
 import android.view.Gravity
 import android.view.InputDevice
 import android.view.MotionEvent
+import android.view.inputmethod.InputMethodManager
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
@@ -48,6 +50,7 @@ internal object BatchAuto {
     private var sawStop = false
     private var sent = 0
     private var stopBtn: View? = null
+    private var lastWv: WebView? = null
     private val tickRunnable = Runnable { tick() }
 
     var running = false
@@ -67,6 +70,7 @@ internal object BatchAuto {
                 sent = 0
                 showStop(a)
                 toast(a, "Batch upload: auto send is on")
+                target(a)?.let { keepKeyboardAway(a, it) }
             }
             enter(Phase.WAIT_SEND, 120_000L)
             plusTries = 0
@@ -81,6 +85,8 @@ internal object BatchAuto {
         running = false
         handler.removeCallbacks(tickRunnable)
         hideStop()
+        try { lastWv?.evaluateJavascript("($NOKB_OFF_JS)()", null) } catch (e: Exception) { }
+        lastWv = null
         act = null
         if (a != null && message != null) toast(a, message)
     }
@@ -103,6 +109,39 @@ internal object BatchAuto {
 
     private fun target(a: MainActivity): WebView? =
         a.topPopupOfCurrentTab()?.webView ?: a.webTabs.getOrNull(a.currentTabIndex)?.webView
+
+    /** The page that asked for the upload (the top pop-up of the tab, else the tab itself). */
+    fun targetWebView(a: MainActivity): WebView? = target(a)
+
+    /** The website (host) of a page, or null. Taught page elements are kept per website. */
+    fun hostOf(wv: WebView?): String? = try {
+        wv?.url?.let { android.net.Uri.parse(it).host }?.lowercase()?.removePrefix("www.")?.takeIf { it.isNotBlank() }
+    } catch (e: Exception) { null }
+
+    /** Reads the text a page returned from evaluateJavascript (a JSON string, or a JSON string inside a string). */
+    fun parseJson(raw: String?): JSONObject = try {
+        val v = JSONTokener(raw ?: "null").nextValue()
+        JSONObject((v as? String) ?: v.toString())
+    } catch (e: Exception) {
+        JSONObject("{\"state\":\"none\"}")
+    }
+
+    /**
+     * Keyboard behaviour of the automatic upload (chooser setting): when it is "hidden", the page's text fields get inputmode=none (so a touch
+     * on them does not open the keyboard) and an open keyboard is closed. The fields are put back when the automatic upload ends.
+     */
+    private fun keepKeyboardAway(a: MainActivity, wv: WebView) {
+        if (!ChooserPrefs.batchKeyboardOff(a)) return
+        lastWv = wv
+        try { wv.evaluateJavascript("($NOKB_ON_JS)()", null) } catch (e: Exception) { }
+        hideKeyboardNow(a, wv)
+    }
+
+    private fun hideKeyboardNow(a: MainActivity, wv: WebView) {
+        try {
+            (a.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)?.hideSoftInputFromWindow(wv.windowToken, 0)
+        } catch (e: Exception) { }
+    }
 
     private fun queueLeft(a: MainActivity): Int = ChooserPrefs.batchQueue(a).count { File(it).isFile }
 
@@ -129,6 +168,7 @@ internal object BatchAuto {
         }
         val wv = target(a)
         if (wv == null) { stop("Batch upload stopped: no page"); return }
+        keepKeyboardAway(a, wv)
         if (busy) {
             if (now - busyAt > 3000L) busy = false
             schedule(500L)
@@ -212,14 +252,13 @@ internal object BatchAuto {
         busy = true
         busyAt = SystemClock.uptimeMillis()
         try {
-            wv.evaluateJavascript("($FIND_JS)('$kind')") { raw ->
+            // an element the user taught for this website (BatchTeach) is used instead of the automatic search
+            val a = act
+            val host = hostOf(wv)
+            val rule = if (a != null && host != null) ChooserPrefs.batchRule(a, host, kind) else null
+            wv.evaluateJavascript("($FIND_JS)('$kind', ${rule ?: "null"})") { raw ->
                 busy = false
-                val j = try {
-                    val v = JSONTokener(raw ?: "null").nextValue()
-                    JSONObject((v as? String) ?: v.toString())
-                } catch (e: Exception) {
-                    JSONObject("{\"state\":\"none\"}")
-                }
+                val j = parseJson(raw)
                 if (running) cb(j)
             }
         } catch (e: Exception) {
@@ -236,6 +275,9 @@ internal object BatchAuto {
         val down = MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0).apply { source = InputDevice.SOURCE_TOUCHSCREEN }
         wv.dispatchTouchEvent(down)
         down.recycle()
+        act?.let { a ->
+            if (ChooserPrefs.batchKeyboardOff(a)) for (d in longArrayOf(120L, 400L, 900L)) handler.postDelayed({ hideKeyboardNow(a, wv) }, d)
+        }
         handler.postDelayed({
             val t2 = SystemClock.uptimeMillis()
             val up = MotionEvent.obtain(t, t2, MotionEvent.ACTION_UP, x, y, 0).apply { source = InputDevice.SOURCE_TOUCHSCREEN }
@@ -277,13 +319,28 @@ internal object BatchAuto {
         try { Toast.makeText(a, msg, Toast.LENGTH_SHORT).show() } catch (e: Exception) { }
     }
 
+    /** Fields get inputmode=none (their original value is remembered); a MutationObserver does the same for fields the page adds later. */
+    private const val NOKB_ON_JS = """function(){
+ function fix(root){var l=root.querySelectorAll?root.querySelectorAll('textarea,input:not([type=file]):not([type=checkbox]):not([type=radio]),[contenteditable]'):[];
+  for(var i=0;i<l.length;i++){var e=l[i];if(e.getAttribute('data-bu-im')===null){e.setAttribute('data-bu-im',e.getAttribute('inputmode')||'');}
+   if(e.getAttribute('inputmode')!=='none')e.setAttribute('inputmode','none');}}
+ fix(document);
+ if(!window.__buObs){window.__buObs=new MutationObserver(function(){fix(document);});window.__buObs.observe(document.documentElement,{childList:true,subtree:true});}
+}"""
+
+    private const val NOKB_OFF_JS = """function(){
+ if(window.__buObs){window.__buObs.disconnect();window.__buObs=null;}
+ var l=document.querySelectorAll('[data-bu-im]');
+ for(var i=0;i<l.length;i++){var e=l[i],o=e.getAttribute('data-bu-im');if(o)e.setAttribute('inputmode',o);else e.removeAttribute('inputmode');e.removeAttribute('data-bu-im');}
+}"""
+
     /**
      * Looks at the page and answers {state, fx, fy} (fx / fy = the element's centre as a fraction of the view). kind:
      *  - send   : state stop (a stop / cancel-generating button is there), send (a visible, enabled Send button), send_disabled, none
      *  - plus   : the "+" / attach button of the composer (found / none)
      *  - upload : the "Upload" item of the opened menu (found / none)
      */
-    private const val FIND_JS = """function(kind){
+    private const val FIND_JS = """function(kind,rule){
  function rect(e){return e.getBoundingClientRect();}
  function vis(e){var r=rect(e);if(r.width<6||r.height<6)return false;var s=getComputedStyle(e);if(s.visibility==='hidden'||s.display==='none'||parseFloat(s.opacity)<0.05)return false;return r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth;}
  function dis(e){if(e.disabled||e.getAttribute('aria-disabled')==='true'||e.hasAttribute('data-disabled'))return true;var s=getComputedStyle(e);return s.pointerEvents==='none'||parseFloat(s.opacity)<0.35;}
@@ -292,6 +349,17 @@ internal object BatchAuto {
  function out(state,e){if(!e)return JSON.stringify({state:state});var r=rect(e);return JSON.stringify({state:state,fx:(r.left+r.width/2)/innerWidth,fy:(r.top+r.height/2)/innerHeight});}
  var els=[].slice.call(document.querySelectorAll('button,[role=button],[role=menuitem],[role=option],a,label,li,div[tabindex],span[tabindex]')).filter(vis);
  var i,e,a,t;
+ function at(c){return((c.getAttribute('aria-label')||'')+' '+(c.getAttribute('title')||'')).trim().toLowerCase();}
+ // taught element: undefined = no rule, null = rule but not on the page now, else the element
+ function byRule(r){
+  if(!r)return undefined;
+  var el=null;
+  try{if(r.sel)el=document.querySelector(r.sel);}catch(x){}
+  if(el&&vis(el))return el;
+  for(var j=0;j<els.length;j++){var c=els[j];if(r.aria&&at(c)===r.aria)return c;if(r.text&&txt(c)===r.text)return c;}
+  return null;
+ }
+ var ru=byRule(rule);
  if(kind==='send'){
   var stopRe=/(stop|interrupt|abort|cancel generat|থাম)/,noRe=/(stop|cancel|voice|mic|dictat|record|audio|attach|upload|feedback|resend|retry|share|copy)/,sendRe=/(\bsend\b|send-?message|send-?button|submit|পাঠা)/;
   var stop=null,send=null;
@@ -301,6 +369,12 @@ internal object BatchAuto {
    if(sendRe.test(a)&&!noRe.test(a)){if(!send||rect(e).top>=rect(send).top)send=e;}
   }
   if(stop)return out('stop',stop);
+  if(ru!==undefined){
+   if(!ru)return out('none');
+   var ra=attr(ru);
+   if(stopRe.test(ra)&&!/send/.test(ra))return out('stop',ru);
+   return out(dis(ru)?'send_disabled':'send',ru);
+  }
   if(!send){
    var subs=[].slice.call(document.querySelectorAll('form button[type=submit]')).filter(vis);
    for(i=0;i<subs.length;i++){var f=subs[i].form;if(f&&f.querySelector('textarea,[contenteditable],input[type=text]')&&!/(stop|cancel)/.test(attr(subs[i]))){send=subs[i];}}
@@ -309,6 +383,7 @@ internal object BatchAuto {
   return out('none');
  }
  if(kind==='plus'){
+  if(ru!==undefined)return ru?out('found',ru):out('none');
   var best=null,bs=0;
   for(i=0;i<els.length;i++){e=els[i];
    var role=e.getAttribute('role');if(role==='menuitem'||role==='option'||dis(e))continue;
@@ -324,6 +399,7 @@ internal object BatchAuto {
   return best?out('found',best):out('none');
  }
  if(kind==='upload'){
+  if(ru!==undefined)return ru?out('found',ru):out('none');
   var up=null,bl=999;
   var re=/^(upload( a)?( file| files| photo| photos| image| images| document| documents)?( from (device|computer|phone))?|add (a )?(file|files|photo|photos)|attach( a)? (file|files)|from (device|computer|phone|files))/;
   for(i=0;i<els.length;i++){e=els[i];t=txt(e);a=attr(e).trim();var k=t||a;

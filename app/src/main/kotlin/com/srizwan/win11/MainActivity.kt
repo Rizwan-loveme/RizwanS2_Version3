@@ -170,6 +170,14 @@ class MainActivity : AppCompatActivity() {
     internal val fileChooserLauncher: ActivityResultLauncher<Intent> =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             val cb = fileUploadCallback ?: return@registerForActivityResult
+            // Batch upload settings: "Teach ..." -> the page's file request is cancelled and the element picker starts
+            if (result.resultCode == FilePicker.RESULT_BATCH_TEACH) {
+                fileUploadCallback = null
+                cb.onReceiveValue(null)
+                BatchAuto.stop(null)
+                BatchTeach.start(this, result.data?.getStringExtra(FilePicker.EXTRA_TEACH_ROLE).orEmpty())
+                return@registerForActivityResult
+            }
             // Camera step 7: the user tapped the Camera button of the file picker -> take a photo / video, its uri comes back here
             // (CameraActivity capture mode returns it as `data`, which FilePicker.uris reads below).
             if (result.resultCode == FilePicker.RESULT_CAMERA) {

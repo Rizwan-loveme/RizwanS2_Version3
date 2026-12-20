@@ -201,4 +201,29 @@ object ChooserPrefs {
     fun setBatchQueue(context: Context, paths: List<String>) {
         prefs(context).edit().putString(BATCH_QUEUE, paths.joinToString("\n")).apply()
     }
+
+    // ── Batch upload: taught page elements (per website) and the keyboard behaviour of the automatic upload ──
+
+    private const val BATCH_KB_OFF = "batch_keyboard_off"
+    private fun ruleKey(host: String, role: String) = "batch_rule_${role}_$host"
+
+    /** The element the user taught for [role] (`plus`, `upload`, `send`) on [host], as a JSON text; null = find it automatically. */
+    fun batchRule(context: Context, host: String, role: String): String? =
+        prefs(context).getString(ruleKey(host, role), null)?.takeIf { it.isNotBlank() }
+
+    fun setBatchRule(context: Context, host: String, role: String, json: String) {
+        prefs(context).edit().putString(ruleKey(host, role), json).apply()
+    }
+
+    /** Forgets every taught element of [host] (the automatic search is used again). */
+    fun clearBatchRules(context: Context, host: String) {
+        prefs(context).edit().remove(ruleKey(host, "plus")).remove(ruleKey(host, "upload")).remove(ruleKey(host, "send")).apply()
+    }
+
+    /** `true` (default) = the soft keyboard is kept away while the automatic upload runs; `false` = the page may open it. */
+    fun batchKeyboardOff(context: Context): Boolean = prefs(context).getBoolean(BATCH_KB_OFF, true)
+
+    fun setBatchKeyboardOff(context: Context, off: Boolean) {
+        prefs(context).edit().putBoolean(BATCH_KB_OFF, off).apply()
+    }
 }

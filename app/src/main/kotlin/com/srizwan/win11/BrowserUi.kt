@@ -1748,7 +1748,8 @@ internal fun MainActivity.openFileChooser(
             FilePicker.intent(
                 this, multiple = multiple, mimeTypes = accept,
                 cameraButton = uploadAcceptsMedia(accept),
-                batchButton = true // green / red Batch upload toggle: the chosen files go to the page one by one
+                batchButton = true, // green / red Batch upload toggle: the chosen files go to the page one by one
+                batchHost = BatchAuto.hostOf(BatchAuto.targetWebView(this)) // taught page elements are kept per website
             )
         )
     } catch (e: Exception) {

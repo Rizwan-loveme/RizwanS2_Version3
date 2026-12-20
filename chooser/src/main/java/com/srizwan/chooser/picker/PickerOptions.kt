@@ -24,7 +24,8 @@ class PickerOptions(
     val startDir: File? = null,
     val title: String? = null,
     val cameraButton: Boolean = false,
-    val batchButton: Boolean = false
+    val batchButton: Boolean = false,
+    val batchHost: String? = null
 ) {
     companion object {
 
@@ -64,7 +65,8 @@ class PickerOptions(
                 startDir = intent.getStringExtra(FilePicker.EXTRA_START_DIR)?.takeIf { it.isNotBlank() }?.let { File(it) },
                 title = intent.getStringExtra(FilePicker.EXTRA_TITLE)?.takeIf { it.isNotBlank() }?.take(80),
                 cameraButton = intent.getBooleanExtra(FilePicker.EXTRA_CAMERA_BUTTON, false),
-                batchButton = intent.getBooleanExtra(FilePicker.EXTRA_BATCH_BUTTON, false)
+                batchButton = intent.getBooleanExtra(FilePicker.EXTRA_BATCH_BUTTON, false),
+                batchHost = intent.getStringExtra(FilePicker.EXTRA_BATCH_HOST)?.takeIf { it.isNotBlank() }?.take(120)
             )
         }
     }

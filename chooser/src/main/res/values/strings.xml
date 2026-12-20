@@ -141,4 +141,14 @@
     <string name="ch_cd_move_up">Move up</string>
     <string name="ch_cd_move_down">Move down</string>
     <string name="ch_cd_batch_remove">Remove from queue</string>
+    <string name="ch_cd_batch_settings">Batch upload settings</string>
+    <string name="ch_batch_teach_plus">Teach the + (attach) button</string>
+    <string name="ch_batch_teach_upload">Teach the Upload menu item</string>
+    <string name="ch_batch_teach_send">Teach the Send button</string>
+    <string name="ch_batch_forget">Forget taught buttons of this site (find them automatically)</string>
+    <string name="ch_batch_keyboard_off">Keep the keyboard hidden during auto upload</string>
+    <string name="ch_batch_no_site">Open this from a web page to teach its buttons</string>
+    <string name="ch_batch_forgotten">Taught buttons forgotten</string>
+    <string name="ch_batch_kb_on_toast">Keyboard: the page may open it</string>
+    <string name="ch_batch_kb_off_toast">Keyboard: hidden during auto upload</string>
 </resources>

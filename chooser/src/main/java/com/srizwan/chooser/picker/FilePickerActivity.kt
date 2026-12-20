@@ -282,7 +282,10 @@ class FilePickerActivity : AppCompatActivity() {
                 finish()
             }
             // Batch upload toggle: green (default) / red, a vector icon only
-            if (batchAvailable) batchToggle = addAction(R.drawable.ch_ic_batch, R.string.ch_cd_batch) { toggleBatch() }
+            if (batchAvailable) {
+                batchToggle = addAction(R.drawable.ch_ic_batch, R.string.ch_cd_batch) { toggleBatch() }
+                addAction(R.drawable.ch_ic_settings, R.string.ch_cd_batch_settings) { showBatchSettings() }
+            }
             addAction(R.drawable.ch_ic_menu, R.string.ch_cd_menu) { toggleDrawer() }
             addAction(R.drawable.ch_ic_search, R.string.ch_cd_search) { openSearch() }
         }
@@ -754,6 +757,46 @@ class FilePickerActivity : AppCompatActivity() {
     }
 
     // ── batch upload ─────────────────────────────────────────────────────
+
+    /** Batch settings: teach the page's "+", "Upload" and "Send" elements (per website), forget them, keyboard behaviour. */
+    private fun showBatchSettings() {
+        val host = options.batchHost
+        fun taught(role: String) = host != null && ChooserPrefs.batchRule(this, host, role) != null
+        val rows = ArrayList<GlassSheet.Row>()
+        rows.add(GlassSheet.Row(R.drawable.ch_ic_target, getString(R.string.ch_batch_teach_plus), taught("plus")))
+        rows.add(GlassSheet.Row(R.drawable.ch_ic_target, getString(R.string.ch_batch_teach_upload), taught("upload")))
+        rows.add(GlassSheet.Row(R.drawable.ch_ic_target, getString(R.string.ch_batch_teach_send), taught("send")))
+        rows.add(GlassSheet.Row(R.drawable.ch_ic_delete, getString(R.string.ch_batch_forget), false))
+        rows.add(GlassSheet.Row(R.drawable.ch_ic_keyboard, getString(R.string.ch_batch_keyboard_off), ChooserPrefs.batchKeyboardOff(this)))
+        GlassSheet.show(this, rows) { index ->
+            when (index) {
+                0, 1, 2 -> {
+                    if (host == null) {
+                        GlassToast.showOn(this, R.drawable.ch_ic_error, getString(R.string.ch_batch_no_site))
+                    } else {
+                        // the page's own element picker starts (see BatchTeach in :app); the page's file request is cancelled
+                        setResult(
+                            FilePicker.RESULT_BATCH_TEACH,
+                            Intent().putExtra(FilePicker.EXTRA_TEACH_ROLE, arrayOf("plus", "upload", "send")[index])
+                        )
+                        finish()
+                    }
+                }
+                3 -> {
+                    if (host != null) ChooserPrefs.clearBatchRules(this, host)
+                    GlassToast.showOn(this, R.drawable.ch_ic_check, getString(R.string.ch_batch_forgotten))
+                }
+                4 -> {
+                    val off = !ChooserPrefs.batchKeyboardOff(this)
+                    ChooserPrefs.setBatchKeyboardOff(this, off)
+                    GlassToast.showOn(
+                        this, R.drawable.ch_ic_check,
+                        getString(if (off) R.string.ch_batch_kb_off_toast else R.string.ch_batch_kb_on_toast)
+                    )
+                }
+            }
+        }
+    }
 
     private fun paintBatchToggle() {
         batchToggle?.setColorFilter(if (batchOn) BATCH_RED else BATCH_GREEN)
