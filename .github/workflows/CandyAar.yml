@@ -1,0 +1,77 @@
+name: Build Candy Browser AAR
+
+# Builds the Candy Browser Android library (:candy) and the two library modules it needs (:candy-shared, :candy-pocket) as AARs.
+# The Candy sources are fetched at build time from sk2andy/candy-browser at the commit pinned in candy/UPSTREAM_VERSION and patched (candy/tools/prepare-upstream.py).
+# Nothing is committed or pushed. The result is a run artifact "candy-aar": the three .aar files and candy-dependencies.txt (the runtime dependency list of :candy,
+# because an AAR does not contain its dependencies: GeckoView, Mozilla Components, Compose ... must be on the consuming app's classpath).
+#
+# NOTE: this workflow was written without being able to run Gradle (no access to Google / Maven / Mozilla hosts in the authoring environment), so the first run is the first
+# real build. If it fails, the first error lines of the "Build AARs" step say which module and which line.
+
+on:
+  workflow_dispatch:
+
+env:
+  CANDY_ENABLE: '1'            # switches the Candy modules on in settings.gradle.kts
+  NDK_VERSION: '27.2.12479018' # :candy-pocket (upstream's pocket-runtime) pins this NDK + CMake 3.22.1
+
+concurrency:
+  group: candy-aar-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  aar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install Android SDK parts
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null 2>&1 || true
+          # compileSdk 37 / compileSdkMinor 2 (= android-37.2, as upstream Candy builds with)
+          "$SDKM" "ndk;${NDK_VERSION}" "cmake;3.22.1" "platforms;android-37.0" "platforms;android-37.2" "build-tools;36.0.0" || \
+          "$SDKM" "ndk;${NDK_VERSION}" "cmake;3.22.1" "platforms;android-37.0" "build-tools;36.0.0"
+
+      - name: Fetch and patch Candy Browser
+        run: bash candy/tools/fetch-upstream.sh
+
+      - name: Make gradlew executable
+        run: |
+          if [ ! -f ./gradlew ]; then gradle wrapper --gradle-version 9.7.1 --no-validate-url; fi
+          chmod +x ./gradlew
+
+      - name: Add swap space
+        run: |
+          if ! swapon --show | grep -q '/swapfile'; then
+            sudo fallocate -l 6G /swapfile || sudo dd if=/dev/zero of=/swapfile bs=1M count=6144
+            sudo chmod 600 /swapfile
+            sudo mkswap /swapfile
+            sudo swapon /swapfile
+          fi
+
+      - name: Build AARs
+        run: ./gradlew :candy:assembleRelease :candy-shared:assembleRelease :candy-pocket:assembleRelease --stacktrace
+
+      - name: Collect AARs and the dependency list
+        run: |
+          mkdir -p out
+          find candy -path '*/build/outputs/aar/*-release.aar' -exec cp -v {} out/ \;
+          ls -l out
+          [ -n "$(ls out/*.aar 2>/dev/null)" ] || { echo "::error::no AAR was produced"; exit 1; }
+          ./gradlew -q :candy:dependencies --configuration releaseRuntimeClasspath > out/candy-dependencies.txt || true
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: candy-aar
+          path: out/*
+          if-no-files-found: error
