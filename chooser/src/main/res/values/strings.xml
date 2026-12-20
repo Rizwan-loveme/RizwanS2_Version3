@@ -140,5 +140,5 @@
     <string name="ch_batch_add">Add files</string>
     <string name="ch_cd_move_up">Move up</string>
     <string name="ch_cd_move_down">Move down</string>
-    <string name="ch_cd_remove">Remove from queue</string>
+    <string name="ch_cd_batch_remove">Remove from queue</string>
 </resources>

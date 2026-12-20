@@ -853,7 +853,7 @@ class FilePickerActivity : AppCompatActivity() {
                 val down = GlassUi.iconButton(this@FilePickerActivity, R.drawable.ch_ic_arrow_down, R.string.ch_cd_move_down, sizeDp = 38f) {
                     cancelCountdown(); moveInQueue(i, i + 1)
                 }
-                val del = GlassUi.iconButton(this@FilePickerActivity, R.drawable.ch_ic_close, R.string.ch_cd_remove, sizeDp = 38f) {
+                val del = GlassUi.iconButton(this@FilePickerActivity, R.drawable.ch_ic_close, R.string.ch_cd_batch_remove, sizeDp = 38f) {
                     cancelCountdown(); removeFromQueue(i)
                 }
                 up.alpha = if (i == 0) 0.3f else 1f
