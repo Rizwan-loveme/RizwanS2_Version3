@@ -334,7 +334,7 @@ internal fun MainActivity.createBrowserView(): LinearLayout {
         browserGoBack() // page history first, then the home page the tab came from
     })
     toolbar.addView(makeToolBtn(fwdNavIcon, "Forward") {
-        try { webTabs.getOrNull(currentTabIndex)?.webView?.let { if (it.canGoForward()) it.goForward() } } catch (e: Exception) { }
+        try { webTabs.getOrNull(currentTabIndex)?.webView?.let { if (it.canGoForward()) it.goForwardFromMemory() } } catch (e: Exception) { } // page from memory / cache (BrowserPageMemory.kt)
     })
 
     val pill = LinearLayout(this).apply {
@@ -433,6 +433,7 @@ internal fun MainActivity.createBrowserView(): LinearLayout {
     })
     toolbar.addView(makeMediaGrabberButton()) // Media Grabber (BrowserMediaGrabber.kt)
     toolbar.addView(dlHolder)
+    toolbar.addView(makeTabsButton()) // Tabs + Apps glass dialog (BrowserTabsDialog.kt)
 
     progressBar =
         ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
@@ -675,6 +676,8 @@ internal fun MainActivity.addNewTab(
             // Media Grabber: remember the media addresses a page loads (the request itself is left alone).
             // A main-frame request = a new page: the old page's list is forgotten (the whole-site list is kept).
             override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
+                // web apps (an HTML file / folder used as an app): answered from the device (BrowserWebApps.kt)
+                request?.let { r -> interceptWebApp(r)?.let { return it } }
                 request?.let { r ->
                     val u = r.url.toString()
                     if (r.isForMainFrame) clearSniffedMedia(view, u) else sniffMediaRequest(view, u)
@@ -682,6 +685,7 @@ internal fun MainActivity.addNewTab(
                 return super.shouldInterceptRequest(view, request)
             }
             override fun onPageFinished(view: WebView?, url: String?) {
+                leavePageMemory(view) // a Back / Forward step is done: normal cache mode again (BrowserPageMemory.kt)
                 val idx = webTabs.indexOfFirst { it.webView == view }
                 if (idx == currentTabIndex) {
                     progressBar.visibility = View.GONE; urlBar.setText(url)

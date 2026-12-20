@@ -75,7 +75,7 @@ internal fun MainActivity.browserGoBack(): Boolean {
     if (tab.isHome) return false
     return try {
         when {
-            tab.webView.canGoBack() -> { tab.webView.goBack(); true }
+            tab.webView.canGoBack() -> { tab.webView.goBackFromMemory(); true } // page from memory / cache (BrowserPageMemory.kt)
             tab.fromHome -> { showHomeInTab(tab); true }
             else -> false
         }

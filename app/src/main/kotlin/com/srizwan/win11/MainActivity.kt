@@ -221,6 +221,15 @@ class MainActivity : AppCompatActivity() {
             dlFolderCallback?.invoke()
         }
 
+    /** Picker for a web app (an HTML file or a folder) from the Tabs dialog's Apps side (BrowserWebApps.kt): the chosen paths come back here. */
+    internal var webAppPickCallback: ((List<String>) -> Unit)? = null
+    internal val webAppPickLauncher: ActivityResultLauncher<Intent> =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val cb = webAppPickCallback
+            webAppPickCallback = null
+            if (cb != null && result.resultCode == Activity.RESULT_OK) cb(FilePicker.paths(result.data))
+        }
+
     internal val defaultLauncherLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
             if (isDefaultLauncher()) {

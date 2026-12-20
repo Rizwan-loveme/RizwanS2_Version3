@@ -33,6 +33,7 @@ import android.webkit.JsResult
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -961,6 +962,11 @@ internal fun MainActivity.configurePopupWebView(p: BrowserPopup, opener: WebView
             // normal pages load inside the popup itself (keeps referrer / POST data for login flows)
             if (scheme == "http" || scheme == "https" || scheme == "about" || scheme == "data" || scheme == "blob") return false
             return handleCustomScheme(view, request.url.toString())
+        }
+        // web apps (an HTML file / folder used as an app) keep working after "pop out" (BrowserWebApps.kt)
+        override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
+            request?.let { r -> act.interceptWebApp(r)?.let { return it } }
+            return super.shouldInterceptRequest(view, request)
         }
         override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
             if (!url.isNullOrEmpty() && url != "about:blank") p.navigated = true
