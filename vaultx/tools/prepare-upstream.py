@@ -114,6 +114,26 @@ patch("data/UpdateChecker.kt",
       '            error("Updates come with the launcher app")\n            @Suppress("UNREACHABLE_CODE")\n            val req = Request.Builder().url(API)',
       "updater switched off")
 
+# ---------------------------------------------------------------- 4b. Ktor 3 (upstream is written for Ktor 2.3.12, this module builds with Ktor 3.5.2 like :storagestudio)
+# Ktor 3 changes used by the two servers: embeddedServer() no longer takes port / host together with configure (the port and host go into connector { } inside configure),
+# it returns EmbeddedServer<*, *> (not ApplicationEngine), and ByteWriteChannel.writeFully(array, startIndex, endIndex) is an extension function (import needed, end index instead of length).
+patch("share/ShareServer.kt", "    var server: ApplicationEngine? = null", "    var server: EmbeddedServer<*, *>? = null", "Ktor 3: LinkState.server type")
+patch("share/ShareServer.kt", "    ): ApplicationEngine {", "    ): EmbeddedServer<*, *> {", "Ktor 3: ShareServer.start() return type")
+patch("share/ShareServer.kt",
+      'embeddedServer(CIO, port = s.port, host = "0.0.0.0", configure = { connectionIdleTimeoutSeconds = 3600 }) {',
+      'embeddedServer(CIO, configure = { connector { port = s.port; host = "0.0.0.0" }; connectionIdleTimeoutSeconds = 3600 }) {',
+      "Ktor 3: ShareServer embeddedServer(connector in configure)")
+patch("stream/StreamServer.kt", "    private var server: ApplicationEngine? = null", "    private var server: EmbeddedServer<*, *>? = null", "Ktor 3: StreamServer.server type")
+patch("stream/StreamServer.kt",
+      '        server = embeddedServer(CIO, port = port, host = if (wifiOn) "0.0.0.0" else "127.0.0.1", configure = { connectionIdleTimeoutSeconds = 3600 }) {',
+      '        // copied to locals first: inside connector { } the name "port" is the connector\'s own property\n'
+      '        val listenPort = port\n'
+      '        val listenHost = if (wifiOn) "0.0.0.0" else "127.0.0.1"\n'
+      '        server = embeddedServer(CIO, configure = { connector { port = listenPort; host = listenHost }; connectionIdleTimeoutSeconds = 3600 }) {',
+      "Ktor 3: StreamServer embeddedServer(connector in configure)")
+patch("stream/StreamServer.kt", "import io.ktor.utils.io.ByteWriteChannel\n", "import io.ktor.utils.io.ByteWriteChannel\nimport io.ktor.utils.io.writeFully\n", "Ktor 3: writeFully import")
+patch("stream/StreamServer.kt", "out.writeFully(plain, a, b - a)", "out.writeFully(plain, a, b)", "Ktor 3: writeFully(startIndex, endIndex)")
+
 # ---------------------------------------------------------------- 5. resources: vx_ prefix
 REF_TYPE = {"string": "string", "color": "color", "dimen": "dimen", "bool": "bool", "integer": "integer",
             "string-array": "array", "integer-array": "array", "array": "array", "plurals": "plurals"}
