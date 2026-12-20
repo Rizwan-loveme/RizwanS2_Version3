@@ -97,6 +97,7 @@ class VectorIconView(context: Context, private val type: String) : View(context)
         const val SEAL = "seal"
         const val STUDIO = "storagestudio"
         const val OPENMANAGER = "openmanager"
+        const val VAULTX = "vaultx"
         const val FULGURIS = "fulguris"
         const val QUICKBALL = "quickball"
         const val PODROID = "podroid"
@@ -127,6 +128,7 @@ class VectorIconView(context: Context, private val type: String) : View(context)
             MAME -> "M5.5,6a3.5,3.5 0 1,0 7,0a3.5,3.5 0 1,0 -7,0ZM8,9.5H10V14H8ZM3,14H21V20C21,20.55 20.55,21 20,21H4C3.45,21 3,20.55 3,20ZM14.7,17.5a1.8,1.8 0 1,0 3.6,0a1.8,1.8 0 1,0 -3.6,0Z"
             STUDIO -> "M2,20h20v-4H2v4zM4,17h2v2H4v-2zM2,4v4h20V4H2zM6,7H4V5h2v2zM2,14h20v-4H2v4zM4,11h2v2H4v-2z"
             OPENMANAGER -> "M3,4H11V20H3ZM5,7V9H9V7ZM5,11V13H9V11ZM13,4H21V20H13ZM15,7V9H19V7ZM15,11V13H19V11Z"
+            VAULTX -> "M18,8h-1V6c0,-2.76 -2.24,-5 -5,-5S7,3.24 7,6v2H6c-1.1,0 -2,0.9 -2,2v10c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2V10c0,-1.1 -0.9,-2 -2,-2zM12,17c-1.1,0 -2,-0.9 -2,-2s0.9,-2 2,-2 2,0.9 2,2 -0.9,2 -2,2zM15.1,8H8.9V6c0,-1.71 1.39,-3.1 3.1,-3.1 1.71,0 3.1,1.39 3.1,3.1v2z"
             FULGURIS -> "M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM11,19.93c-3.95,-0.49 -7,-3.85 -7,-7.93 0,-0.62 0.08,-1.21 0.21,-1.79L9,15v1c0,1.1 0.9,2 2,2v1.93zM17.9,17.39c-0.26,-0.81 -1,-1.39 -1.9,-1.39h-1v-3c0,-0.55 -0.45,-1 -1,-1H8v-2h2c0.55,0 1,-0.45 1,-1V7h2c1.1,0 2,-0.9 2,-2v-0.41c2.93,1.19 5,4.06 5,7.41 0,2.08 -0.8,3.97 -2.1,5.39z"
             QUICKBALL -> "M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM12,5C8.13,5 5,8.13 5,12s3.13,7 7,7 7,-3.13 7,-7S15.87,5 12,5zM12,8C9.79,8 8,9.79 8,12s1.79,4 4,4 4,-1.79 4,-4S14.21,8 12,8z"
             PODROID -> "M20,4H4C2.89,4 2,4.89 2,6v12c0,1.1 0.89,2 2,2h16c1.1,0 2,-0.9 2,-2V6C22,4.89 21.1,4 20,4zM20,18H4V8h16V18zM18,17h-6v-2h6V17zM7.5,17l-1.41,-1.41L8.67,13l-2.59,-2.59L7.5,9l4,4L7.5,17z"
@@ -150,6 +152,7 @@ class VectorIconView(context: Context, private val type: String) : View(context)
             SEAL -> Color.parseColor("#B8E35A")
             STUDIO -> Color.parseColor("#9B7BFF")
             OPENMANAGER -> Color.parseColor("#2EC4B6")
+            VAULTX -> Color.parseColor("#2F7BFF")
             FULGURIS -> Color.parseColor("#FF7A45")
             QUICKBALL -> Color.parseColor("#7C8CFF")
             PODROID -> Color.parseColor("#4DD0A1")

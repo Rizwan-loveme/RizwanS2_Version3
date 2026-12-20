@@ -304,6 +304,14 @@ jobs:
           bash openmanager/tools/fetch-upstream.sh
           echo "OpenManager: $(cat openmanager/UPSTREAM_VERSION)"; du -sh openmanager/upstream
 
+      # Vault X (paradox1905006/Vault-X): fetched at the commit pinned in vaultx/UPSTREAM_VERSION and patched (vaultx/tools/). Must run after the OpenManager step
+      # (:vaultx compiles against the ARSCLib classes in OpenManager's APKEditor jar). Not cached: the fetch is small.
+      - name: Fetch Vault X source
+        run: |
+          set -e
+          bash vaultx/tools/fetch-upstream.sh
+          echo "Vault X: $(cat vaultx/UPSTREAM_VERSION)"; du -sh vaultx/upstream
+
       # Fulguris (Slion/Fulguris + its Preference and AppIntro submodules): fetched at the commit pinned in fulguris/UPSTREAM_VERSION and patched
       # (fulguris/tools/). Must run after the OpenManager step (its resource-clash scan reads the sources fetched above). Not cached: the fetch is small.
       - name: Fetch Fulguris source

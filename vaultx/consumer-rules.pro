@@ -1,0 +1,40 @@
+# Vault X (:vaultx): upstream's keep rules for a minified :app (isMinifyEnabled is false today)
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod,SourceFile,LineNumberTable
+-keep class com.dparadox.vaultx.** { *; }
+-keep class * extends androidx.lifecycle.ViewModel { <init>(...); }
+-keep class * extends androidx.work.ListenableWorker { <init>(...); }
+-dontwarn org.slf4j.**
+-dontwarn java.lang.management.**
+-keep class io.ktor.** { *; }
+-keep class org.apache.commons.compress.** { *; }
+-keep class org.drinkless.tdlib.** { *; }
+-keepclassmembers class org.drinkless.tdlib.** { *; }
+-keep class com.reandroid.** { *; }
+-keep class com.jcraft.jsch.** { *; }
+-dontwarn com.jcraft.jsch.**
+-dontwarn com.github.luben.zstd.**
+-dontwarn org.brotli.dec.**
+-dontwarn org.objectweb.asm.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.conscrypt.**
+-dontwarn org.openjsse.**
+-keep class androidx.room.** { *; }
+-keep class * extends androidx.room.RoomDatabase { *; }
+-keep @androidx.room.Entity class * { *; }
+-keep @androidx.room.Dao interface * { *; }
+-dontwarn androidx.room.paging.**
+-keepclassmembers class * extends androidx.datastore.preferences.protobuf.GeneratedMessageLite { <fields>; }
+-keep class * extends androidx.work.CoroutineWorker { <init>(...); }
+-keep class * extends androidx.work.Worker { <init>(...); }
+-dontwarn okhttp3.internal.platform.**
+-dontwarn org.codehaus.mojo.animal_sniffer.**
+-dontwarn javax.annotation.**
+-dontwarn kotlinx.coroutines.debug.**
+-dontwarn io.netty.**
+-dontwarn reactor.blockhound.**
+-keepclassmembers enum * { public static **[] values(); public static ** valueOf(java.lang.String); }
+-keep class rikka.shizuku.** { *; }
+-dontwarn rikka.shizuku.**
+-dontwarn com.gemalto.jp2.**
+-dontwarn javax.xml.stream.**
+-keep class com.tom_roush.pdfbox.** { *; }

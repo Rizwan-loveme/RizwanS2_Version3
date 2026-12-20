@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Vault X (:vaultx) library manifest, based on upstream app/src/main/AndroidManifest.xml (paradox1905006/Vault-X, GPL-3.0). Changes:
+   - no <application> attributes (name, icon, label, theme, allowBackup, requestLegacyExternalStorage, usesCleartextTraffic ...): they belong to :app
+     (which already has requestLegacyExternalStorage and usesCleartextTraffic). Upstream's VaultXApp is not the Application here; VaultXInit does its job lazily.
+   - no LAUNCHER filter: Vault X is opened from the Start menu, the Home screen and rizwans2://vaultx (VaultXLauncher.kt). MainActivity keeps the
+     vaultx://drive filter (Google Drive sign-in page links back with it).
+   - PickerActivity, TextEditorActivity and InstallerActivity are exported="false" without their intent filters (GET_CONTENT / OPEN_DOCUMENT, "Open with" for
+     text and code files, VIEW / INSTALL_PACKAGE for .apk .apks .apkm .xapk): the launcher has its own chooser. To list them in other apps' sheets, copy the
+     filters of upstream's manifest (vaultx/upstream/app/src/main/AndroidManifest.xml) here and set exported="true".
+   - FileProvider: own subclass com.dparadox.vaultx.VaultXFileProvider, authority ${applicationId}.vaultx.fileprovider, paths @xml/vx_file_paths
+     (upstream: androidx FileProvider, ${applicationId}.fileprovider, @xml/file_paths; prepare-upstream.py renames the resource and patches the code).
+   - documents provider: authority ${applicationId}.vaultx.documents (upstream ${applicationId}.documents, which :openmanager uses).
+   - Shizuku provider: identical to the one of :openmanager / :storagestudio (merges into one).
+   - WRITE / READ_EXTERNAL_STORAGE, MANAGE_EXTERNAL_STORAGE and uses-sdk are :app's.
+-->
+<manifest
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <!-- Needed to find Shizuku forks that use a different package name -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:ignore="QueryAllPackagesPermission" />
+
+    <queries>
+        <package android:name="moe.shizuku.privileged.api" />
+    </queries>
+
+    <application>
+
+        <activity
+            android:name="com.dparadox.vaultx.ui.MainActivity"
+            android:label="Vault X"
+            android:theme="@style/Theme.VaultX"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize|uiMode|keyboard|navigation"
+            android:windowSoftInputMode="adjustResize">
+            <!-- The Google sign-in page links back to the app with vaultx://drive -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="vaultx" android:host="drive" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name="com.dparadox.vaultx.ui.PickerActivity"
+            android:label="Vault X"
+            android:theme="@style/Theme.VaultX"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize|uiMode|keyboard|navigation"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name="com.dparadox.vaultx.ui.TextEditorActivity"
+            android:label="Vault X Editor"
+            android:theme="@style/Theme.VaultX"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize|uiMode|keyboard|navigation"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name="com.dparadox.vaultx.ui.InstallerActivity"
+            android:label="VaultX Installer"
+            android:theme="@style/Theme.VaultX"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize|uiMode|keyboard|navigation"
+            android:windowSoftInputMode="adjustResize" />
+
+        <service
+            android:name="com.dparadox.vaultx.share.ShareService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync|specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Local file sharing server with a public tunnel that must stay online in the background" />
+        </service>
+
+        <service
+            android:name="com.dparadox.vaultx.work.RestoreService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <service
+            android:name="com.dparadox.vaultx.stream.StreamService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <service
+            android:name="com.dparadox.vaultx.ftp.FtpService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <service
+            android:name="com.dparadox.vaultx.media.PlaybackService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync"
+            tools:node="merge" />
+
+        <!-- Shizuku: lets Vault X ask for permission and receive the Shizuku binder (same declaration as :openmanager / :storagestudio) -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:enabled="true"
+            android:exported="true"
+            android:multiprocess="false"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
+        <!-- Lists Vault X in the system file picker (read-only). Off until the switch in Vault X's Settings is on. -->
+        <provider
+            android:name="com.dparadox.vaultx.data.files.VaultXDocumentsProvider"
+            android:authorities="${applicationId}.vaultx.documents"
+            android:enabled="true"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
+
+        <provider
+            android:name="com.dparadox.vaultx.VaultXFileProvider"
+            android:authorities="${applicationId}.vaultx.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/vx_file_paths" />
+        </provider>
+    </application>
+</manifest>

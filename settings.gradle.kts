@@ -80,6 +80,26 @@ run {
     }
 }
 
+// Vault X (paradox1905006/Vault-X, GPL-3.0) as a built-in app: upstream sources are fetched at the commit pinned in vaultx/UPSTREAM_VERSION.
+// MUST stay after the OpenManager block: :vaultx compiles against the ARSCLib classes inside OpenManager's APKEditor jar (openmanager/upstream/app/libs).
+// Needs bash + git + python3 (Linux / macOS / CI). Offline / own copy: VAULTX_SKIP_FETCH=1.
+run {
+    val vaultXDir = File(settingsDir, "vaultx")
+    val fetchScript = File(vaultXDir, "tools/fetch-upstream.sh")
+    if (fetchScript.isFile) {
+        try {
+            val proc = ProcessBuilder("bash", fetchScript.absolutePath).directory(vaultXDir).inheritIO().start()
+            if (proc.waitFor() != 0) {
+                throw GradleException("vaultx/tools/fetch-upstream.sh failed (see the lines above). Needs bash, git, python3 and access to github.com.")
+            }
+        } catch (e: java.io.IOException) {
+            if (!File(vaultXDir, "upstream/.prepared").isFile) {
+                throw GradleException("Cannot run bash to fetch Vault X (vaultx/tools/fetch-upstream.sh): ${e.message}")
+            }
+        }
+    }
+}
+
 // Fulguris (Slion/Fulguris, CPAL-1.0 / MPL-2.0) as a built-in app: upstream sources (+ its Preference and AppIntro submodules) are fetched at the commit
 // pinned in fulguris/UPSTREAM_VERSION. MUST stay after the OpenManager block: its resource-clash scan reads the fetched resources of all three above.
 // Needs bash + git + python3 (Linux / macOS / CI). Offline / own copy: FULGURIS_SKIP_FETCH=1.
@@ -201,6 +221,10 @@ include(":storagestudio")
 // Pinned in openmanager/UPSTREAM_VERSION, see NOTICE-OpenManager.md and openmanager/README.md. Sources are fetched at build time (block above).
 // Used by the Start menu, the Home screen, the terminal and the rizwans2://openmanager deep link.
 include(":openmanager")
+// Vault X (paradox1905006/Vault-X, GPL-3.0) as the built-in "Vault X" app: five UI styles, file manager, APK manager, Telegram cloud, share links, tools; package com.dparadox.vaultx (upstream package kept).
+// Pinned in vaultx/UPSTREAM_VERSION, see NOTICE-VaultX.md and vaultx/README.md. Sources are fetched at build time (block above).
+// Used by the Start menu, the Home screen, the terminal and the rizwans2://vaultx deep link.
+include(":vaultx")
 // Fulguris (Slion/Fulguris, CPAL-1.0 / MPL-2.0) as the built-in "Fulguris" browser, package "fulguris" (upstream namespace kept), runs in its own process.
 // Pinned in fulguris/UPSTREAM_VERSION, see NOTICE-Fulguris.md and fulguris/README.md. Sources are fetched at build time (block above).
 // :fulguris-preference and :fulguris-appintro build the two library submodules from fulguris/upstream/subs/.

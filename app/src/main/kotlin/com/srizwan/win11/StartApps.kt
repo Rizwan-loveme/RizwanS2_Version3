@@ -110,6 +110,7 @@ class AppRepository(private val ctx: Context) {
         private const val BUILTIN_CLS_SEAL = "builtin.seal"
         private const val BUILTIN_CLS_STUDIO = "builtin.storagestudio"
         private const val BUILTIN_CLS_OPENMANAGER = "builtin.openmanager"
+        private const val BUILTIN_CLS_VAULTX = "builtin.vaultx"
         private const val BUILTIN_CLS_FULGURIS = "builtin.fulguris"
         private const val BUILTIN_CLS_QUICKBALL = "builtin.quickball"
         private const val BUILTIN_CLS_PODROID = "builtin.podroid"
@@ -125,6 +126,9 @@ class AppRepository(private val ctx: Context) {
         /** Two side-by-side panes: the built-in OpenManager app (:openmanager module, package me.zhanghai.android.files). */
         private const val OPENMANAGER_PATH =
             "M3,4H11V20H3ZM5,7V9H9V7ZM5,11V13H9V11ZM13,4H21V20H13ZM15,7V9H19V7ZM15,11V13H19V11Z"
+        /** A padlock (Material "lock"): the built-in Vault X app (:vaultx module, package com.dparadox.vaultx). */
+        private const val VAULTX_PATH =
+            "M18,8h-1V6c0,-2.76 -2.24,-5 -5,-5S7,3.24 7,6v2H6c-1.1,0 -2,0.9 -2,2v10c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2V10c0,-1.1 -0.9,-2 -2,-2zM12,17c-1.1,0 -2,-0.9 -2,-2s0.9,-2 2,-2 2,0.9 2,2 -0.9,2 -2,2zM15.1,8H8.9V6c0,-1.71 1.39,-3.1 3.1,-3.1 1.71,0 3.1,1.39 3.1,3.1v2z"
         /** Three stacked drives (Material "storage", even-odd fill for the hollow slots): the built-in Storage Studio app (:storagestudio module, package com.snatik.storage.app). */
         private const val STUDIO_PATH =
             "M2,20h20v-4H2v4zM4,17h2v2H4v-2zM2,4v4h20V4H2zM6,7H4V5h2v2zM2,14h20v-4H2v4zM4,11h2v2H4v-2z"
@@ -323,6 +327,12 @@ class AppRepository(private val ctx: Context) {
             OPENMANAGER_NAME, ctx.packageName, BUILTIN_CLS_OPENMANAGER,
             BuiltInIconDrawable(OPENMANAGER_PATH, Color.parseColor("#2EC4B6"), evenOdd = true),
             section = "openmanager"
+        ),
+        // Built-in Vault X app (:vaultx module, com.dparadox.vaultx.ui.MainActivity), vector icon only
+        AppEntry(
+            VAULTX_NAME, ctx.packageName, BUILTIN_CLS_VAULTX,
+            BuiltInIconDrawable(VAULTX_PATH, Color.parseColor("#2F7BFF")),
+            section = "vaultx"
         ),
         // Built-in Fulguris browser (:fulguris module, fulguris.activity.SplashActivity), vector icon only
         AppEntry(
