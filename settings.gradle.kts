@@ -16,6 +16,14 @@ dependencyResolutionManagement {
         // :amaze (Amaze File Manager): upstream also lists this repository (it mirrors the old jcenter artifacts: material-dialogs 0.9.6.0, systembartint 1.0.4).
         // Last on purpose: Gradle only asks it for what the repositories above do not have.
         maven { url = uri("https://repository.liferay.com/nexus/content/repositories/public/") }
+        // :candy (Candy Browser): GeckoView + Mozilla Components + Application Services + Glean. Only these groups are asked of this repository.
+        maven {
+            url = uri("https://maven.mozilla.org/maven2/")
+            content {
+                includeGroup("org.mozilla.geckoview")
+                includeGroupByRegex("org\\.mozilla\\.(components|appservices|telemetry)(\\..*)?")
+            }
+        }
     }
 }
 
@@ -159,6 +167,28 @@ run {
     }
 }
 
+// Candy Browser (sk2andy/candy-browser, PolyForm Noncommercial 1.0.0) as an Android library (AAR): :candy + upstream's :shared and :pocket-runtime as :candy-shared / :candy-pocket.
+// OFF by default (the release build of :app does not depend on it): switch on with env CANDY_ENABLE=1 or -PcandyEnable=true (the CandyAar workflow does). When on, the upstream
+// sources are fetched at the commit pinned in candy/UPSTREAM_VERSION and patched (candy/tools/prepare-upstream.py). Needs bash + git + python3 (Linux / macOS / CI).
+// Offline / own copy: CANDY_SKIP_FETCH=1 (uses candy/upstream as it is).
+val candyEnabled = System.getenv("CANDY_ENABLE") == "1" || settings.providers.gradleProperty("candyEnable").orNull == "true"
+if (candyEnabled) {
+    val candyDir = File(settingsDir, "candy")
+    val fetchScript = File(candyDir, "tools/fetch-upstream.sh")
+    if (fetchScript.isFile) {
+        try {
+            val proc = ProcessBuilder("bash", fetchScript.absolutePath).directory(candyDir).inheritIO().start()
+            if (proc.waitFor() != 0) {
+                throw GradleException("candy/tools/fetch-upstream.sh failed (see the lines above). Needs bash, git, python3 and access to github.com.")
+            }
+        } catch (e: java.io.IOException) {
+            if (!File(candyDir, "upstream/.prepared").isFile) {
+                throw GradleException("Cannot run bash to fetch Candy Browser (candy/tools/fetch-upstream.sh): ${e.message}")
+            }
+        }
+    }
+}
+
 rootProject.name = "Win11"
 include(":app")
 // BlackBox engine (parallel apps / "Open in black box"): see NOTICE-BlackBox.md
@@ -245,3 +275,12 @@ include(":podroid-terminal-view")
 // No third-party source code, nothing is fetched at build time. Resources prefixed "wa_". See whatsapp/README.md and docs/CHANGES-whatsapp.md.
 // Used by the Start menu, the Home screen, the terminal and the rizwans2://whatsapp deep link.
 include(":whatsapp")
+// Candy Browser as an AAR (see the block above; only when candyEnabled). package "dev.sk2andy.materialbrowser" (upstream namespace kept). Pinned in candy/UPSTREAM_VERSION,
+// see NOTICE-Candy.md and candy/README.md. :candy-shared (Kotlin Multiplatform, Android target) and :candy-pocket (JNI + ONNX Runtime) are built from candy/upstream/.
+if (candyEnabled) {
+    include(":candy")
+    include(":candy-shared")
+    include(":candy-pocket")
+    project(":candy-shared").projectDir = File(settingsDir, "candy/upstream/shared")
+    project(":candy-pocket").projectDir = File(settingsDir, "candy/upstream/pocket-runtime")
+}
