@@ -20,8 +20,6 @@ plugins {
     // :fulguris (built-in Fulguris browser) uses Dagger Hilt; :app needs the plugin too because its App is the Application. 2.59+ is required by AGP 9,
     // 2.60+ by Kotlin 2.4 metadata. The same version number is in fulguris/build.gradle.kts and app/build.gradle.kts.
     id("com.google.dagger.hilt.android") version "2.60.1" apply false
-    // :candy-shared (upstream's Kotlin Multiplatform :shared of Candy Browser, only included with CANDY_ENABLE=1, see settings.gradle.kts): the plugin version of the project's Kotlin.
-    id("org.jetbrains.kotlin.multiplatform") version "2.4.20" apply false
 }
 
 // Read by :Bcore (Groovy) as rootProject.ext.xxx
