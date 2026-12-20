@@ -1,0 +1,75 @@
+name: Move Files By PATHS.txt
+
+# ভুলে root এ আপলোড হওয়া ফাইলগুলো PATHS.txt অনুযায়ী নির্দিষ্ট path এ সরায়।
+# PATHS.txt ফরম্যাট (প্রতি লাইনে একটি):  ফাইলনাম -> গন্তব্য/path/ফাইলনাম
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'PATHS.txt'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: move-paths
+  cancel-in-progress: false
+
+jobs:
+  move:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Move files according to PATHS.txt
+        run: |
+          set -u
+          if [ ! -f PATHS.txt ]; then
+            echo "PATHS.txt পাওয়া যায়নি"; exit 0
+          fi
+
+          moved=0; skipped=0
+          # শেষ লাইনে newline না থাকলেও যেন পড়ে, CRLF ও সরানো হচ্ছে
+          while IFS= read -r line || [ -n "$line" ]; do
+            line="${line%$'\r'}"
+            case "$line" in ''|\#*) continue ;; esac
+            case "$line" in *' -> '*) ;; *) echo "SKIP (ফরম্যাট ভুল): $line"; continue ;; esac
+
+            src="${line%% -> *}"
+            dst="${line#* -> }"
+            # দুই পাশের ফাঁকা স্থান বাদ
+            src="$(echo "$src" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+            dst="$(echo "$dst" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+
+            # নিরাপত্তা: root এর বাইরে বা .git এ লেখা যাবে না
+            case "$src$dst" in *..*|/*|.git/*) echo "SKIP (অনিরাপদ path): $line"; continue ;; esac
+
+            if [ ! -f "$src" ]; then
+              echo "SKIP (root এ নেই): $src"; skipped=$((skipped+1)); continue
+            fi
+            if [ "$src" = "$dst" ]; then
+              echo "SKIP (একই path): $src"; skipped=$((skipped+1)); continue
+            fi
+
+            mkdir -p "$(dirname "$dst")"
+            mv -f "$src" "$dst"
+            echo "MOVED: $src -> $dst"
+            moved=$((moved+1))
+          done < PATHS.txt
+
+          echo "মোট সরানো হয়েছে: $moved, বাদ: $skipped"
+
+      - name: Commit and push
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "কোনো পরিবর্তন নেই"
+          else
+            git commit -m "Move misplaced files to paths from PATHS.txt"
+            git pull --rebase origin "${GITHUB_REF_NAME}" || true
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
