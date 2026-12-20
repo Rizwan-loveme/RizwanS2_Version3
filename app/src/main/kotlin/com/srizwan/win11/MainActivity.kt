@@ -878,11 +878,11 @@ class MainActivity : AppCompatActivity() {
         try {
             val tabUrls = prefs.getStringSet(KEY_TAB_URLS, null)
             if (!tabUrls.isNullOrEmpty()) {
-                tabUrls.forEach { url -> if (url.isNotEmpty()) addNewTab(url, switch = false) }
+                tabUrls.forEach { url -> if (url.isNotEmpty()) addNewTab(if (url == "about:blank") HOME_URL else url, switch = false) }
             }
         } catch (e: Exception) { }
 
-        if (webTabs.isEmpty()) addNewTab("https://www.google.com", switch = true)
+        if (webTabs.isEmpty()) addNewTab(HOME_URL, switch = true) // the first tab opens on the home page (BrowserHome.kt)
         else {
             val savedIdx = prefs.getInt(KEY_CURRENT_TAB, 0)
             currentTabIndex = savedIdx.coerceIn(0, webTabs.size - 1)
@@ -1253,11 +1253,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             activeSection == "browser" -> {
-                val canGoBack = try {
-                    webTabs.isNotEmpty() && webTabs[currentTabIndex].webView.canGoBack()
-                } catch (e: Exception) { false }
-                if (canGoBack) webTabs[currentTabIndex].webView.goBack()
-                else backToDesktop()
+                if (!browserGoBack()) backToDesktop() // page history, then the home page the tab came from
             }
             activeSection == "files" -> {
                 try {
@@ -1282,7 +1278,8 @@ class MainActivity : AppCompatActivity() {
         try {
             val urls = webTabs.mapNotNull {
                 try {
-                    it.webView.url?.takeIf { u -> u.isNotEmpty() } ?: "about:blank"
+                    if (it.isHome) HOME_URL
+                    else it.webView.url?.takeIf { u -> u.isNotEmpty() } ?: "about:blank"
                 } catch (e: Exception) { null }
             }.toSet()
             prefs.edit().apply {

@@ -82,6 +82,11 @@ data class WebTab(
     val openedByScript: Boolean get() = openerWebView != null
     /** true once a real page (not about:blank) has started loading */
     var navigated = false
+    /** The home page (bookmarks) while this tab shows it; null once a real page is shown (BrowserHome.kt). */
+    internal var home: BrowserHomeView? = null
+    val isHome: Boolean get() = home != null
+    /** This tab started on the home page: Back returns to it when the page history is used up. */
+    var fromHome = false
 }
 
 // ── File upload ──────────────────────────────────────────────
@@ -311,7 +316,7 @@ internal fun MainActivity.createBrowserView(): LinearLayout {
         background = rippleBg(8)
         isClickable = true
         contentDescription = "New tab"
-        setOnClickListener { addNewTab("https://www.google.com", switch = true) }
+        setOnClickListener { addNewTab(HOME_URL, switch = true) } // a new tab opens on the home page (BrowserHome.kt)
     }
     tabBar.addView(tabScroll)
     tabBar.addView(newTabBtn)
@@ -326,7 +331,7 @@ internal fun MainActivity.createBrowserView(): LinearLayout {
     backNavIcon = VectorIconView(this, VectorIconView.BACK)
     fwdNavIcon = VectorIconView(this, VectorIconView.BACK).apply { rotation = 180f }
     toolbar.addView(makeToolBtn(backNavIcon, "Back") {
-        try { webTabs.getOrNull(currentTabIndex)?.webView?.let { if (it.canGoBack()) it.goBack() } } catch (e: Exception) { }
+        browserGoBack() // page history first, then the home page the tab came from
     })
     toolbar.addView(makeToolBtn(fwdNavIcon, "Forward") {
         try { webTabs.getOrNull(currentTabIndex)?.webView?.let { if (it.canGoForward()) it.goForward() } } catch (e: Exception) { }
@@ -476,9 +481,10 @@ internal fun MainActivity.updateReloadIcon() {
 internal fun MainActivity.updateNavButtons() {
     refreshGrabDot() // Media Grabber: the dot follows the open tab / page
     if (!backNavIconInit) return
-    val wv = webTabs.getOrNull(currentTabIndex)?.webView
+    val curTab = webTabs.getOrNull(currentTabIndex)
+    val wv = curTab?.webView
     try {
-        backNavIcon.alpha = if (wv?.canGoBack() == true) 1f else 0.35f
+        backNavIcon.alpha = if (wv?.canGoBack() == true || (curTab?.fromHome == true && !curTab.isHome)) 1f else 0.35f
         fwdNavIcon.alpha = if (wv?.canGoForward() == true) 1f else 0.35f
     } catch (e: Exception) { }
 }
@@ -625,7 +631,13 @@ internal fun MainActivity.addNewTab(
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
         CookieManager.getInstance().setAcceptCookie(true)
 
-        val tab = WebTab(webView, title = existing?.title?.takeIf { it.isNotBlank() } ?: "Loading…", url = url, isDesktopMode = desktop)
+        val openHome = existing == null && url == HOME_URL
+        val tab = WebTab(
+            webView,
+            title = if (openHome) "New Tab" else existing?.title?.takeIf { it.isNotBlank() } ?: "Loading…",
+            url = if (openHome) "" else url,
+            isDesktopMode = desktop
+        )
         tab.openerWebView = openerWebView
         webTabs.add(tab)
         updateDesktopModeForTab(tab)
@@ -653,6 +665,8 @@ internal fun MainActivity.addNewTab(
                 }
                 if (idx != -1) webTabs[idx].url = url ?: ""
                 if (idx != -1 && !url.isNullOrEmpty() && url != "about:blank") webTabs[idx].navigated = true
+                // a real page starts loading in a tab that still shows the home page: show the page
+                if (idx != -1 && webTabs[idx].isHome && !url.isNullOrEmpty() && url != "about:blank") leaveHome(webTabs[idx])
                 view?.evaluateJavascript(BLOB_HOOK_JS, null)
                 view?.evaluateJavascript(MEDIA_HOOK_JS, null)
                 view?.evaluateJavascript(GRAB_HOOK_JS, null) // Media Grabber: fetch / XHR / <video> hooks (also added at document start)
@@ -836,7 +850,8 @@ internal fun MainActivity.addNewTab(
         chip.close.setOnClickListener { confirmCloseTab(tab) }
         chip.popout.setOnClickListener { popOutTab(tab) }
         tabContainer.addView(chip)
-        if (existing == null) webView.loadUrl(url)
+        if (openHome) showHomeInTab(tab)
+        else if (existing == null) webView.loadUrl(url)
         if (switch) switchTab(tabIndex)
     } catch (e: Exception) {
         Toast.makeText(
@@ -849,8 +864,9 @@ internal fun MainActivity.addNewTab(
 internal fun MainActivity.switchTab(index: Int) {
     if (index < 0 || index >= webTabs.size) return
     webTabs.forEachIndexed { i, tab ->
+        tab.home?.visibility = if (i == index) View.VISIBLE else View.GONE // the home page of a tab (BrowserHome.kt)
         if (i == index) {
-            tab.webView.visibility = View.VISIBLE
+            tab.webView.visibility = if (tab.isHome) View.GONE else View.VISIBLE
             try { tab.webView.onResume() } catch (e: Exception) { }
         } else {
             tab.webView.visibility = View.GONE
@@ -909,6 +925,8 @@ internal fun MainActivity.closeTab(index: Int): Boolean {
     try {
         closing.webView.stopLoading()
         webContainer.removeView(closing.webView)
+        closing.home?.let { webContainer.removeView(it) }
+        closing.home = null
         closing.webView.destroy()
     } catch (e: Exception) { }
     webTabs.removeAt(index)
@@ -939,13 +957,23 @@ internal fun MainActivity.updateTabTitles() {
 
 internal fun MainActivity.loadUrlInCurrentTab() {
     if (webTabs.isEmpty()) return
-    var url = urlBar.text.toString().trim()
+    val tab = webTabs.getOrNull(currentTabIndex) ?: return
+    val input = urlBar.text.toString().trim()
+    if (input.isEmpty() && tab.isHome) return // nothing typed on the home page: stay
+    loadInTab(tab, input)
+}
+
+
+/** Loads an address or a search text in [tab] (a tab that shows the home page leaves it first). */
+internal fun MainActivity.loadInTab(tab: WebTab, input: String) {
+    var url = input.trim()
     if (url.isEmpty()) url = "https://www.google.com"
     if (!url.startsWith("http://") && !url.startsWith("https://") && !url.startsWith("about:")) {
         url = if (url.contains(".") && !url.contains(" ")) "https://$url"
         else "https://www.google.com/search?q=${Uri.encode(url)}"
     }
-    try { webTabs[currentTabIndex].webView.loadUrl(url) } catch (e: Exception) {
+    leaveHome(tab)
+    try { tab.webView.loadUrl(url) } catch (e: Exception) {
         Toast.makeText(this, "Failed to load URL", Toast.LENGTH_SHORT).show()
     }
 }

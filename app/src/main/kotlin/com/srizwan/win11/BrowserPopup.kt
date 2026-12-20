@@ -876,7 +876,8 @@ private fun MainActivity.createTabForWindow(
  */
 internal fun MainActivity.popOutTab(tab: WebTab) {
     if (webTabs.indexOf(tab) < 0) return
-    if (webTabs.size <= 1) addNewTab("https://www.google.com", switch = false) // one tab must always stay
+    if (tab.isHome) { Toast.makeText(this, "Open a page first", Toast.LENGTH_SHORT).show(); return } // the home page cannot be a popup
+    if (webTabs.size <= 1) addNewTab(HOME_URL, switch = false) // one tab must always stay
     if (webTabs.size <= 1) return
     val i = webTabs.indexOf(tab)
     if (i < 0) return
