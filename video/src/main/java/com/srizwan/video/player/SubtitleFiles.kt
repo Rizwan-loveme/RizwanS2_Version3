@@ -40,23 +40,59 @@ object SubtitleFiles {
 
     /**
      * The subtitle that belongs to the video at [source] (a file path, or a content / file
-     * uri of a local file): `Name.srt` in the same folder. Null for a web link, or when there is none.
+     * uri of a local file): `Name.srt` or `Name.<tag>.srt` in the same folder. Null for a web link, or when there is none.
      */
     fun sidecarFor(context: Context, source: String): Result? {
         return try {
             val s = localPath(context, source.trim()) ?: return null
-            val video = File(s)
-            val base = video.name.substringBeforeLast('.', video.name)
-            val dir = video.parentFile ?: return null
-            val file = listOf("srt", "SRT", "Srt").map { File(dir, "$base.$it") }.firstOrNull { it.isFile && it.canRead() }
-                ?: dir.listFiles()?.firstOrNull { it.name.equals("$base.srt", ignoreCase = true) && it.isFile && it.canRead() }
-                ?: return null
+            val file = findBeside(File(s)) ?: return null
             if (file.length() > MAX_BYTES) return null
             val bytes = file.inputStream().use { readLimited(it) }
             Result(store(context.applicationContext, bytes, file.absolutePath + file.lastModified()) ?: return null, file.name)
         } catch (e: Throwable) {
             null
         }
+    }
+
+    private val VIDEO_EXT = setOf("mp4", "mkv", "webm", "avi", "mov", "m4v", "3gp", "ts", "flv", "wmv", "mpg", "mpeg")
+    private val SEPARATORS = Regex("[\\s._\\-]+")
+
+    /** Case and the separators (space . _ -) do not matter when names are compared. */
+    private fun norm(name: String) = name.lowercase().replace(SEPARATORS, " ").trim()
+
+    /** True when [sub] is [video] itself, or [video] followed by a tag: "Name.English", "Name_bn", "Name (1)". */
+    private fun belongs(sub: String, video: String) =
+        video.isNotEmpty() && sub.startsWith(video) && (sub.length == video.length || sub[video.length] in " ([{")
+
+    /**
+     * The .srt in the video's folder that carries the video's name. The exact name wins, then Bangla, then English,
+     * then any other tag. A subtitle that fits a longer video name in the folder is left to that video.
+     */
+    private fun findBeside(video: File): File? {
+        val dir = video.parentFile ?: return null
+        val base = video.nameWithoutExtension
+        // a folder that cannot be listed: only the exact name can be tried
+        val all = dir.listFiles()
+            ?: return File(dir, "$base.srt").takeIf { it.isFile && it.canRead() }
+        val key = norm(base)
+        val longer = all.filter { it.extension.lowercase() in VIDEO_EXT }
+            .map { norm(it.nameWithoutExtension) }
+            .filter { it.length > key.length }
+        fun rank(f: File): Int {
+            val tag = norm(f.nameWithoutExtension).removePrefix(key)
+            val words = tag.split(' ', '(', ')', '[', ']', '{', '}').filter { it.isNotEmpty() }
+            return when {
+                words.isEmpty() -> 0
+                words.any { it == "bn" || it == "ben" || it == "bangla" || it == "bengali" } -> 1
+                words.any { it == "en" || it == "eng" || it == "english" } -> 2
+                else -> 3
+            }
+        }
+        return all.filter { f ->
+            val sub = norm(f.nameWithoutExtension)
+            f.extension.equals("srt", ignoreCase = true) && f.isFile && f.canRead() &&
+                belongs(sub, key) && longer.none { belongs(sub, it) }
+        }.minWithOrNull(compareBy<File> { rank(it) }.thenBy { it.name.lowercase() })
     }
 
     /** The real file behind [source], or null (web link, cloud file). */
