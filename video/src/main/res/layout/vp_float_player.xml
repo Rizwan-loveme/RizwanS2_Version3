@@ -38,6 +38,17 @@
             android:contentDescription="@string/vp_cd_fullscreen"
             android:padding="8dp" />
 
+        <!-- built-in chooser: pick another video / audio -->
+        <ImageView
+            android:id="@+id/float_chooser"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_gravity="top|start"
+            android:layout_marginStart="46dp"
+            android:layout_marginTop="6dp"
+            android:contentDescription="@string/vp_cd_chooser"
+            android:padding="8dp" />
+
         <!-- volume / brightness feedback of the swipes: icon + percent, shown for a moment -->
         <ImageView
             android:id="@+id/float_hint"

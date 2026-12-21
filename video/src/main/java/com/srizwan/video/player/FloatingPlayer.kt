@@ -115,6 +115,9 @@ object FloatingPlayer {
         b.floatExpand.background = GlassDrawable(ctx, 20f, strong = true)
         b.floatExpand.setImageDrawable(VectorLabelDrawable(ctx, null, R.drawable.vp_ic_fullscreen, iconSizeDp = 18f))
         b.floatExpand.setOnClickListener { expand() }
+        b.floatChooser.background = GlassDrawable(ctx, 20f, strong = true)
+        b.floatChooser.setImageDrawable(VectorLabelDrawable(ctx, null, R.drawable.vp_ic_chooser, iconSizeDp = 18f))
+        b.floatChooser.setOnClickListener { openChooser() }
         b.floatHint.background = GlassDrawable(ctx, 18f)
         popupBrightness = -1f
         // the cross follows the controls: it fades in with a touch and fades out with them after a few seconds
@@ -180,6 +183,7 @@ object FloatingPlayer {
             b.floatControls.onVisibilityChanged = null
             b.floatClose.animate().cancel()
             b.floatExpand.animate().cancel()
+            b.floatChooser.animate().cancel()
             b.floatHint.animate().cancel()
             b.floatControls.bind(null)
             b.floatPlayer.player = null
@@ -201,7 +205,7 @@ object FloatingPlayer {
      * INVISIBLE (not just transparent), so a touch on that spot reaches the window and brings the controls back.
      */
     private fun setCloseVisible(b: VpFloatPlayerBinding, visible: Boolean, animate: Boolean = true) {
-        for (v in listOf<View>(b.floatClose, b.floatExpand)) {
+        for (v in listOf<View>(b.floatClose, b.floatExpand, b.floatChooser)) {
             v.animate().cancel()
             if (!animate) {
                 v.alpha = if (visible) 1f else 0f
@@ -228,6 +232,22 @@ object FloatingPlayer {
             android.util.Log.w("FloatingPlayer", "cannot open the player screen", e)
             themed?.let { GlassToast.show(it, R.drawable.vp_ic_error) }
         }
+    }
+
+    /** The chooser button: the built-in file picker, the chosen video / audio plays in this popup. */
+    private fun openChooser() {
+        val app = themed?.applicationContext ?: return
+        try {
+            app.startActivity(PopupChooserActivity.intent(app))
+        } catch (e: Throwable) {
+            android.util.Log.w("FloatingPlayer", "cannot open the chooser", e)
+            themed?.let { GlassToast.show(it, R.drawable.vp_ic_error) }
+        }
+    }
+
+    /** Takes the window off the screen for a moment (the picker is open) without stopping anything. */
+    fun setHidden(hidden: Boolean) {
+        binding?.root?.visibility = if (hidden) View.GONE else View.VISIBLE
     }
 
     // ---- touch: drag, pinch, tap ----

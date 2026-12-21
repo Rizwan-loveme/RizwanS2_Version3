@@ -8,6 +8,7 @@
     <string name="vp_cd_float">Floating window</string>
     <string name="vp_cd_share">Share</string>
     <string name="vp_cd_close">Close</string>
+    <string name="vp_cd_chooser">Choose a video or audio</string>
     <string name="vp_cd_background">Background playback</string>
     <string name="vp_cd_quality">Video resolution</string>
     <string name="vp_cd_speed">Playback speed</string>

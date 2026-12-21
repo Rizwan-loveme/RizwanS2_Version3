@@ -39,17 +39,17 @@ object SubtitleFiles {
     }
 
     /**
-     * The subtitle that belongs to the video at [source] (a file path): `Name.srt` in the same folder.
-     * Null for a link / content uri, or when there is none.
+     * The subtitle that belongs to the video at [source] (a file path, or a content / file
+     * uri of a local file): `Name.srt` in the same folder. Null for a web link, or when there is none.
      */
     fun sidecarFor(context: Context, source: String): Result? {
-        val s = source.trim()
-        if (!s.startsWith("/")) return null
         return try {
+            val s = localPath(context, source.trim()) ?: return null
             val video = File(s)
             val base = video.name.substringBeforeLast('.', video.name)
             val dir = video.parentFile ?: return null
             val file = listOf("srt", "SRT", "Srt").map { File(dir, "$base.$it") }.firstOrNull { it.isFile && it.canRead() }
+                ?: dir.listFiles()?.firstOrNull { it.name.equals("$base.srt", ignoreCase = true) && it.isFile && it.canRead() }
                 ?: return null
             if (file.length() > MAX_BYTES) return null
             val bytes = file.inputStream().use { readLimited(it) }
@@ -57,6 +57,28 @@ object SubtitleFiles {
         } catch (e: Throwable) {
             null
         }
+    }
+
+    /** The real file behind [source], or null (web link, cloud file). */
+    private fun localPath(context: Context, source: String): String? {
+        if (source.startsWith("/")) return source
+        val uri = Uri.parse(source)
+        if (uri.scheme == "file") return uri.path
+        if (uri.scheme != "content") return null
+        // 1) MediaStore and many file managers tell the path
+        val data = runCatching {
+            context.contentResolver.query(uri, arrayOf("_data"), null, null, null)?.use { c ->
+                if (c.moveToFirst()) c.getString(0) else null
+            }
+        }.getOrNull()
+        if (data != null && data.startsWith("/")) return data
+        // 2) otherwise ask the system which file the opened descriptor points to
+        val link = runCatching {
+            context.contentResolver.openFileDescriptor(uri, "r")?.use { android.system.Os.readlink("/proc/self/fd/${it.fd}") }
+        }.getOrNull() ?: return null
+        return link.replaceFirst(Regex("^/mnt/(user|pass_through)/\\d+/"), "/storage/")
+            .replaceFirst("/mnt/media_rw/", "/storage/")
+            .takeIf { it.startsWith("/storage/") }
     }
 
     private fun readLimited(input: java.io.InputStream): ByteArray {

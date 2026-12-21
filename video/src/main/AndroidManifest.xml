@@ -42,6 +42,15 @@
             </intent-filter>
         </activity>
 
+        <!-- Invisible helper of the popup's chooser button: opens the :chooser picker and plays the result. -->
+        <activity
+            android:name="com.srizwan.video.player.PopupChooserActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize|uiMode|layoutDirection" />
+
         <!-- Background playback: foreground MediaSessionService around the shared player. Started with
              startForegroundService() from the visible player screen. -->
         <service

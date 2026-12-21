@@ -62,6 +62,9 @@ class VideoPlayerActivity : AppCompatActivity() {
 
     // ---- fullscreen ----
     private var fullscreen = false
+    private var lastOrientation = Configuration.ORIENTATION_UNDEFINED
+    /** true while coming back from the popup: a late orientation change must not leave fullscreen */
+    private var fromPopup = false
 
     private val fullscreenBack = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
@@ -168,7 +171,9 @@ class VideoPlayerActivity : AppCompatActivity() {
         updateTitle()
         askNotificationPermissionOnce()
         // opened while the phone is already sideways: start in fullscreen
-        if (intent?.getBooleanExtra(EXTRA_FULLSCREEN, false) == true) setFullscreen(true)
+        lastOrientation = resources.configuration.orientation
+        // from the popup: fullscreen in the way the device is held now (portrait stays portrait)
+        if (intent?.getBooleanExtra(EXTRA_FULLSCREEN, false) == true) setFullscreen(true, rotate = false)
         else if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) setFullscreen(true, rotate = false)
     }
 
@@ -192,7 +197,10 @@ class VideoPlayerActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (intent.getBooleanExtra(EXTRA_FULLSCREEN, false)) setFullscreen(true)
+        if (intent.getBooleanExtra(EXTRA_FULLSCREEN, false)) {
+            fromPopup = true
+            setFullscreen(true, rotate = false)
+        }
         val newSource = sourceOf(intent)
         if (newSource.isBlank()) return
         // a video was picked (even the one this screen opened before): it wins over what the player is playing
@@ -230,14 +238,19 @@ class VideoPlayerActivity : AppCompatActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus && fullscreen) applyFullscreen()
+        if (hasFocus) window.decorView.post { fromPopup = false }
     }
 
     /** Turning the phone sideways = fullscreen, back upright = normal (for a video that was not forced). */
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         val landscape = newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE
+        // screen size changes (bars hidden, window resize) come here too: react to a real turn only
+        val turned = newConfig.orientation != lastOrientation
+        lastOrientation = newConfig.orientation
+        if (!turned) return
         if (landscape && !fullscreen) setFullscreen(true, rotate = false)
-        else if (!landscape && fullscreen && isWideVideo()) setFullscreen(false)
+        else if (!landscape && fullscreen && !fromPopup && isWideVideo()) setFullscreen(false)
     }
 
     /** Home gesture / home button while a video plays: it goes on in the floating popup (if allowed). */
