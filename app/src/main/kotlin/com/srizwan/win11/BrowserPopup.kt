@@ -957,6 +957,7 @@ internal fun MainActivity.configurePopupWebView(p: BrowserPopup, opener: WebView
     wv.webViewClient = object : WebViewClient() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             val scheme = request.url.scheme?.lowercase() ?: ""
+            if (act.guardPlayStore(view, request, p.floatInOverlay)) return true
             // the page sends the popup to another site by itself: ask Allow / Block (BrowserRedirect.kt)
             if (act.guardRedirect(view, request, p.floatInOverlay)) return true
             // normal pages load inside the popup itself (keeps referrer / POST data for login flows)

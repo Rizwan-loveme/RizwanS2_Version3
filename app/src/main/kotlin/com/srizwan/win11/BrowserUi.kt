@@ -664,6 +664,8 @@ internal fun MainActivity.addNewTab(
             ): Boolean {
                 val reqUrl = request.url.toString()
                 val scheme = request.url.scheme?.lowercase() ?: ""
+                // Play Store links: ask "Open app" / "Continue in website" (BrowserPlayStore.kt)
+                if (guardPlayStore(view, request)) return true
                 // the page sends the tab to another site by itself (google.com -> luggy.com): ask Allow / Block (BrowserRedirect.kt)
                 if (guardRedirect(view, request)) return true
                 if (scheme == "http" || scheme == "https" || scheme == "about") {
