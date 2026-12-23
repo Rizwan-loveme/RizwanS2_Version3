@@ -89,6 +89,23 @@ class TinyClockView(context: Context) : View(context) {
         g.drawRect(x, y, x + w, y + h, p)
     }
 
+    /** 2.5D: the side faces, pushed [d] pixels up and to the right. */
+    private fun side(x: Float, y: Float, w: Float, h: Float, color: Int, d: Int) {
+        val dark = mix(Color.BLACK, color, 0.55f)
+        for (i in d downTo 1) box(x + i, y - i, w, h, dark)
+    }
+
+    /** 2.5D: front face with a lit top edge. */
+    private fun face(x: Float, y: Float, w: Float, h: Float, color: Int) {
+        box(x, y, w, h, color)
+        box(x, y, w, 1f, mix(color, Color.WHITE, 0.45f))
+    }
+
+    private fun solid(x: Float, y: Float, w: Float, h: Float, color: Int, d: Int = 2) {
+        side(x, y, w, h, color, d)
+        face(x, y, w, h, color)
+    }
+
     private fun mix(a: Int, b: Int, t: Float) = Color.rgb(
         (Color.red(a) + (Color.red(b) - Color.red(a)) * t).toInt(),
         (Color.green(a) + (Color.green(b) - Color.green(a)) * t).toInt(),
@@ -114,12 +131,13 @@ class TinyClockView(context: Context) : View(context) {
             return
         }
         val leg = if (t / 160 % 2 == 0L) 1f else 0f
-        box(m.x - 2, m.y - 13, 4f, 2f, m.hat)
-        box(m.x - 2, m.y - 11, 4f, 3f, Color.rgb(255, 214, 170))
-        box(m.x - 2, m.y - 8, 4f, 5f, Color.WHITE)
+        box(m.x - 4, GROUND + 1, 9f, 2f, SHADOW) // shadow stays on the floor
+        solid(m.x - 2, m.y - 13, 4f, 2f, m.hat)
+        solid(m.x - 2, m.y - 11, 4f, 3f, Color.rgb(255, 214, 170), 1)
+        solid(m.x - 2, m.y - 8, 4f, 5f, Color.WHITE)
         box(m.x - 2 - leg, m.y - 3, 1f, 3f, Color.WHITE)
         box(m.x + 1 + leg, m.y - 3, 1f, 3f, Color.WHITE)
-        if (m.carry) box(m.x - 6, m.y - 16, 12f, 3f, YELLOW)
+        if (m.carry) solid(m.x - 6, m.y - 16, 12f, 3f, YELLOW)
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -147,26 +165,32 @@ class TinyClockView(context: Context) : View(context) {
         val dusk = (1 - abs(el) / 10).coerceIn(0f, 1f)
         val top = mix(Color.rgb(8, 12, 40), Color.rgb(50, 130, 220), day)
         val low = mix(mix(Color.rgb(20, 30, 80), Color.rgb(150, 205, 245), day), Color.rgb(240, 130, 90), dusk)
-        for (i in 0 until 14) box(0f, i * 8f, 160f, 8f, mix(top, low, i / 13f))
+        for (i in 0 until 16) box(0f, i * 8f, 160f, 8f, mix(top, low, i / 15f))
         if (day < 0.3f) for (i in 0..24) box((i * 37 % 160).toFloat(), (i * 23 % 50 + 4).toFloat(), 1f, 1f, Color.WHITE)
         box(20f, 36f - el.coerceIn(0f, 90f) / 4, 6f, 6f, if (el > 0) Color.rgb(255, 230, 90) else Color.rgb(220, 225, 240))
-        box(0f, GROUND, 160f, 2f, Color.rgb(40, 50, 90))
+        // floor in perspective: it darkens towards the front and its lines meet at the horizon
+        val floor = mix(Color.rgb(30, 34, 70), Color.rgb(90, 120, 160), day)
+        for (i in 0 until 5) box(0f, GROUND + i * 4, 160f, 4f, mix(floor, Color.BLACK, i / 10f))
+        p.color = mix(floor, Color.WHITE, 0.2f)
+        for (i in -4..4) g.drawLine(80f + i * 18, GROUND, 80f + i * 36, 128f, p)
 
         // tower grows brick by brick
         val progress = ((System.currentTimeMillis() - store.start) / (store.days * 86_400_000f)).coerceIn(0f, 1f)
-        box(134f, GROUND - 6, 24f, 6f, Color.rgb(150, 100, 55))
+        solid(134f, GROUND - 6, 24f, 6f, Color.rgb(150, 100, 55), 3)
         for (i in 0 until (progress * 48).toInt()) {
-            box(136f + i % 4 * 5, GROUND - 9 - i / 4 * 3, 4f, 2f, Color.rgb(190, 110, 90))
+            solid(136f + i % 4 * 5, GROUND - 9 - i / 4 * 3, 4f, 2f, Color.rgb(190, 110, 90), 1)
         }
         if (progress >= 1f) {
-            for (i in 0..6) box(134f + i * 2, 66f - i * 2, 24f - i * 4, 2f, Color.rgb(200, 60, 80))
+            for (i in 0..6) if (i < 6) solid(134f + i * 2, 66f - i * 2, 24f - i * 4, 2f, Color.rgb(200, 60, 80), 3)
             box(146f, 45f, 1f, 9f, Color.WHITE); box(147f, 45f, 6f, 4f, Color.RED)
             box(143f, 72f, 6f, 6f, Color.WHITE); box(146f, 73f, 1f, 3f, Color.BLACK)
             box(143f, 92f, 6f, 10f, Color.rgb(60, 35, 25))
         }
 
-        shown.forEach { val r = seg(it); box(r.left, r.top, r.width(), r.height(), YELLOW) }
-        box(78f, 68f, 3f, 3f, YELLOW); box(78f, 82f, 3f, 3f, YELLOW)
+        // all sides first, then all fronts, so one bar's side never covers another bar's front
+        shown.forEach { val r = seg(it); side(r.left, r.top, r.width(), r.height(), YELLOW, 3) }
+        shown.forEach { val r = seg(it); face(r.left, r.top, r.width(), r.height(), YELLOW) }
+        solid(78f, 68f, 3f, 3f, YELLOW); solid(78f, 82f, 3f, 3f, YELLOW)
 
         // sand seconds
         val s = c.get(Calendar.SECOND)
@@ -209,6 +233,7 @@ class TinyClockView(context: Context) : View(context) {
         const val GROUND = 108f
         const val CRATE = 140f
         val YELLOW = Color.rgb(255, 211, 61)
+        val SHADOW = Color.argb(90, 0, 0, 0)
         val XS = floatArrayOf(26f, 52f, 84f, 106f)
         // bits: top, upper right, lower right, bottom, lower left, upper left, middle
         val MASK = intArrayOf(63, 6, 91, 79, 102, 109, 125, 7, 127, 111)
