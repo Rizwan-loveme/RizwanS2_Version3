@@ -321,7 +321,7 @@ internal fun MainActivity.createBrowserView(): LinearLayout {
     tabBar.addView(tabScroll)
     tabBar.addView(newTabBtn)
 
-    // ── Toolbar: back, home, forward, address pill, desktop, downloads ──
+    // ── Toolbar: back, home, forward, address pill, grabber, tabs, menu ──
     val toolbar = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
@@ -337,6 +337,7 @@ internal fun MainActivity.createBrowserView(): LinearLayout {
     toolbar.addView(makeToolBtn(VectorIconView(this, VectorIconView.HOME), "Home") {
         try {
             urlBar.clearFocus()
+            closeReader()
             webTabs.getOrNull(currentTabIndex)?.let { showHomeInTab(it) }
         } catch (e: Exception) { }
     })
@@ -397,50 +398,9 @@ internal fun MainActivity.createBrowserView(): LinearLayout {
     pill.addView(reloadBtn)
     toolbar.addView(pill)
 
-    desktopIcon = VectorIconView(this, VectorIconView.PC).apply {
-        setIconColor(Color.parseColor("#B0B0B0"))
-    }
-    toolbar.addView(makeToolBtn(desktopIcon, "Desktop site") {
-        val tab = webTabs.getOrNull(currentTabIndex) ?: return@makeToolBtn
-        tab.isDesktopMode = !tab.isDesktopMode
-        updateDesktopBtnIcon()
-        Toast.makeText(
-            act,
-            if (tab.isDesktopMode) "Desktop Mode ON" else "Desktop Mode OFF",
-            Toast.LENGTH_SHORT
-        ).show()
-        updateDesktopModeForTab(tab)
-        tab.webView.reload()
-    })
-
-    val dlHolder = FrameLayout(this).apply {
-        layoutParams = LinearLayout.LayoutParams(dp(38), dp(40))
-        background = rippleBg(19)
-        isClickable = true
-        contentDescription = "Downloads"
-        setOnClickListener { showDownloads() }
-        addView(
-            VectorIconView(act, VectorIconView.DOWNLOAD),
-            FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER)
-        )
-    }
-    dlBadge = TextView(this).apply {
-        textSize = 9f
-        setTextColor(Color.BLACK)
-        gravity = Gravity.CENTER
-        typeface = Typeface.DEFAULT_BOLD
-        background = android.graphics.drawable.GradientDrawable().apply {
-            shape = android.graphics.drawable.GradientDrawable.OVAL
-            setColor(accent)
-        }
-        visibility = View.GONE
-    }
-    dlHolder.addView(dlBadge, FrameLayout.LayoutParams(dp(15), dp(15), Gravity.TOP or Gravity.END).apply {
-        topMargin = dp(3); rightMargin = dp(2)
-    })
     toolbar.addView(makeMediaGrabberButton()) // Media Grabber (BrowserMediaGrabber.kt)
-    toolbar.addView(dlHolder)
     toolbar.addView(makeTabsButton()) // Tabs + Apps glass dialog (BrowserTabsDialog.kt)
+    toolbar.addView(makeMenuButton()) // reader, desktop site, downloads (BrowserMenu.kt)
 
     progressBar =
         ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
@@ -681,6 +641,7 @@ internal fun MainActivity.addNewTab(
                 if (idx == currentTabIndex) {
                     progressBar.visibility = View.VISIBLE; urlBar.setText(url)
                 }
+                if (idx == currentTabIndex) closeReader()
                 if (idx != -1) webTabs[idx].url = url ?: ""
                 if (idx != -1 && !url.isNullOrEmpty() && url != "about:blank") webTabs[idx].navigated = true
                 // a real page starts loading in a tab that still shows the home page: show the page
@@ -867,7 +828,7 @@ internal fun MainActivity.addNewTab(
         val chip = TabChip(act, tab)
         chip.title.text = "New Tab"
         chip.setOnClickListener { switchTab(webTabs.indexOf(tab)) }
-        chip.setOnLongClickListener { confirmCloseTab(tab); true }
+        enableTabDrag(chip) // long press and drag to move the tab (BrowserMenu.kt)
         chip.close.setOnClickListener { confirmCloseTab(tab) }
         chip.popout.setOnClickListener { popOutTab(tab) }
         tabContainer.addView(chip)
@@ -900,6 +861,8 @@ internal fun MainActivity.switchTab(index: Int) {
         }
     }
     currentTabIndex = index
+    closeReader()
+    revealTab(index)
     urlBar.setText(
         try { webTabs[index].webView.url ?: "" } catch (e: Exception) { "" }
     )
@@ -1137,7 +1100,7 @@ private fun EditText.onTextChanged(cb: () -> Unit) {
  */
 
 internal fun MainActivity.showDownloadDialog(
-    sizeText: String, defaultName: String, onConfirm: (String) -> Unit
+    sizeText: String, defaultName: String, allowBatch: Boolean = true, onConfirm: (String) -> Unit
 ) {
     val muted = Color.parseColor("#B8C0D0")
     val accent = Color.parseColor("#4CC2FF")
@@ -1212,7 +1175,8 @@ internal fun MainActivity.showDownloadDialog(
         textSize = 13f
         setTextColor(Color.parseColor("#E6E9F0"))
         buttonTintList = ColorStateList.valueOf(accent)
-        isChecked = DlEngine.batchOn
+        isChecked = allowBatch && DlEngine.batchOn
+        visibility = if (allowBatch) View.VISIBLE else View.GONE // a single named file needs no numbering
         setPadding(dp(4), dp(6), 0, dp(6))
     }
     dialogView.addView(batchCheck, LinearLayout.LayoutParams(
@@ -1275,7 +1239,7 @@ internal fun MainActivity.showDownloadDialog(
                     DlEngine.batchPrefix = prefix
                     DlEngine.batchPad = digits.length
                     DlEngine.batchNext = bn.second + 1
-                } else DlEngine.batchOn = false
+                } else if (allowBatch) DlEngine.batchOn = false // keep the batch setting of normal downloads
                 DlEngine.overwriteOnce = overwrite
                 try { onConfirm(finalName) } finally { DlEngine.overwriteOnce = false }
             }

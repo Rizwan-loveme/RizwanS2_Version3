@@ -71,6 +71,7 @@ internal fun MainActivity.leaveHome(tab: WebTab) {
 
 /** Back button of the browser: page history first, then back to the home page the tab came from. false = nothing to go back to. */
 internal fun MainActivity.browserGoBack(): Boolean {
+    if (closeReader()) return true // Back leaves reader mode first
     val tab = webTabs.getOrNull(currentTabIndex) ?: return false
     if (tab.isHome) return false
     return try {
