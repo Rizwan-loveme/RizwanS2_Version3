@@ -50,6 +50,18 @@ class WidgetActivity : Activity() {
             store.city = (store.city + 1) % CITIES.size
             text = "শহর: " + CITIES[store.city].first
         }
+        fun skyName() = "আবহাওয়া: " + (Sky.values().getOrNull(store.sky)?.label ?: "লাইভ (ইন্টারনেট)")
+        button(skyName()) {
+            store.sky = if (store.sky >= Sky.values().size - 1) -1 else store.sky + 1
+            text = skyName()
+        }
+        fun alarmName() = store.alarm.let { if (it < 0) "অ্যালার্ম: বন্ধ" else "অ্যালার্ম: %d:%02d".format(it / 60, it % 60) }
+        button(alarmName()) {
+            val b = this
+            android.app.TimePickerDialog(context, { _, h, m -> store.alarm = h * 60 + m; b.text = alarmName() },
+                6, 30, store.h24).show()
+        }
+        button("অ্যালার্ম বন্ধ করুন") { store.alarm = -1; Bell.stop(); recreate() }
         title("ঘড়ির নিচে চলমান লেখা")
         val note = EditText(this).apply { setText(store.note); setSingleLine() }
         col.addView(note)

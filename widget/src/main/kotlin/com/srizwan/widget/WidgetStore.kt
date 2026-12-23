@@ -27,6 +27,21 @@ class WidgetStore(c: Context) {
     var city: Int
         get() = p.getInt("city", 0)
         set(v) = p.edit().putInt("city", v).apply()
+    /** -1 = live weather, else a fixed [Sky] ordinal. */
+    var sky: Int
+        get() = p.getInt("sky", -1)
+        set(v) = p.edit().putInt("sky", v).apply()
+    val wxCode get() = p.getInt("wxCode", 0)
+    val wxTemp get() = p.getFloat("wxTemp", 0f)
+    val wxTime get() = p.getLong("wxTime", 0L)
+    val wxCity get() = p.getInt("wxCity", -1)
+    fun saveWeather(code: Int, temp: Float, city: Int) = p.edit().putInt("wxCode", code).putFloat("wxTemp", temp)
+        .putInt("wxCity", city).putLong("wxTime", System.currentTimeMillis()).apply()
+
+    /** Alarm time as minutes after midnight, -1 = off. */
+    var alarm: Int
+        get() = p.getInt("alarm", -1)
+        set(v) = p.edit().putInt("alarm", v).apply()
     var start: Long
         get() = p.getLong("start", 0L).takeIf { it > 0 } ?: System.currentTimeMillis().also { start = it }
         set(v) = p.edit().putLong("start", v).apply()
