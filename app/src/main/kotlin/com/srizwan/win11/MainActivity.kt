@@ -395,7 +395,7 @@ class MainActivity : AppCompatActivity() {
         // a tab that is playing audio / video keeps playing in the background (BrowserMedia.kt)
         webTabs.forEach {
             try {
-                if (isMediaPlaying(it.webView)) it.webView.evaluateJavascript(KEEP_ALIVE_JS, null)
+                if (isMediaPlaying(it.webView) || BatchAuto.holds(it.webView)) it.webView.evaluateJavascript(KEEP_ALIVE_JS, null)
                 else it.webView.onPause()
             } catch (e: Exception) { }
         }
@@ -423,6 +423,7 @@ class MainActivity : AppCompatActivity() {
         try { if (::shell.isInitialized) shell.stopClock() } catch (e: Exception) { }
         try { if (::explorerUi.isInitialized) explorerUi.destroy() } catch (e: Exception) { }
         try { destroyAllPopups() } catch (e: Exception) { }
+        try { BatchAuto.stop(null) } catch (e: Exception) { }
         try { unparkFromBackground() } catch (e: Exception) { }
         try {
             saveState()
@@ -1100,6 +1101,8 @@ class MainActivity : AppCompatActivity() {
                 refreshSmsView()
             }
         }
+        // leaving the browser screen while a batch upload runs: its page is kept live (BrowserMedia.kt)
+        if (BatchAuto.running) syncBackgroundHosts()
     }
 
     internal fun highlightTab(activeIndex: Int) {

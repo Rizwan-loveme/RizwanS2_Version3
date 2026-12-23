@@ -997,8 +997,10 @@ internal fun MainActivity.configurePopupWebView(p: BrowserPopup, opener: WebView
             webView: WebView?, filePathCallback: ValueCallback<Array<Uri>>?, fileChooserParams: WebChromeClient.FileChooserParams?
         ): Boolean {
             // a floating overlay popup may be shown while the app is in the background: bring the app up for the picker
+            // the running batch gives its own page the next file without bringing the app up
+            if (BatchAuto.feedInBackground(act, webView, filePathCallback)) return true
             if (p.floatInOverlay) bringAppToFront()
-            return act.openFileChooser(filePathCallback, fileChooserParams)
+            return act.openFileChooser(webView, filePathCallback, fileChooserParams)
         }
         override fun onCreateWindow(
             view: WebView?, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message?
@@ -1088,6 +1090,11 @@ internal fun MainActivity.refreshPopupVisibility() {
     for (p in popupWindows) {
         if (p.mode == PopupMode.FLOAT) continue
         val show = p.owner == current
+        // the batch page in a dialog pop-up of another tab: it floats, so that it stays on screen and can be touched
+        if (!show && BatchAuto.holds(p.webView)) {
+            try { p.setMode(PopupMode.FLOAT) } catch (e: Exception) { }
+            continue
+        }
         p.root.visibility = if (show) View.VISIBLE else View.GONE
         try {
             if (show) p.webView.onResume()
@@ -1101,7 +1108,7 @@ internal fun MainActivity.refreshPopupVisibility() {
 internal fun MainActivity.pausePopups() {
     // a file picker is open (it was started from a popup or a tab): nothing is paused, so the popup stays exactly as it was
     if (fileUploadCallback != null) return
-    popupWindows.filter { it.mode != PopupMode.FLOAT && !isMediaPlaying(it.webView) }
+    popupWindows.filter { it.mode != PopupMode.FLOAT && !isMediaPlaying(it.webView) && !BatchAuto.holds(it.webView) }
         .forEach { try { it.webView.onPause() } catch (e: Exception) { } }
 }
 
@@ -1149,7 +1156,7 @@ internal fun MainActivity.expandPopupToTab(p: BrowserPopup) {
 
 /** Runs the foreground service exactly while a popup is minimized to a floating window OR a page is playing audio / video. */
 internal fun MainActivity.updatePopupService() {
-    val need = popupWindows.any { it.mode == PopupMode.FLOAT } || mediaPlayingViews.isNotEmpty()
+    val need = popupWindows.any { it.mode == PopupMode.FLOAT } || mediaPlayingViews.isNotEmpty() || BatchAuto.running
     if (need == playbackServiceOn) return
     try {
         val i = Intent(this, PopupPlaybackService::class.java)

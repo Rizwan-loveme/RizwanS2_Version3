@@ -53,7 +53,7 @@ class PopupPlaybackService : Service() {
             )
             return NotificationCompat.Builder(ctx, CHANNEL)
                 .setSmallIcon(R.drawable.ic_popup_minimize)
-                .setContentTitle("Browser is playing in the background")
+                .setContentTitle("Browser is working in the background")
                 .setContentText("Tap to return")
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)

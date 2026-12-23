@@ -3,6 +3,9 @@ package com.srizwan.win11
 import android.graphics.Color
 import android.content.Context
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.os.PowerManager
+import android.webkit.ValueCallback
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -16,6 +19,7 @@ import android.webkit.WebView
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.Toast
+import com.srizwan.chooser.data.ChooserFileProvider
 import com.srizwan.chooser.data.ChooserPrefs
 import org.json.JSONObject
 import org.json.JSONTokener
@@ -56,6 +60,36 @@ internal object BatchAuto {
     var running = false
         private set
 
+    /** The page the batch upload belongs to. It stays the target when the user goes to another tab, screen or app. */
+    private var pinned: WebView? = null
+    private var wake: PowerManager.WakeLock? = null
+
+    /** The page whose file request is open now (set by openFileChooser). */
+    var pickerPage: WebView? = null
+
+    /** `true` when [wv] is the page of the running batch: it must not be paused or hidden away. */
+    fun holds(wv: WebView): Boolean = running && wv === pinned
+
+    /** The user is looking at [wv] right now. */
+    private fun inFront(a: MainActivity, wv: WebView): Boolean = a.isPageOnScreen() && target(a) === wv
+
+    /**
+     * The batch page asks for a file while the user is somewhere else: the next file of the queue is given to it at once, without
+     * opening the chooser over what the user is doing. `false` = the chooser opens as usual.
+     */
+    fun feedInBackground(a: MainActivity, wv: WebView?, callback: ValueCallback<Array<Uri>>?): Boolean {
+        if (wv == null || callback == null || !holds(wv) || inFront(a, wv) || !ChooserPrefs.batchOn(a)) return false
+        val queue = ChooserPrefs.batchQueue(a).filter { File(it).isFile }.toMutableList()
+        if (queue.isEmpty()) return false
+        val uri = try { ChooserFileProvider.uriFor(a, File(queue.removeAt(0))) } catch (e: Exception) { return false }
+        ChooserPrefs.setBatchQueue(a, queue)
+        handler.post { callback.onReceiveValue(arrayOf(uri)) }
+        plusTries = 0
+        enter(Phase.WAIT_SEND, 120_000L)
+        schedule(1500L)
+        return true
+    }
+
     /** Set by the Browser when the page opened the file chooser (see openFileChooser in BrowserUi.kt). */
     @Volatile var pickerOpened = false
 
@@ -63,14 +97,19 @@ internal object BatchAuto {
 
     /** The chooser closed: [picked] = a file of the batch chooser went to the page. Starts (or goes on with) the automatic send. */
     fun onPickerResult(a: MainActivity, picked: Boolean) {
+        // a file request of some other page does not touch the running batch
+        if (running && pickerPage !== pinned) return
         if (picked && ChooserPrefs.batchOn(a)) {
             act = a
             if (!running) {
+                pinned = pickerPage ?: target(a)
                 running = true
                 sent = 0
                 showStop(a)
                 toast(a, "Batch upload: auto send is on")
-                target(a)?.let { keepKeyboardAway(a, it) }
+                pinned?.let { keepKeyboardAway(a, it) }
+                if (!a.canDrawOverApps()) a.askOverlayPermissionOnce()
+                a.updatePopupService()
             }
             enter(Phase.WAIT_SEND, 120_000L)
             plusTries = 0
@@ -88,6 +127,14 @@ internal object BatchAuto {
         try { lastWv?.evaluateJavascript("($NOKB_OFF_JS)()", null) } catch (e: Exception) { }
         lastWv = null
         act = null
+        val page = pinned
+        pinned = null
+        try { wake?.let { if (it.isHeld) it.release() } } catch (e: Exception) { }
+        wake = null
+        if (a != null && page != null && !a.isDestroyed) {
+            a.releaseBatchPage(page)
+            a.updatePopupService()
+        }
         if (a != null && message != null) toast(a, message)
     }
 
@@ -100,6 +147,18 @@ internal object BatchAuto {
         sendSeen = 0
         sendTries = 0
         sawStop = false
+        holdCpu()
+    }
+
+    /** The CPU stays awake while the batch runs (renewed at every step, so it cannot be held for ever). */
+    private fun holdCpu() {
+        val a = act ?: return
+        try {
+            val lock = wake ?: (a.getSystemService(Context.POWER_SERVICE) as PowerManager)
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "win11:batchUpload")
+                .also { it.setReferenceCounted(false); wake = it }
+            lock.acquire(10 * 60_000L)
+        } catch (e: Exception) { }
     }
 
     private fun schedule(ms: Long) {
@@ -138,6 +197,8 @@ internal object BatchAuto {
     }
 
     private fun hideKeyboardNow(a: MainActivity, wv: WebView) {
+        // the keyboard of another tab or screen, where the user is typing now, is left alone
+        if (!inFront(a, wv)) return
         try {
             (a.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)?.hideSoftInputFromWindow(wv.windowToken, 0)
         } catch (e: Exception) { }
@@ -166,8 +227,18 @@ internal object BatchAuto {
             })
             return
         }
-        val wv = target(a)
-        if (wv == null) { stop("Batch upload stopped: no page"); return }
+        val wv = pinned
+        if (wv == null || (a.webTabs.none { it.webView === wv } && a.popupWindows.none { it.webView === wv })) {
+            stop("Batch upload stopped: its page was closed")
+            return
+        }
+        if (!a.isBatchPageLive(wv)) {
+            // the page cannot be touched now (no "Display over other apps" permission): wait, the time limit does not run
+            deadline += 1000L
+            phaseAt += 1000L
+            schedule(1000L)
+            return
+        }
         keepKeyboardAway(a, wv)
         if (busy) {
             if (now - busyAt > 3000L) busy = false

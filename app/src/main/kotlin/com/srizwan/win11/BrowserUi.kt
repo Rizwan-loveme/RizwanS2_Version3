@@ -804,7 +804,7 @@ internal fun MainActivity.addNewTab(
                 webView: WebView?,
                 filePathCallback: ValueCallback<Array<Uri>>?,
                 fileChooserParams: FileChooserParams?
-            ): Boolean = openFileChooser(filePathCallback, fileChooserParams) // shared with the pop-up windows (BrowserPopup.kt)
+            ): Boolean = openFileChooser(webView, filePathCallback, fileChooserParams) // shared with the pop-up windows (BrowserPopup.kt)
         }
 
         webView.addJavascriptInterface(BlobBridge(), "AndroidBlobDl")
@@ -849,7 +849,10 @@ internal fun MainActivity.switchTab(index: Int) {
         tab.home?.visibility = if (i == index) View.VISIBLE else View.GONE // the home page of a tab (BrowserHome.kt)
         if (i == index) {
             tab.webView.visibility = if (tab.isHome) View.GONE else View.VISIBLE
+            bringBatchPageForward(tab.webView)
             try { tab.webView.onResume() } catch (e: Exception) { }
+        } else if (BatchAuto.holds(tab.webView)) {
+            keepBatchPageBehind(tab.webView)
         } else {
             tab.webView.visibility = View.GONE
             if (isMediaPlaying(tab.webView)) {
@@ -1686,12 +1689,17 @@ internal fun MainActivity.finishWebPermission() {
  * Used by the WebChromeClient of the tabs (addNewTab) and of the pop-ups (configurePopupWebView in BrowserPopup.kt).
  */
 internal fun MainActivity.openFileChooser(
+    page: WebView?,
     filePathCallback: ValueCallback<Array<Uri>>?,
     fileChooserParams: WebChromeClient.FileChooserParams?
 ): Boolean {
+    // the batch page is in the background: it gets its next file without the chooser
+    if (BatchAuto.feedInBackground(this, page, filePathCallback)) return true
     fileUploadCallback?.onReceiveValue(null)
     fileUploadCallback = filePathCallback
-    BatchAuto.pickerOpened = true // the page opened its file chooser (the automatic batch upload waits for it)
+    BatchAuto.pickerPage = page
+    val otherPage = BatchAuto.running && (page == null || !BatchAuto.holds(page))
+    if (!otherPage) BatchAuto.pickerOpened = true // the page opened its file chooser (the automatic batch upload waits for it)
     // Own glass file picker (:chooser, step 8) instead of the system's GET_CONTENT screen. The page's accept types and its
     // "multiple" flag are passed on; the result is content:// uris from ChooserFileProvider, which the WebView reads.
     val accept = fileChooserParams?.acceptTypes
@@ -1714,7 +1722,7 @@ internal fun MainActivity.openFileChooser(
             FilePicker.intent(
                 this, multiple = multiple, mimeTypes = accept,
                 cameraButton = uploadAcceptsMedia(accept),
-                batchButton = true, // green / red Batch upload toggle: the chosen files go to the page one by one
+                batchButton = !otherPage, // green / red Batch upload toggle: the chosen files go to the page one by one
                 batchHost = BatchAuto.hostOf(BatchAuto.targetWebView(this)) // taught page elements are kept per website
             )
         )

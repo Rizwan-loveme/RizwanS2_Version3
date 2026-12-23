@@ -99,7 +99,7 @@ internal class MediaBridge(private val act: MainActivity, private val wv: WebVie
 /** Something started / stopped playing: update the speaker icons, pause hidden tabs that stopped, start / stop the service. */
 internal fun MainActivity.onMediaStateChanged() {
     webTabs.forEachIndexed { i, tab ->
-        if (i != currentTabIndex && !mediaPlayingViews.contains(tab.webView)) {
+        if (i != currentTabIndex && !mediaPlayingViews.contains(tab.webView) && !BatchAuto.holds(tab.webView)) {
             try { tab.webView.onPause() } catch (e: Exception) { }   // a hidden tab that stopped playing can sleep again
         }
     }
@@ -124,26 +124,64 @@ internal fun MainActivity.parkPlayingInBackground() {
 /** The app is visible again (Activity.onStart) or is being destroyed: bring the pages back into the browser. */
 internal fun MainActivity.unparkFromBackground() {
     appInBackground = false
-    for ((wv, host) in bgHosts.toMap()) restoreFromHost(wv, host)
-    bgHosts.clear()
+    syncBackgroundHosts()
 }
 
-private fun MainActivity.syncBackgroundHosts() {
-    if (!appInBackground) return
-    // a page that stopped playing goes back to sleep inside the browser
+/** The browser screen is what the user sees. */
+internal fun MainActivity.isPageOnScreen(): Boolean = !appInBackground && activeSection == "browser"
+
+/** The batch page can be touched: it is on the browser screen, in a background window, or in a floating pop-up. */
+internal fun MainActivity.isBatchPageLive(wv: WebView): Boolean =
+    isPageOnScreen() || bgHosts.containsKey(wv) || popupWindows.any { it.webView === wv && it.mode == PopupMode.FLOAT }
+
+/** A hidden tab that runs the batch stays laid out and "visible" underneath the tab the user looks at. */
+internal fun MainActivity.keepBatchPageBehind(wv: WebView) {
+    wv.translationZ = -1f
+    wv.visibility = View.VISIBLE
+    wv.isFocusable = false // its touches must not take the keyboard from the tab in front
+    wv.isFocusableInTouchMode = false
+    try { wv.onResume() } catch (e: Exception) { }
+    try { wv.evaluateJavascript(KEEP_ALIVE_JS, null) } catch (e: Exception) { }
+}
+
+internal fun MainActivity.bringBatchPageForward(wv: WebView) {
+    wv.translationZ = 0f
+    wv.isFocusable = true
+    wv.isFocusableInTouchMode = true
+}
+
+/** The batch ended: its page becomes an ordinary tab again. */
+internal fun MainActivity.releaseBatchPage(wv: WebView) {
+    syncBackgroundHosts()
+    val i = webTabs.indexOfFirst { it.webView === wv }
+    if (i < 0) return
+    bringBatchPageForward(wv)
+    if (i != currentTabIndex && !bgHosts.containsKey(wv)) {
+        wv.visibility = View.GONE
+        if (!isMediaPlaying(wv)) try { wv.onPause() } catch (e: Exception) { }
+    }
+}
+
+internal fun MainActivity.syncBackgroundHosts() {
+    fun needsHost(wv: WebView) = (appInBackground && mediaPlayingViews.contains(wv)) ||
+        (BatchAuto.holds(wv) && !isPageOnScreen())
+    // a page that no longer needs the window goes back into the browser
     for ((wv, host) in bgHosts.toMap()) {
-        if (!mediaPlayingViews.contains(wv)) {
+        if (!needsHost(wv)) {
             restoreFromHost(wv, host); bgHosts.remove(wv)
-            try { wv.onPause() } catch (e: Exception) { }
+            val current = webTabs.getOrNull(currentTabIndex)?.webView === wv
+            if (!current && !mediaPlayingViews.contains(wv) && !BatchAuto.holds(wv)) {
+                try { wv.onPause() } catch (e: Exception) { }
+            }
         }
     }
     if (!canDrawOverApps()) return
-    // a pop-up shown as a dialog would be hidden with the app: let it float (overlay) so it keeps playing
-    popupWindows.filter { it.mode != PopupMode.FLOAT && isMediaPlaying(it.webView) }
+    // a pop-up shown as a dialog would be hidden with the app: let it float (overlay) so it keeps going
+    popupWindows.filter { it.mode != PopupMode.FLOAT && needsHost(it.webView) }
         .forEach { try { it.setMode(PopupMode.FLOAT) } catch (e: Exception) { } }
     for (tab in webTabs) {
         val wv = tab.webView
-        if (mediaPlayingViews.contains(wv) && !bgHosts.containsKey(wv)) parkInHost(wv)
+        if (needsHost(wv) && !bgHosts.containsKey(wv)) parkInHost(wv)
     }
 }
 
@@ -151,7 +189,9 @@ private fun MainActivity.parkInHost(wv: WebView) {
     val host = FrameLayout(this)
     try {
         (wv.parent as? ViewGroup)?.removeView(wv)
-        host.addView(wv, FrameLayout.LayoutParams(1, 1))
+        // the batch page keeps its size, so that its buttons stay where they are (the window itself is 1 x 1)
+        val full = BatchAuto.holds(wv) && wv.width > 1 && wv.height > 1
+        host.addView(wv, if (full) FrameLayout.LayoutParams(wv.width, wv.height) else FrameLayout.LayoutParams(1, 1))
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE
         val lp = WindowManager.LayoutParams(
@@ -184,6 +224,10 @@ private fun MainActivity.restoreFromHost(wv: WebView, host: FrameLayout) {
             webContainer.addView(wv, FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             wv.visibility = if (webTabs.getOrNull(currentTabIndex)?.webView == wv) View.VISIBLE else View.GONE
+            if (BatchAuto.holds(wv)) {
+                if (webTabs.getOrNull(currentTabIndex)?.webView == wv) bringBatchPageForward(wv) else keepBatchPageBehind(wv)
+                popupWindows.forEach { if (it.root.parent === webContainer) it.root.bringToFront() }
+            }
         }
     } catch (e: Exception) { AppLog.e("BrowserMedia", "cannot restore the page", e) }
 }

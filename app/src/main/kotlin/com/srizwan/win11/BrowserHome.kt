@@ -47,6 +47,7 @@ internal fun MainActivity.showHomeInTab(tab: WebTab) {
     if (tab.home != null) return
     val hv = BrowserHomeView(this, tab)
     tab.home = hv
+    hv.isClickable = true // touches on empty places must not reach a batch page kept underneath
     tab.title = "New Tab"
     tab.url = ""
     webContainer.addView(
