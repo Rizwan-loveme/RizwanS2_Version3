@@ -200,7 +200,7 @@ object OpenWithSheet {
             orientation = LinearLayout.VERTICAL
             addView(title, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(30f)))
             if (!fileName.isNullOrBlank()) {
-                val name = VectorText(activity).apply { set(fileName, 13f, ContextCompat.getColor(activity, R.color.ch_text_dim)) }
+                val name = VectorText(activity).apply { set(fileName, 13f, ContextCompat.getColor(activity, R.color.ch_text_dim), maxLines = Int.MAX_VALUE) }
                 addView(name, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                     topMargin = dp(2f)
                 })

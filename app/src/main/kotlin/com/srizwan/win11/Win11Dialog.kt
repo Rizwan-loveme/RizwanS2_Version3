@@ -180,8 +180,6 @@ class W11Dialog private constructor(private val ctx: Context) : Dialog(ctx) {
                 if (iconRes != 0) iconStart(iconRes, 22, Color.WHITE, 10)
                 textSize = 18f
                 typeface = strong
-                maxLines = 3
-                ellipsize = TextUtils.TruncateAt.END
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
                 ).apply { bottomMargin = dp(10) }

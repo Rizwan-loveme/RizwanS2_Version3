@@ -179,9 +179,9 @@ class PickerAdapter(
         holder.entry = e
         holder.itemView.contentDescription = e.name
         if (grid) {
-            holder.name.set(e.name, 12f, Color.WHITE, maxLines = 2, center = true)
+            holder.name.set(e.name, 12f, Color.WHITE, maxLines = Int.MAX_VALUE, center = true)
         } else {
-            holder.name.set(e.name, 15f, Color.WHITE, bold = e.kind != PickerEntry.Kind.FILE)
+            holder.name.set(e.name, 15f, Color.WHITE, bold = e.kind != PickerEntry.Kind.FILE, maxLines = Int.MAX_VALUE)
             holder.meta?.set(metaOf(e), 12f, dim)
         }
         bindIcon(holder, e)

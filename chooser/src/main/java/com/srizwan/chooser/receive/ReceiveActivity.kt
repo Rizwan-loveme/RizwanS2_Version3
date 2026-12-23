@@ -211,7 +211,7 @@ class ReceiveActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_VERTICAL
             addView(title, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(30f)))
             if (h.subtitle.isNotBlank()) {
-                val line = VectorText(this@ReceiveActivity).apply { set(h.subtitle, 13f, ContextCompat.getColor(this@ReceiveActivity, R.color.ch_text_dim)) }
+                val line = VectorText(this@ReceiveActivity).apply { set(h.subtitle, 13f, ContextCompat.getColor(this@ReceiveActivity, R.color.ch_text_dim), maxLines = Int.MAX_VALUE) }
                 addView(line, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(2f) })
             }
         }
@@ -295,7 +295,7 @@ class ReceiveActivity : AppCompatActivity() {
             setImageDrawable(VectorLabelDrawable(this@ReceiveActivity, null, if (ok) R.drawable.ch_ic_check else R.drawable.ch_ic_error, iconSizeDp = 28f))
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        val t = VectorText(this).apply { set(title, 16f, 0xFFFFFFFF.toInt(), bold = true, maxLines = 2, center = true) }
+        val t = VectorText(this).apply { set(title, 16f, 0xFFFFFFFF.toInt(), bold = true, maxLines = Int.MAX_VALUE, center = true) }
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
@@ -303,7 +303,7 @@ class ReceiveActivity : AppCompatActivity() {
             addView(t, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10f) })
             if (!detail.isNullOrBlank()) {
                 val d = VectorText(this@ReceiveActivity).apply {
-                    set(detail, 13f, ContextCompat.getColor(this@ReceiveActivity, R.color.ch_text_dim), maxLines = 3, center = true)
+                    set(detail, 13f, ContextCompat.getColor(this@ReceiveActivity, R.color.ch_text_dim), maxLines = Int.MAX_VALUE, center = true)
                 }
                 addView(d, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4f) })
             }

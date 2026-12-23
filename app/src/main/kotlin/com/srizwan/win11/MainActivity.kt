@@ -789,6 +789,9 @@ class MainActivity : AppCompatActivity() {
                     openFulguris()
                 } else if (section == "quickball") {
                     openQuickBall()
+                } else if (section == "widget") {
+                    try { startActivity(Intent(this, com.srizwan.widget.WidgetActivity::class.java)) }
+                    catch (e: Throwable) { AppLog.e(LOGT, "cannot open WidgetActivity", e) }
                 } else if (section == "whatsapp") {
                     openWhatsApp()
                 } else if (section == "podroid") {

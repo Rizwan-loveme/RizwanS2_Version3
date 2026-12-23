@@ -1098,11 +1098,9 @@ private fun readHlsVariants(url: String, cookies: String, ua: String, referer: S
 // Toolbar button
 // ---------------------------------------------------------------------
 
-/** The toolbar button (add it to the browser toolbar). */
-internal fun MainActivity.makeMediaGrabberButton(): FrameLayout {
+/** Media Grabber lives in the ⋮ menu: this puts its "media found" dot on that button. */
+internal fun MainActivity.attachMediaGrabberDot(holder: FrameLayout) {
     grabAct = WeakReference(this)
-    val icon = VectorIconView(this, VectorIconView.VIDEO).apply { setIconColor(Color.parseColor("#B0B0B0")) }
-    val holder = makeToolBtn(icon, "Media Grabber") { showMediaGrabber() }
     val dot = View(this).apply {
         background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#4CC2FF")) }
         visibility = View.GONE
@@ -1111,7 +1109,6 @@ internal fun MainActivity.makeMediaGrabberButton(): FrameLayout {
         topMargin = dp(6); rightMargin = dp(6)
     })
     grabDot = dot
-    return holder
 }
 
 /** Shows the blue dot while the open page has video / audio / a stream to grab. */

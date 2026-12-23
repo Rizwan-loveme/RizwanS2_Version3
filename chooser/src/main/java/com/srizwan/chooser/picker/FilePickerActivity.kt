@@ -727,7 +727,7 @@ class FilePickerActivity : AppCompatActivity() {
         bottom.visibility = if (showBottom) View.VISIBLE else View.GONE
         if (showBottom) {
             val text = if (options.foldersOnly) currentDir?.name?.ifEmpty { "/" }.orEmpty() else getString(R.string.ch_picker_selected, selected.size)
-            bottomText.set(text, 15f, Color.WHITE, bold = true)
+            bottomText.set(text, 15f, Color.WHITE, bold = true, maxLines = Int.MAX_VALUE)
             GlassButtons.setEnabled(selectButton, !options.foldersOnly || currentDir != null)
             ViewCompat.requestApplyInsets(bottom)
         }
@@ -882,7 +882,7 @@ class FilePickerActivity : AppCompatActivity() {
         }
         q.forEachIndexed { i, path ->
             val num = VectorText(this).apply { set((i + 1).toString(), 14f, if (i == 0) BATCH_RED else 0xB3FFFFFF.toInt(), bold = true) }
-            val name = VectorText(this).apply { set(File(path).name, 14f, Color.WHITE, bold = i == 0) }
+            val name = VectorText(this).apply { set(File(path).name, 14f, Color.WHITE, bold = i == 0, maxLines = Int.MAX_VALUE) }
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL

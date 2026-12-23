@@ -386,7 +386,7 @@ private class TabsPanel(private val act: MainActivity, private val anchor: View,
 
     // ── lists ────────────────────────────────────────────────
 
-    private fun makeList(adapter: RowAdapter): View {
+    private fun makeList(adapter: RowAdapter, onReorder: ((Int, Int) -> Unit)? = null): View {
         val rv = RecyclerView(act).apply {
             layoutManager = LinearLayoutManager(act)
             this.adapter = adapter
@@ -395,10 +395,22 @@ private class TabsPanel(private val act: MainActivity, private val anchor: View,
             clipToPadding = false
         }
         // swipe a line to the left or the right = delete it
-        val callback = object : ItemTouchHelper.SimpleCallback(0, ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT) {
+        val callback = object : ItemTouchHelper.SimpleCallback(
+            if (onReorder != null) ItemTouchHelper.UP or ItemTouchHelper.DOWN else 0, // long press + drag (tabs only)
+            ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT
+        ) {
             override fun onMove(
                 recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder, target: RecyclerView.ViewHolder
-            ): Boolean = false
+            ): Boolean {
+                val move = onReorder ?: return false
+                @Suppress("DEPRECATION") val from = viewHolder.adapterPosition
+                @Suppress("DEPRECATION") val to = target.adapterPosition
+                if (from == RecyclerView.NO_POSITION || to == RecyclerView.NO_POSITION) return false
+                move(from, to)
+                adapter.rows.add(to, adapter.rows.removeAt(from))
+                adapter.notifyItemMoved(from, to)
+                return true
+            }
 
             @Suppress("DEPRECATION")
             override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
@@ -487,7 +499,17 @@ private class TabsPanel(private val act: MainActivity, private val anchor: View,
             ad.notifyItemRangeChanged(0, ad.rows.size)
             updateHeader()
         }
-        return makeList(adapter)
+        return makeList(adapter) { from, to -> moveTab(from, to) }
+    }
+
+    /** Same result as dragging a chip of the top tab strip: the tab, its chip and the open-tab index move together. */
+    private fun moveTab(from: Int, to: Int) {
+        val open = act.webTabs.getOrNull(act.currentTabIndex)
+        act.webTabs.add(to, act.webTabs.removeAt(from))
+        val chip = act.tabContainer.getChildAt(from)
+        act.tabContainer.removeViewAt(from)
+        act.tabContainer.addView(chip, to)
+        if (open != null) act.currentTabIndex = act.webTabs.indexOf(open)
     }
 
     private fun buildAppsPane(): View {

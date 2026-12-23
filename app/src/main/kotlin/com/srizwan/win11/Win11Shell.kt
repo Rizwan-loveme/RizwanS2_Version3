@@ -1494,6 +1494,11 @@ class Win11Shell(
             )
         })
 
+        // Desktop widgets (:widget module): add from the Widget app; move / resize / remove here.
+        desktop.addView(com.srizwan.widget.DesktopWidgetLayer(ctx), FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        ))
+
         // Desktop icons were removed: the home screen shows only the wallpaper bloom.
         // (desktopIcon() below is kept so icons can be added back later.)
         return desktop

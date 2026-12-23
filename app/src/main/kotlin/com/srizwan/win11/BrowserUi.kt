@@ -398,9 +398,9 @@ internal fun MainActivity.createBrowserView(): LinearLayout {
     pill.addView(reloadBtn)
     toolbar.addView(pill)
 
-    toolbar.addView(makeMediaGrabberButton()) // Media Grabber (BrowserMediaGrabber.kt)
+    toolbar.addView(makeDownloadsButton()) // Downloads, with the active-download badge (BrowserMenu.kt)
     toolbar.addView(makeTabsButton()) // Tabs + Apps glass dialog (BrowserTabsDialog.kt)
-    toolbar.addView(makeMenuButton()) // reader, desktop site, downloads (BrowserMenu.kt)
+    toolbar.addView(makeMenuButton()) // reader, desktop site, media grabber (BrowserMenu.kt)
 
     progressBar =
         ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {

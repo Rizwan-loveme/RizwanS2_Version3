@@ -624,7 +624,10 @@ class DownloadsUi(
     private fun showRename(t: DlTask) {
         val input = EditText(ctx).apply {
             setText(t.fileName)
-            setSingleLine(true)
+            // whole file name visible while renaming: wraps, but Enter adds no new line
+            inputType = android.text.InputType.TYPE_CLASS_TEXT
+            setHorizontallyScrolling(false)
+            maxLines = Int.MAX_VALUE
             textSize = 15f
             post {
                 val dot = t.fileName.lastIndexOf('.')

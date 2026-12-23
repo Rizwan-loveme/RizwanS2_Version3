@@ -245,3 +245,5 @@ include(":podroid-terminal-view")
 // No third-party source code, nothing is fetched at build time. Resources prefixed "wa_". See whatsapp/README.md and docs/CHANGES-whatsapp.md.
 // Used by the Start menu, the Home screen, the terminal and the rizwans2://whatsapp deep link.
 include(":whatsapp")
+// Widget (:widget), package com.srizwan.widget: built-in Widget app + desktop widgets (Tiny Clock)
+include(":widget")

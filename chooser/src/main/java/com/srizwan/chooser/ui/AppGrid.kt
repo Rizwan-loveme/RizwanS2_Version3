@@ -228,7 +228,7 @@ object AppGrid {
             setImageDrawable(VectorLabelDrawable(activity, null, iconRes, iconSizeDp = 32f))
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        val title = VectorText(activity).apply { set(titleText, 17f, Color.WHITE, bold = true, maxLines = 2, center = true) }
+        val title = VectorText(activity).apply { set(titleText, 17f, Color.WHITE, bold = true, maxLines = Int.MAX_VALUE, center = true) }
         val text = VectorText(activity).apply {
             set(bodyText, 14f, ContextCompat.getColor(activity, R.color.ch_text_dim), maxLines = 3, center = true)
         }

@@ -132,7 +132,7 @@ class GlassBar @JvmOverloads constructor(
 
     /** The title is drawn as glyph outlines, one line, ended with an ellipsis when it is too long. */
     fun setTitle(text: String?) {
-        title.set(text.orEmpty(), 18f, 0xFFFFFFFF.toInt(), bold = true)
+        title.set(text.orEmpty(), 18f, 0xFFFFFFFF.toInt(), bold = true, maxLines = Int.MAX_VALUE)
     }
 
     /** Shows or hides the back button (the Chooser home screen has none while it is the root). */

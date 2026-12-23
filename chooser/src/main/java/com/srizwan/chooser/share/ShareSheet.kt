@@ -231,7 +231,7 @@ object ShareSheet {
             gravity = Gravity.CENTER_VERTICAL
             addView(title, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(30f)))
             if (!header.subtitle.isNullOrBlank()) {
-                val line = VectorText(activity).apply { set(header.subtitle, 13f, ContextCompat.getColor(activity, R.color.ch_text_dim)) }
+                val line = VectorText(activity).apply { set(header.subtitle, 13f, ContextCompat.getColor(activity, R.color.ch_text_dim), maxLines = Int.MAX_VALUE) }
                 addView(line, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                     topMargin = dp(2f)
                 })

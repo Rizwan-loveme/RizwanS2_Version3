@@ -33,7 +33,7 @@ object GlassInfoSheet {
                 val isLocation = index == info.locationRow
                 val labelView = VectorText(activity).apply { set(label, 12f, 0x99FFFFFF.toInt()) }
                 val valueView = VectorText(activity).apply {
-                    set(value, 15f, if (isLocation) accent else 0xFFFFFFFF.toInt(), maxLines = 4)
+                    set(value, 15f, if (isLocation) accent else 0xFFFFFFFF.toInt(), maxLines = Int.MAX_VALUE)
                 }
                 val item = LinearLayout(activity).apply {
                     orientation = LinearLayout.VERTICAL

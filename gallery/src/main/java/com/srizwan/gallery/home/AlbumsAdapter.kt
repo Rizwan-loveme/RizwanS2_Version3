@@ -81,7 +81,7 @@ internal class AlbumsAdapter(
         holder.album = album
         val ctx = holder.itemView.context
         holder.image.contentDescription = album.name
-        holder.name.set(album.name, 14f, 0xFFFFFFFF.toInt(), bold = true)
+        holder.name.set(album.name, 14f, 0xFFFFFFFF.toInt(), bold = true, maxLines = Int.MAX_VALUE)
         holder.count.set(
             ctx.resources.getQuantityString(R.plurals.gl_n_photos, album.count, album.count),
             12f, 0xB3FFFFFF.toInt()

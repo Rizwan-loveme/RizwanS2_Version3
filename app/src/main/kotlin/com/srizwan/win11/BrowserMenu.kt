@@ -27,10 +27,9 @@ private const val ICON_READER = "M3,5h8v14H3zM13,5h8v14h-8zM5,8v1.5h4V8zM5,11v1.
 
 private var readerView: View? = null
 
-/** ⋮ button of the toolbar; it also carries the active-download badge. */
-internal fun MainActivity.makeMenuButton(): FrameLayout {
-    lateinit var holder: FrameLayout
-    holder = makeToolBtn(TabIconView(this, ICON_MORE, Color.WHITE), "Options") { showBrowserMenu(holder) }
+/** Downloads button of the toolbar; it carries the active-download badge. */
+internal fun MainActivity.makeDownloadsButton(): FrameLayout {
+    val holder = makeToolBtn(VectorIconView(this, VectorIconView.DOWNLOAD), "Downloads") { showDownloads() }
     dlBadge = TextView(this).apply {
         textSize = 9f
         setTextColor(Color.BLACK)
@@ -46,6 +45,14 @@ internal fun MainActivity.makeMenuButton(): FrameLayout {
     return holder
 }
 
+/** ⋮ button of the toolbar; its blue dot means the open page has media to grab. */
+internal fun MainActivity.makeMenuButton(): FrameLayout {
+    lateinit var holder: FrameLayout
+    holder = makeToolBtn(TabIconView(this, ICON_MORE, Color.WHITE), "Options") { showBrowserMenu(holder) }
+    attachMediaGrabberDot(holder)
+    return holder
+}
+
 private fun MainActivity.showBrowserMenu(anchor: View) {
     val tab = webTabs.getOrNull(currentTabIndex) ?: return
     val card = LinearLayout(this).apply {
@@ -57,23 +64,34 @@ private fun MainActivity.showBrowserMenu(anchor: View) {
             setStroke(dp(1), Color.parseColor("#40FFFFFF"))
         }
     }
-    val pw = PopupWindow(card, dp(230), ViewGroup.LayoutParams.WRAP_CONTENT, true)
+    val pw = PopupWindow(card, dp(264), ViewGroup.LayoutParams.WRAP_CONTENT, true)
 
+    // Grid menu: 3 tiles per line, icon above its label
+    val columns = 3
+    var line: LinearLayout? = null
+    var count = 0
     fun row(icon: View, label: String, onClick: () -> Unit) {
-        val r = LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), 0, dp(12), 0)
-            background = rippleBg(10)
+        if (count++ % columns == 0) {
+            line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            card.addView(line, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        val tile = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            minimumHeight = dp(84)
+            setPadding(dp(4), dp(12), dp(4), dp(8))
+            background = rippleBg(12)
             setOnClickListener { pw.dismiss(); onClick() }
         }
-        r.addView(icon, LinearLayout.LayoutParams(dp(20), dp(20)))
-        r.addView(TextView(this).apply {
+        tile.addView(icon, LinearLayout.LayoutParams(dp(26), dp(26)))
+        tile.addView(TextView(this).apply {
             text = label
-            textSize = 14f
+            textSize = 11.5f
+            gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
-            setPadding(dp(14), 0, 0, 0)
-        })
-        card.addView(r, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)))
+            setPadding(0, dp(6), 0, 0)
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        line?.addView(tile, LinearLayout.LayoutParams(dp(84), ViewGroup.LayoutParams.MATCH_PARENT))
     }
 
     row(TabIconView(this, ICON_READER, Color.WHITE),
@@ -88,9 +106,7 @@ private fun MainActivity.showBrowserMenu(anchor: View) {
         updateDesktopModeForTab(tab)
         tab.webView.reload()
     }
-    val active = DlEngine.activeCount()
-    row(VectorIconView(this, VectorIconView.DOWNLOAD),
-        if (active > 0) "ডাউনলোড ($active)" else "ডাউনলোড") { showDownloads() }
+    row(VectorIconView(this, VectorIconView.VIDEO), "মিডিয়া গ্র্যাবার") { showMediaGrabber() }
 
     pw.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
     pw.isOutsideTouchable = true

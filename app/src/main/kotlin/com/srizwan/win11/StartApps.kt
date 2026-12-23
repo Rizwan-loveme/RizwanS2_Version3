@@ -355,6 +355,12 @@ class AppRepository(private val ctx: Context) {
             WHATSAPP_NAME, ctx.packageName, BUILTIN_CLS_WHATSAPP,
             BuiltInIconDrawable(WHATSAPP_PATH, Color.parseColor("#25D366"), evenOdd = true),
             section = "whatsapp"
+        ),
+        // Built-in Widget app (:widget module), vector icon only
+        AppEntry(
+            "Widget", ctx.packageName, "builtin.widget",
+            BuiltInIconDrawable("M3,3h8v8H3zM13,3h8v5h-8zM13,10h8v11h-8zM3,13h8v8H3z", Color.parseColor("#FFD33D")),
+            section = "widget"
         )
     ) + (
         // Built-in MAME app (:mame module, com.seleuco.mame4droid.MAME4droid), vector icon only. Its core is 64-bit ARM only: no entry on other phones.

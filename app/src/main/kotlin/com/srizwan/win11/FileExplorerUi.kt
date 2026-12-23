@@ -467,8 +467,6 @@ class ExplorerUi(
         pathCaption = TextView(ctx).apply {
             setTextColor(WX.DIM)
             textSize = 10.5f
-            setSingleLine(true)
-            ellipsize = TextUtils.TruncateAt.START
             setPadding(dp(16), dp(6), dp(16), 0)
         }
         root.addView(pathCaption)

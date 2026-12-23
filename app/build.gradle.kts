@@ -118,6 +118,8 @@ dependencies {
     implementation(project(":camera"))
     // Built-in WhatsApp Web (package com.srizwan.whatsapp): Start menu, Home icon, terminal, rizwans2://whatsapp
     implementation(project(":whatsapp"))
+    // Built-in Widget app + desktop widgets (package com.srizwan.widget)
+    implementation(project(":widget"))
     // Own Open with / Share sheets and file picker (package com.srizwan.chooser)
     implementation(project(":chooser"))
     // J2ME Loader: built-in J2ME app (Java ME games, .jar / .jad), package ru.playsoftware.j2meloader
