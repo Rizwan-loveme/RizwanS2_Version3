@@ -174,7 +174,7 @@ class MainActivity : AppCompatActivity() {
             if (result.resultCode == FilePicker.RESULT_BATCH_TEACH) {
                 fileUploadCallback = null
                 cb.onReceiveValue(null)
-                BatchAuto.stop(null)
+                BatchAuto.stop(BatchAuto.pickerPage, null)
                 BatchTeach.start(this, result.data?.getStringExtra(FilePicker.EXTRA_TEACH_ROLE).orEmpty())
                 return@registerForActivityResult
             }
@@ -423,7 +423,7 @@ class MainActivity : AppCompatActivity() {
         try { if (::shell.isInitialized) shell.stopClock() } catch (e: Exception) { }
         try { if (::explorerUi.isInitialized) explorerUi.destroy() } catch (e: Exception) { }
         try { destroyAllPopups() } catch (e: Exception) { }
-        try { BatchAuto.stop(null) } catch (e: Exception) { }
+        try { BatchAuto.stopAll() } catch (e: Exception) { }
         try { unparkFromBackground() } catch (e: Exception) { }
         try {
             saveState()

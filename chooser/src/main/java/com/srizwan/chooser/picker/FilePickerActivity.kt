@@ -123,6 +123,8 @@ class FilePickerActivity : AppCompatActivity() {
 
     // ── Batch upload (the Browser's uploads): green = normal, red = files are queued and go to the page one by one ──
     private var batchOn = false
+    /** The highlighted file is scrolled into view once, not after every refresh. */
+    private var highlightShown = false
     private var batchToggle: ImageView? = null
     private var queuePanel: FrameLayout? = null
     private var queueRows: LinearLayout? = null
@@ -165,7 +167,7 @@ class FilePickerActivity : AppCompatActivity() {
                 ?: PickerRoots.internal()
         }
 
-        batchOn = batchAvailable && ChooserPrefs.batchOn(this)
+        batchOn = batchAvailable && ChooserPrefs.batchOn(this, options.batchSession)
 
         edgeToEdge()
         buildUi()
@@ -263,8 +265,16 @@ class FilePickerActivity : AppCompatActivity() {
 
         adapter = PickerAdapter(this, thumbs, onTap = { onEntryTap(it) }, onHold = { onEntryHold(it) })
         adapter.selected = selected
+        adapter.highlight = options.highlight?.absolutePath
         adapter.setGrid(grid)
         layoutManager = GridLayoutManager(this, spanCount())
+        // in the grid the playing file takes two columns
+        layoutManager.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+            override fun getSpanSize(position: Int): Int {
+                val playing = adapter.grid && adapter.items.getOrNull(position)?.path == adapter.highlight
+                return if (playing) minOf(2, layoutManager.spanCount) else 1
+            }
+        }
         recycler = RecyclerView(this).apply {
             clipToPadding = false
             layoutManager = this@FilePickerActivity.layoutManager
@@ -492,6 +502,11 @@ class FilePickerActivity : AppCompatActivity() {
         adapter.selected = selected
         adapter.submit(list)
         recycler.scrollToPosition(0)
+        val playing = if (highlightShown) -1 else list.indexOfFirst { it.path == adapter.highlight }
+        if (playing >= 0) {
+            highlightShown = true
+            recycler.post { layoutManager.scrollToPositionWithOffset(playing, recycler.height / 3) }
+        }
         if (list.isNotEmpty()) {
             empty.visibility = View.GONE
             return
@@ -746,9 +761,9 @@ class FilePickerActivity : AppCompatActivity() {
         }
         if (batchActive) {
             // red: the ticked files join the queue (in the order they were ticked); the first one goes to the page
-            val queue = LinkedHashSet(ChooserPrefs.batchQueue(this))
+            val queue = LinkedHashSet(ChooserPrefs.batchQueue(this, options.batchSession))
             queue.addAll(selected)
-            ChooserPrefs.setBatchQueue(this, queue.toList())
+            ChooserPrefs.setBatchQueue(this, queue.toList(), options.batchSession)
             clearSelection()
             showQueue(autoStart = true)
             return
@@ -804,7 +819,7 @@ class FilePickerActivity : AppCompatActivity() {
 
     private fun toggleBatch() {
         batchOn = !batchOn
-        ChooserPrefs.setBatchOn(this, batchOn)
+        ChooserPrefs.setBatchOn(this, batchOn, options.batchSession)
         paintBatchToggle()
         GlassToast.showOn(
             this, R.drawable.ch_ic_check,
@@ -816,9 +831,9 @@ class FilePickerActivity : AppCompatActivity() {
 
     /** The queue without files that vanished; saved back. */
     private fun pruneQueue(): List<String> {
-        val all = ChooserPrefs.batchQueue(this)
+        val all = ChooserPrefs.batchQueue(this, options.batchSession)
         val ok = all.filter { File(it).isFile }
-        if (ok.size != all.size) ChooserPrefs.setBatchQueue(this, ok)
+        if (ok.size != all.size) ChooserPrefs.setBatchQueue(this, ok, options.batchSession)
         return ok
     }
 
@@ -849,32 +864,32 @@ class FilePickerActivity : AppCompatActivity() {
             return
         }
         queue.removeAt(0)
-        ChooserPrefs.setBatchQueue(this, queue)
+        ChooserPrefs.setBatchQueue(this, queue, options.batchSession)
         countdownJob?.cancel()
         deliver(listOf(File(first)))
     }
 
     private fun moveInQueue(from: Int, to: Int) {
-        val q = ChooserPrefs.batchQueue(this).toMutableList()
+        val q = ChooserPrefs.batchQueue(this, options.batchSession).toMutableList()
         if (from !in q.indices || to !in q.indices) return
         val item = q.removeAt(from)
         q.add(to, item)
-        ChooserPrefs.setBatchQueue(this, q)
+        ChooserPrefs.setBatchQueue(this, q, options.batchSession)
         renderQueue()
     }
 
     private fun removeFromQueue(index: Int) {
-        val q = ChooserPrefs.batchQueue(this).toMutableList()
+        val q = ChooserPrefs.batchQueue(this, options.batchSession).toMutableList()
         if (index !in q.indices) return
         q.removeAt(index)
-        ChooserPrefs.setBatchQueue(this, q)
+        ChooserPrefs.setBatchQueue(this, q, options.batchSession)
         renderQueue()
     }
 
     private fun renderQueue() {
         val rows = queueRows ?: return
         rows.removeAllViews()
-        val q = ChooserPrefs.batchQueue(this)
+        val q = ChooserPrefs.batchQueue(this, options.batchSession)
         queueInfo?.let { info ->
             if (countdownJob == null) {
                 info.set(if (q.isEmpty()) getString(R.string.ch_batch_empty) else getString(R.string.ch_batch_count, q.size), 13f, 0xB3FFFFFF.toInt())

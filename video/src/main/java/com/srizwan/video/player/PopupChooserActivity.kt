@@ -38,12 +38,34 @@ class PopupChooserActivity : Activity() {
         application.registerActivityLifecycleCallbacks(pickerWatch)
         if (savedInstanceState != null) return
         try {
+            val playing = playingFile()
             startActivityForResult(
-                FilePicker.intent(this, multiple = true, mimeTypes = listOf("video/*", "audio/*")), REQUEST
+                FilePicker.intent(
+                    this, multiple = true, mimeTypes = listOf("video/*", "audio/*"),
+                    startDir = playing?.parentFile, highlight = playing
+                ), REQUEST
             )
         } catch (e: Throwable) {
             finish()
         }
+    }
+
+    /** The file that plays now; null for a network stream or a uri without a plain path. */
+    private fun playingFile(): File? {
+        val source = VideoEngine.currentSource ?: return null
+        val path = try {
+            val uri = android.net.Uri.parse(source)
+            when {
+                source.startsWith("/") -> source
+                uri.scheme == "file" -> uri.path
+                uri.scheme == "content" -> contentResolver.query(uri, arrayOf("_data"), null, null, null)
+                    ?.use { if (it.moveToFirst()) it.getString(0) else null }
+                else -> null
+            }
+        } catch (e: Exception) {
+            null
+        }
+        return path?.let { File(it) }?.takeIf { it.isFile }?.canonicalFile
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {

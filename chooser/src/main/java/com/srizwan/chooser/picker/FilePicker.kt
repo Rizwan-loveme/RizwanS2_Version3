@@ -39,6 +39,12 @@ object FilePicker {
     /** Own callers only (Browser uploads): the website the page belongs to; taught page elements are kept per website. */
     const val EXTRA_BATCH_HOST = "com.srizwan.chooser.extra.BATCH_HOST"
 
+    /** Own callers only: whose batch queue and on / off state this picker shows (one per page). */
+    const val EXTRA_BATCH_SESSION = "com.srizwan.chooser.extra.BATCH_SESSION"
+
+    /** Own callers only: a file to show bigger, marked as playing, and scrolled into view. */
+    const val EXTRA_HIGHLIGHT = "com.srizwan.chooser.extra.HIGHLIGHT"
+
     /** Result extra of [RESULT_BATCH_TEACH]: which page element the user wants to teach (`plus`, `upload` or `send`). */
     const val EXTRA_TEACH_ROLE = "com.srizwan.chooser.extra.TEACH_ROLE"
 
@@ -64,7 +70,9 @@ object FilePicker {
         title: String? = null,
         cameraButton: Boolean = false,
         batchButton: Boolean = false,
-        batchHost: String? = null
+        batchHost: String? = null,
+        batchSession: String? = null,
+        highlight: File? = null
     ): Intent = Intent(context, FilePickerActivity::class.java).apply {
         putExtra(Intent.EXTRA_ALLOW_MULTIPLE, multiple)
         val types = mimeTypes.map { it.trim() }.filter { it.isNotEmpty() }
@@ -75,6 +83,8 @@ object FilePicker {
         if (cameraButton) putExtra(EXTRA_CAMERA_BUTTON, true)
         if (batchButton) putExtra(EXTRA_BATCH_BUTTON, true)
         if (!batchHost.isNullOrBlank()) putExtra(EXTRA_BATCH_HOST, batchHost)
+        if (batchSession != null) putExtra(EXTRA_BATCH_SESSION, batchSession)
+        if (highlight != null) putExtra(EXTRA_HIGHLIGHT, highlight.absolutePath)
     }
 
     /** Every uri in a picker result: the clip first, else `data`; empty when nothing was chosen. */

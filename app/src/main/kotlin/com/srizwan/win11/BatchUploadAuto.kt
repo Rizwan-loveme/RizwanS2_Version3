@@ -24,6 +24,8 @@ import com.srizwan.chooser.data.ChooserPrefs
 import org.json.JSONObject
 import org.json.JSONTokener
 import java.io.File
+import java.util.WeakHashMap
+import android.widget.TextView
 
 /**
  * Batch upload, automatic part. When the built-in chooser is RED (batch mode) and a file was chosen for a page's upload, this takes over the page:
@@ -42,128 +44,107 @@ internal object BatchAuto {
     private enum class Phase { WAIT_SEND, SENT, OPEN_PLUS, WAIT_MENU, WAIT_PICK_OPEN, WAIT_PICK }
 
     private val handler = Handler(Looper.getMainLooper())
-    private var act: MainActivity? = null
-    private var phase = Phase.WAIT_SEND
-    private var phaseAt = 0L
-    private var deadline = 0L
-    private var busy = false
-    private var busyAt = 0L
-    private var sendSeen = 0
-    private var sendTries = 0
-    private var plusTries = 0
-    private var sawStop = false
-    private var sent = 0
-    private var stopBtn: View? = null
-    private var lastWv: WebView? = null
-    private val tickRunnable = Runnable { tick() }
 
-    var running = false
-        private set
-
-    /** The page the batch upload belongs to. It stays the target when the user goes to another tab, screen or app. */
-    private var pinned: WebView? = null
+    /** One running batch per page: every tab (and pop-up) has its own queue, on / off state and Stop button. */
+    private val sessions = LinkedHashMap<WebView, Session>()
+    private val keys = WeakHashMap<WebView, String>()
+    private val runTag = System.currentTimeMillis().toString(36)
+    private var nextKey = 0
+    private var cleaned = false
     private var wake: PowerManager.WakeLock? = null
+
+    val running: Boolean get() = sessions.isNotEmpty()
 
     /** The page whose file request is open now (set by openFileChooser). */
     var pickerPage: WebView? = null
 
-    /** `true` when [wv] is the page of the running batch: it must not be paused or hidden away. */
-    fun holds(wv: WebView): Boolean = running && wv === pinned
+    /** `true` when [wv] has a running batch: it must not be paused or hidden away. */
+    fun holds(wv: WebView): Boolean = sessions.containsKey(wv)
+
+    /** The name under which the queue and the on / off state of [wv] are saved. */
+    fun keyOf(context: Context, wv: WebView?): String? {
+        if (wv == null) return null
+        if (!cleaned) { cleaned = true; ChooserPrefs.clearBatchSessions(context, runTag) }
+        return keys.getOrPut(wv) { "$runTag-${++nextKey}" }
+    }
 
     /** The user is looking at [wv] right now. */
     private fun inFront(a: MainActivity, wv: WebView): Boolean = a.isPageOnScreen() && target(a) === wv
 
     /**
-     * The batch page asks for a file while the user is somewhere else: the next file of the queue is given to it at once, without
+     * A batch page asks for a file while the user is somewhere else: the next file of its own queue is given to it at once, without
      * opening the chooser over what the user is doing. `false` = the chooser opens as usual.
      */
     fun feedInBackground(a: MainActivity, wv: WebView?, callback: ValueCallback<Array<Uri>>?): Boolean {
-        if (wv == null || callback == null || !holds(wv) || inFront(a, wv) || !ChooserPrefs.batchOn(a)) return false
-        val queue = ChooserPrefs.batchQueue(a).filter { File(it).isFile }.toMutableList()
+        if (wv == null || callback == null) return false
+        val session = sessions[wv] ?: return false
+        if (inFront(a, wv) || !ChooserPrefs.batchOn(a, session.key)) return false
+        val queue = ChooserPrefs.batchQueue(a, session.key).filter { File(it).isFile }.toMutableList()
         if (queue.isEmpty()) return false
         val uri = try { ChooserFileProvider.uriFor(a, File(queue.removeAt(0))) } catch (e: Exception) { return false }
-        ChooserPrefs.setBatchQueue(a, queue)
+        ChooserPrefs.setBatchQueue(a, queue, session.key)
         handler.post { callback.onReceiveValue(arrayOf(uri)) }
-        plusTries = 0
-        enter(Phase.WAIT_SEND, 120_000L)
-        schedule(1500L)
+        session.waitSend()
         return true
     }
 
-    /** Set by the Browser when the page opened the file chooser (see openFileChooser in BrowserUi.kt). */
-    @Volatile var pickerOpened = false
+    /** The page opened the file chooser on screen (the automatic upload of that page waits for it). */
+    fun pickerRequested(page: WebView?) {
+        sessions[page]?.pickerOpened = true
+    }
 
-    // ── entry points ─────────────────────────────────────────────────────
-
-    /** The chooser closed: [picked] = a file of the batch chooser went to the page. Starts (or goes on with) the automatic send. */
+    /** The chooser closed: [picked] = a file of the batch chooser went to the page. Starts (or goes on with) that page's batch. */
     fun onPickerResult(a: MainActivity, picked: Boolean) {
-        // a file request of some other page does not touch the running batch
-        if (running && pickerPage !== pinned) return
-        if (picked && ChooserPrefs.batchOn(a)) {
-            act = a
-            if (!running) {
-                pinned = pickerPage ?: target(a)
-                running = true
-                sent = 0
-                showStop(a)
+        val page = pickerPage ?: target(a) ?: return
+        val old = sessions[page]
+        val key = keyOf(a, page) ?: return
+        if (picked && ChooserPrefs.batchOn(a, key)) {
+            val session = old ?: Session(a, page, key).also {
+                sessions[page] = it
+                it.showStop()
                 toast(a, "Batch upload: auto send is on")
-                pinned?.let { keepKeyboardAway(a, it) }
+                it.keepKeyboardAway(page)
                 if (!a.canDrawOverApps()) a.askOverlayPermissionOnce()
                 a.updatePopupService()
             }
-            enter(Phase.WAIT_SEND, 120_000L)
-            plusTries = 0
-            schedule(1500L)
-        } else if (running) {
-            stop("Batch upload stopped: no file was chosen")
+            session.waitSend()
+        } else {
+            old?.finish("Batch upload stopped: no file was chosen")
         }
     }
 
-    fun stop(message: String?) {
-        val a = act
-        running = false
-        handler.removeCallbacks(tickRunnable)
-        hideStop()
-        try { lastWv?.evaluateJavascript("($NOKB_OFF_JS)()", null) } catch (e: Exception) { }
-        lastWv = null
-        act = null
-        val page = pinned
-        pinned = null
-        try { wake?.let { if (it.isHeld) it.release() } } catch (e: Exception) { }
-        wake = null
-        if (a != null && page != null && !a.isDestroyed) {
-            a.releaseBatchPage(page)
-            a.updatePopupService()
-        }
-        if (a != null && message != null) toast(a, message)
+    /** Stops the batch of one page. */
+    fun stop(page: WebView?, message: String?) {
+        sessions[page]?.finish(message)
     }
 
-    // ── state machine ────────────────────────────────────────────────────
-
-    private fun enter(p: Phase, timeoutMs: Long) {
-        phase = p
-        phaseAt = SystemClock.uptimeMillis()
-        deadline = phaseAt + timeoutMs
-        sendSeen = 0
-        sendTries = 0
-        sawStop = false
-        holdCpu()
+    /** Stops every batch. */
+    fun stopAll() {
+        sessions.values.toList().forEach { it.finish(null) }
     }
 
-    /** The CPU stays awake while the batch runs (renewed at every step, so it cannot be held for ever). */
-    private fun holdCpu() {
-        val a = act ?: return
+    /** The CPU stays awake while any batch runs (renewed at every step, so it cannot be held for ever). */
+    private fun holdCpu(context: Context) {
         try {
-            val lock = wake ?: (a.getSystemService(Context.POWER_SERVICE) as PowerManager)
+            val lock = wake ?: (context.getSystemService(Context.POWER_SERVICE) as PowerManager)
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "win11:batchUpload")
                 .also { it.setReferenceCounted(false); wake = it }
             lock.acquire(10 * 60_000L)
         } catch (e: Exception) { }
     }
 
-    private fun schedule(ms: Long) {
-        handler.removeCallbacks(tickRunnable)
-        if (running) handler.postDelayed(tickRunnable, ms)
+    /** Stop buttons are stacked from the bottom; each shows the number of its tab. */
+    private fun layoutStops(a: MainActivity) {
+        val d = a.resources.displayMetrics.density
+        sessions.values.forEachIndexed { i, session ->
+            val button = session.stopBtn ?: return@forEachIndexed
+            val tab = a.webTabs.indexOfFirst { it.webView === session.page }
+            val label = if (tab >= 0) "\u25A0 ${tab + 1}" else "\u25A0 P"
+            if (button.text.toString() != label) button.text = label
+            val lp = button.layoutParams as FrameLayout.LayoutParams
+            val bottom = ((96 + i * 60) * d).toInt()
+            if (lp.bottomMargin != bottom) { lp.bottomMargin = bottom; button.layoutParams = lp }
+        }
     }
 
     private fun target(a: MainActivity): WebView? =
@@ -185,209 +166,263 @@ internal object BatchAuto {
         JSONObject("{\"state\":\"none\"}")
     }
 
-    /**
-     * Keyboard behaviour of the automatic upload (chooser setting): when it is "hidden", the page's text fields get inputmode=none (so a touch
-     * on them does not open the keyboard) and an open keyboard is closed. The fields are put back when the automatic upload ends.
-     */
-    private fun keepKeyboardAway(a: MainActivity, wv: WebView) {
-        if (!ChooserPrefs.batchKeyboardOff(a)) return
-        lastWv = wv
-        try { wv.evaluateJavascript("($NOKB_ON_JS)()", null) } catch (e: Exception) { }
-        hideKeyboardNow(a, wv)
+    private fun toast(a: MainActivity, msg: String) {
+        try { Toast.makeText(a, msg, Toast.LENGTH_SHORT).show() } catch (e: Exception) { }
     }
 
-    private fun hideKeyboardNow(a: MainActivity, wv: WebView) {
-        // the keyboard of another tab or screen, where the user is typing now, is left alone
-        if (!inFront(a, wv)) return
-        try {
-            (a.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)?.hideSoftInputFromWindow(wv.windowToken, 0)
-        } catch (e: Exception) { }
-    }
+    /** The automatic upload of one page. */
+    private class Session(private val a: MainActivity, val page: WebView, val key: String) {
 
-    private fun queueLeft(a: MainActivity): Int = ChooserPrefs.batchQueue(a).count { File(it).isFile }
+        private var active = true
+        private var phase = Phase.WAIT_SEND
+        private var phaseAt = 0L
+        private var deadline = 0L
+        private var busy = false
+        private var busyAt = 0L
+        private var sendSeen = 0
+        private var sendTries = 0
+        private var plusTries = 0
+        private var sawStop = false
+        private var sent = 0
+        private var lastWv: WebView? = null
+        private val tickRunnable = Runnable { tick() }
+        var stopBtn: TextView? = null
+            private set
+        @Volatile var pickerOpened = false
 
-    private fun tick() {
-        val a = act ?: return
-        if (!running) return
-        if (a.isFinishing || a.isDestroyed) { stop(null); return }
-        if (!ChooserPrefs.batchOn(a)) { stop("Batch upload is off (green)"); return }
-        val now = SystemClock.uptimeMillis()
-
-        if (pickerOpened && (phase == Phase.WAIT_MENU || phase == Phase.WAIT_PICK_OPEN)) {
-            enter(Phase.WAIT_PICK, 0L)
-        }
-        if (phase == Phase.WAIT_PICK) { schedule(800L); return } // the chooser is on screen: its result goes on from onPickerResult
-
-        if (now > deadline) {
-            stop(when (phase) {
-                Phase.WAIT_SEND -> "Batch upload stopped: no usable Send button was found"
-                Phase.SENT -> "Batch upload stopped: the answer did not finish in time"
-                Phase.OPEN_PLUS -> "Batch upload stopped: the + button was not found"
-                else -> "Batch upload stopped: the Upload option did not open the chooser"
-            })
-            return
-        }
-        val wv = pinned
-        if (wv == null || (a.webTabs.none { it.webView === wv } && a.popupWindows.none { it.webView === wv })) {
-            stop("Batch upload stopped: its page was closed")
-            return
-        }
-        if (!a.isBatchPageLive(wv)) {
-            // the page cannot be touched now (no "Display over other apps" permission): wait, the time limit does not run
-            deadline += 1000L
-            phaseAt += 1000L
-            schedule(1000L)
-            return
-        }
-        keepKeyboardAway(a, wv)
-        if (busy) {
-            if (now - busyAt > 3000L) busy = false
-            schedule(500L)
-            return
+        fun waitSend() {
+            plusTries = 0
+            enter(Phase.WAIT_SEND, 120_000L)
+            schedule(1500L)
         }
 
-        when (phase) {
-            Phase.WAIT_SEND, Phase.SENT -> probe(wv, "send") { j -> onSend(a, wv, j) }
-            Phase.OPEN_PLUS -> probe(wv, "plus") { j ->
-                if (j.optString("state") == "found") {
-                    pickerOpened = false
-                    touchAt(wv, j)
-                    enter(Phase.WAIT_MENU, 20_000L)
-                    schedule(900L)
-                } else schedule(700L)
+        fun finish(message: String?) {
+            if (!active) return
+            active = false
+            BatchAuto.handler.removeCallbacks(tickRunnable)
+            hideStop()
+            try { lastWv?.evaluateJavascript("(${BatchAuto.NOKB_OFF_JS})()", null) } catch (e: Exception) { }
+            lastWv = null
+            BatchAuto.sessions.remove(page)
+            if (!BatchAuto.running) {
+                try { BatchAuto.wake?.let { if (it.isHeld) it.release() } } catch (e: Exception) { }
+                BatchAuto.wake = null
             }
-            Phase.WAIT_MENU -> {
-                if (now - phaseAt < 800L) { schedule(300L); return }
-                probe(wv, "upload") { j ->
-                    if (pickerOpened) {
-                        enter(Phase.WAIT_PICK, 0L)
-                        schedule(800L)
-                    } else if (j.optString("state") == "found") {
-                        touchAt(wv, j)
-                        enter(Phase.WAIT_PICK_OPEN, 10_000L)
-                        schedule(600L)
-                    } else if (SystemClock.uptimeMillis() - phaseAt > 6000L) {
-                        if (++plusTries > 2) stop("Batch upload stopped: the Upload option was not found")
-                        else { enter(Phase.OPEN_PLUS, 20_000L); schedule(500L) }
-                    } else schedule(500L)
-                }
+            if (!a.isDestroyed) {
+                a.releaseBatchPage(page)
+                a.updatePopupService()
+                BatchAuto.layoutStops(a)
             }
-            Phase.WAIT_PICK_OPEN -> schedule(300L)
-            Phase.WAIT_PICK -> schedule(800L)
+            if (message != null) BatchAuto.toast(a, message)
         }
-    }
 
-    private fun onSend(a: MainActivity, wv: WebView, j: JSONObject) {
-        if (!running) return
-        val st = j.optString("state")
-        val now = SystemClock.uptimeMillis()
-        if (phase == Phase.WAIT_SEND) {
-            // the next step starts only when the Send button is visible and really a send button (two checks in a row)
-            if (st == "send") sendSeen++ else sendSeen = 0
-            if (sendSeen >= 2) {
-                touchAt(wv, j)
-                sent++
-                toast(a, "Batch upload: sent $sent, ${queueLeft(a)} left")
-                enter(Phase.SENT, 300_000L)
+        private fun enter(p: Phase, timeoutMs: Long) {
+            phase = p
+            phaseAt = SystemClock.uptimeMillis()
+            deadline = phaseAt + timeoutMs
+            sendSeen = 0
+            sendTries = 0
+            sawStop = false
+            BatchAuto.holdCpu(a)
+        }
+
+        private fun schedule(ms: Long) {
+            BatchAuto.handler.removeCallbacks(tickRunnable)
+            if (active) BatchAuto.handler.postDelayed(tickRunnable, ms)
+        }
+
+        fun keepKeyboardAway(wv: WebView) {
+            if (!ChooserPrefs.batchKeyboardOff(a)) return
+            lastWv = wv
+            try { wv.evaluateJavascript("(${BatchAuto.NOKB_ON_JS})()", null) } catch (e: Exception) { }
+            hideKeyboardNow(wv)
+        }
+
+        private fun hideKeyboardNow(wv: WebView) {
+            // the keyboard of another tab or screen, where the user is typing now, is left alone
+            if (!BatchAuto.inFront(a, wv)) return
+            try {
+                (a.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)?.hideSoftInputFromWindow(wv.windowToken, 0)
+            } catch (e: Exception) { }
+        }
+
+        private fun queueLeft(a: MainActivity): Int = ChooserPrefs.batchQueue(a, key).count { File(it).isFile }
+
+        fun showStop() {
+            val host = a.findViewById<ViewGroup>(android.R.id.content) ?: return
+            val d = a.resources.displayMetrics.density
+            val btn = TextView(a).apply {
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                textSize = 15f
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#FF4D4F")) }
+                elevation = 12 * d
+                contentDescription = "Stop batch upload"
+                setOnClickListener { finish("Batch upload stopped") }
+            }
+            val lp = FrameLayout.LayoutParams((52 * d).toInt(), (52 * d).toInt(), Gravity.BOTTOM or Gravity.START).apply {
+                leftMargin = (12 * d).toInt()
+                bottomMargin = (96 * d).toInt()
+            }
+            host.addView(btn, lp)
+            stopBtn = btn
+            BatchAuto.layoutStops(a)
+        }
+
+        private fun hideStop() {
+            stopBtn?.let { (it.parent as? ViewGroup)?.removeView(it) }
+            stopBtn = null
+        }
+
+        private fun tick() {
+            BatchAuto.layoutStops(a)
+            if (!active) return
+            if (a.isFinishing || a.isDestroyed) { finish(null); return }
+            if (!ChooserPrefs.batchOn(a, key)) { finish("Batch upload is off (green)"); return }
+            val now = SystemClock.uptimeMillis()
+
+            if (pickerOpened && (phase == Phase.WAIT_MENU || phase == Phase.WAIT_PICK_OPEN)) {
+                enter(Phase.WAIT_PICK, 0L)
+            }
+            if (phase == Phase.WAIT_PICK) { schedule(800L); return } // the chooser is on screen: its result goes on from onPickerResult
+
+            if (now > deadline) {
+                finish(when (phase) {
+                    Phase.WAIT_SEND -> "Batch upload stopped: no usable Send button was found"
+                    Phase.SENT -> "Batch upload stopped: the answer did not finish in time"
+                    Phase.OPEN_PLUS -> "Batch upload stopped: the + button was not found"
+                    else -> "Batch upload stopped: the Upload option did not open the chooser"
+                })
+                return
+            }
+            val wv = page
+            if ((a.webTabs.none { it.webView === wv } && a.popupWindows.none { it.webView === wv })) {
+                finish("Batch upload stopped: its page was closed")
+                return
+            }
+            if (!a.isBatchPageLive(wv)) {
+                // the page cannot be touched now (no "Display over other apps" permission): wait, the time limit does not run
+                deadline += 1000L
+                phaseAt += 1000L
                 schedule(1000L)
                 return
             }
-            schedule(700L)
-            return
-        }
-        // SENT: wait until the answer is finished
-        if (st == "stop") sawStop = true
-        val el = now - phaseAt
-        when {
-            st == "send" && !sawStop && el > 4000L * (sendTries + 1) && sendTries < 2 -> {
-                sendTries++ // the touch did not send: once more
-                touchAt(wv, j)
-                schedule(900L)
+            keepKeyboardAway(wv)
+            if (busy) {
+                if (now - busyAt > 3000L) busy = false
+                schedule(500L)
+                return
             }
-            st != "stop" && ((st != "send" && (sawStop || el > 7000L)) || (st == "send" && sawStop)) -> {
-                if (queueLeft(a) == 0) {
-                    stop("Batch upload finished: $sent sent")
-                } else {
-                    plusTries = 0
-                    enter(Phase.OPEN_PLUS, 20_000L)
-                    schedule(1200L)
+
+            when (phase) {
+                Phase.WAIT_SEND, Phase.SENT -> probe(wv, "send") { j -> onSend(a, wv, j) }
+                Phase.OPEN_PLUS -> probe(wv, "plus") { j ->
+                    if (j.optString("state") == "found") {
+                        pickerOpened = false
+                        touchAt(wv, j)
+                        enter(Phase.WAIT_MENU, 20_000L)
+                        schedule(900L)
+                    } else schedule(700L)
                 }
+                Phase.WAIT_MENU -> {
+                    if (now - phaseAt < 800L) { schedule(300L); return }
+                    probe(wv, "upload") { j ->
+                        if (pickerOpened) {
+                            enter(Phase.WAIT_PICK, 0L)
+                            schedule(800L)
+                        } else if (j.optString("state") == "found") {
+                            touchAt(wv, j)
+                            enter(Phase.WAIT_PICK_OPEN, 10_000L)
+                            schedule(600L)
+                        } else if (SystemClock.uptimeMillis() - phaseAt > 6000L) {
+                            if (++plusTries > 2) finish("Batch upload stopped: the Upload option was not found")
+                            else { enter(Phase.OPEN_PLUS, 20_000L); schedule(500L) }
+                        } else schedule(500L)
+                    }
+                }
+                Phase.WAIT_PICK_OPEN -> schedule(300L)
+                Phase.WAIT_PICK -> schedule(800L)
             }
-            else -> schedule(900L)
         }
-    }
 
-    // ── page access ──────────────────────────────────────────────────────
+        private fun onSend(a: MainActivity, wv: WebView, j: JSONObject) {
+            if (!active) return
+            val st = j.optString("state")
+            val now = SystemClock.uptimeMillis()
+            if (phase == Phase.WAIT_SEND) {
+                // the next step starts only when the Send button is visible and really a send button (two checks in a row)
+                if (st == "send") sendSeen++ else sendSeen = 0
+                if (sendSeen >= 2) {
+                    touchAt(wv, j)
+                    sent++
+                    BatchAuto.toast(a, "Batch upload: sent $sent, ${queueLeft(a)} left")
+                    enter(Phase.SENT, 300_000L)
+                    schedule(1000L)
+                    return
+                }
+                schedule(700L)
+                return
+            }
+            // SENT: wait until the answer is finished
+            if (st == "stop") sawStop = true
+            val el = now - phaseAt
+            when {
+                st == "send" && !sawStop && el > 4000L * (sendTries + 1) && sendTries < 2 -> {
+                    sendTries++ // the touch did not send: once more
+                    touchAt(wv, j)
+                    schedule(900L)
+                }
+                st != "stop" && ((st != "send" && (sawStop || el > 7000L)) || (st == "send" && sawStop)) -> {
+                    if (queueLeft(a) == 0) {
+                        finish("Batch upload finished: $sent sent")
+                    } else {
+                        plusTries = 0
+                        enter(Phase.OPEN_PLUS, 20_000L)
+                        schedule(1200L)
+                    }
+                }
+                else -> schedule(900L)
+            }
+        }
 
-    private fun probe(wv: WebView, kind: String, cb: (JSONObject) -> Unit) {
-        busy = true
-        busyAt = SystemClock.uptimeMillis()
-        try {
-            // an element the user taught for this website (BatchTeach) is used instead of the automatic search
-            val a = act
-            val host = hostOf(wv)
-            val rule = if (a != null && host != null) ChooserPrefs.batchRule(a, host, kind) else null
-            wv.evaluateJavascript("($FIND_JS)('$kind', ${rule ?: "null"})") { raw ->
+        // ── page access ──────────────────────────────────────────────────────
+
+        private fun probe(wv: WebView, kind: String, cb: (JSONObject) -> Unit) {
+            busy = true
+            busyAt = SystemClock.uptimeMillis()
+            try {
+                // an element the user taught for this website (BatchTeach) is used instead of the automatic search
+                val host = BatchAuto.hostOf(wv)
+                val rule = if (host != null) ChooserPrefs.batchRule(a, host, kind) else null
+                wv.evaluateJavascript("(${BatchAuto.FIND_JS})('$kind', ${rule ?: "null"})") { raw ->
+                    busy = false
+                    val j = BatchAuto.parseJson(raw)
+                    if (active) cb(j)
+                }
+            } catch (e: Exception) {
                 busy = false
-                val j = parseJson(raw)
-                if (running) cb(j)
+                schedule(1000L)
             }
-        } catch (e: Exception) {
-            busy = false
-            schedule(1000L)
         }
-    }
 
-    /** A real touch (down + up) in the middle of the found element; the position comes as a fraction of the page's view. */
-    private fun touchAt(wv: WebView, j: JSONObject) {
-        val x = (j.optDouble("fx", 0.5) * wv.width).toFloat()
-        val y = (j.optDouble("fy", 0.5) * wv.height).toFloat()
-        val t = SystemClock.uptimeMillis()
-        val down = MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0).apply { source = InputDevice.SOURCE_TOUCHSCREEN }
-        wv.dispatchTouchEvent(down)
-        down.recycle()
-        act?.let { a ->
-            if (ChooserPrefs.batchKeyboardOff(a)) for (d in longArrayOf(120L, 400L, 900L)) handler.postDelayed({ hideKeyboardNow(a, wv) }, d)
+        /** A real touch (down + up) in the middle of the found element; the position comes as a fraction of the page's view. */
+        private fun touchAt(wv: WebView, j: JSONObject) {
+            val x = (j.optDouble("fx", 0.5) * wv.width).toFloat()
+            val y = (j.optDouble("fy", 0.5) * wv.height).toFloat()
+            val t = SystemClock.uptimeMillis()
+            val down = MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0).apply { source = InputDevice.SOURCE_TOUCHSCREEN }
+            wv.dispatchTouchEvent(down)
+            down.recycle()
+            a.let { a ->
+                if (ChooserPrefs.batchKeyboardOff(a)) for (d in longArrayOf(120L, 400L, 900L)) BatchAuto.handler.postDelayed({ hideKeyboardNow(wv) }, d)
+            }
+            BatchAuto.handler.postDelayed({
+                val t2 = SystemClock.uptimeMillis()
+                val up = MotionEvent.obtain(t, t2, MotionEvent.ACTION_UP, x, y, 0).apply { source = InputDevice.SOURCE_TOUCHSCREEN }
+                wv.dispatchTouchEvent(up)
+                up.recycle()
+            }, 70L)
         }
-        handler.postDelayed({
-            val t2 = SystemClock.uptimeMillis()
-            val up = MotionEvent.obtain(t, t2, MotionEvent.ACTION_UP, x, y, 0).apply { source = InputDevice.SOURCE_TOUCHSCREEN }
-            wv.dispatchTouchEvent(up)
-            up.recycle()
-        }, 70L)
-    }
-
-    // ── floating Stop button ─────────────────────────────────────────────
-
-    private fun showStop(a: MainActivity) {
-        hideStop()
-        val host = a.findViewById<ViewGroup>(android.R.id.content) ?: return
-        val d = a.resources.displayMetrics.density
-        val btn = ImageView(a).apply {
-            setImageResource(R.drawable.ic_batch_stop)
-            scaleType = ImageView.ScaleType.CENTER_INSIDE
-            val p = (14 * d).toInt()
-            setPadding(p, p, p, p)
-            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#FF4D4F")) }
-            elevation = 12 * d
-            contentDescription = "Stop batch upload"
-            setOnClickListener { stop("Batch upload stopped") }
-        }
-        val lp = FrameLayout.LayoutParams((52 * d).toInt(), (52 * d).toInt(), Gravity.BOTTOM or Gravity.START).apply {
-            leftMargin = (12 * d).toInt()
-            bottomMargin = (96 * d).toInt()
-        }
-        host.addView(btn, lp)
-        stopBtn = btn
-    }
-
-    private fun hideStop() {
-        stopBtn?.let { (it.parent as? ViewGroup)?.removeView(it) }
-        stopBtn = null
-    }
-
-    private fun toast(a: MainActivity, msg: String) {
-        try { Toast.makeText(a, msg, Toast.LENGTH_SHORT).show() } catch (e: Exception) { }
     }
 
     /** Fields get inputmode=none (their original value is remembered); a MutationObserver does the same for fields the page adds later. */

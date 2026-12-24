@@ -25,7 +25,9 @@ class PickerOptions(
     val title: String? = null,
     val cameraButton: Boolean = false,
     val batchButton: Boolean = false,
-    val batchHost: String? = null
+    val batchHost: String? = null,
+    val batchSession: String? = null,
+    val highlight: File? = null
 ) {
     companion object {
 
@@ -66,7 +68,9 @@ class PickerOptions(
                 title = intent.getStringExtra(FilePicker.EXTRA_TITLE)?.takeIf { it.isNotBlank() }?.take(80),
                 cameraButton = intent.getBooleanExtra(FilePicker.EXTRA_CAMERA_BUTTON, false),
                 batchButton = intent.getBooleanExtra(FilePicker.EXTRA_BATCH_BUTTON, false),
-                batchHost = intent.getStringExtra(FilePicker.EXTRA_BATCH_HOST)?.takeIf { it.isNotBlank() }?.take(120)
+                batchHost = intent.getStringExtra(FilePicker.EXTRA_BATCH_HOST)?.takeIf { it.isNotBlank() }?.take(120),
+                batchSession = intent.getStringExtra(FilePicker.EXTRA_BATCH_SESSION)?.takeIf { it.isNotBlank() }?.take(60),
+                highlight = intent.getStringExtra(FilePicker.EXTRA_HIGHLIGHT)?.takeIf { it.isNotBlank() }?.let { File(it) }
             )
         }
     }

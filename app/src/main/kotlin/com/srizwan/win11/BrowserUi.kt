@@ -1698,8 +1698,7 @@ internal fun MainActivity.openFileChooser(
     fileUploadCallback?.onReceiveValue(null)
     fileUploadCallback = filePathCallback
     BatchAuto.pickerPage = page
-    val otherPage = BatchAuto.running && (page == null || !BatchAuto.holds(page))
-    if (!otherPage) BatchAuto.pickerOpened = true // the page opened its file chooser (the automatic batch upload waits for it)
+    BatchAuto.pickerRequested(page) // the automatic batch upload of this page waits for its chooser
     // Own glass file picker (:chooser, step 8) instead of the system's GET_CONTENT screen. The page's accept types and its
     // "multiple" flag are passed on; the result is content:// uris from ChooserFileProvider, which the WebView reads.
     val accept = fileChooserParams?.acceptTypes
@@ -1722,8 +1721,9 @@ internal fun MainActivity.openFileChooser(
             FilePicker.intent(
                 this, multiple = multiple, mimeTypes = accept,
                 cameraButton = uploadAcceptsMedia(accept),
-                batchButton = !otherPage, // green / red Batch upload toggle: the chosen files go to the page one by one
-                batchHost = BatchAuto.hostOf(BatchAuto.targetWebView(this)) // taught page elements are kept per website
+                batchButton = true, // green / red Batch upload toggle: the chosen files go to the page one by one
+                batchSession = BatchAuto.keyOf(this, page ?: BatchAuto.targetWebView(this)), // each page has its own queue
+                batchHost = BatchAuto.hostOf(page ?: BatchAuto.targetWebView(this)) // taught page elements are kept per website
             )
         )
     } catch (e: Exception) {

@@ -187,19 +187,30 @@ object ChooserPrefs {
     private const val BATCH_ON = "batch_upload_on"
     private const val BATCH_QUEUE = "batch_upload_queue"
 
-    /** `true` (red) = batch upload mode; `false` (green, the default) = the picker works as always. */
-    fun batchOn(context: Context): Boolean = prefs(context).getBoolean(BATCH_ON, false)
+    private fun sessionKey(base: String, session: String?) = if (session == null) base else "$base#$session"
 
-    fun setBatchOn(context: Context, on: Boolean) {
-        prefs(context).edit().putBoolean(BATCH_ON, on).apply()
+    /** `true` (red) = batch upload mode; `false` (green, the default) = the picker works as always. [session] = one page's own state. */
+    fun batchOn(context: Context, session: String? = null): Boolean = prefs(context).getBoolean(sessionKey(BATCH_ON, session), false)
+
+    fun setBatchOn(context: Context, on: Boolean, session: String? = null) {
+        prefs(context).edit().putBoolean(sessionKey(BATCH_ON, session), on).apply()
     }
 
     /** The files still waiting to be uploaded, in upload order (paths). */
-    fun batchQueue(context: Context): List<String> =
-        prefs(context).getString(BATCH_QUEUE, null).orEmpty().split('\n').filter { it.isNotBlank() }
+    fun batchQueue(context: Context, session: String? = null): List<String> =
+        prefs(context).getString(sessionKey(BATCH_QUEUE, session), null).orEmpty().split('\n').filter { it.isNotBlank() }
 
-    fun setBatchQueue(context: Context, paths: List<String>) {
-        prefs(context).edit().putString(BATCH_QUEUE, paths.joinToString("\n")).apply()
+    fun setBatchQueue(context: Context, paths: List<String>, session: String? = null) {
+        prefs(context).edit().putString(sessionKey(BATCH_QUEUE, session), paths.joinToString("\n")).apply()
+    }
+
+    /** Removes the states of pages from earlier runs of the app (their tabs are gone). */
+    fun clearBatchSessions(context: Context, keepRun: String) {
+        val p = prefs(context)
+        val edit = p.edit()
+        p.all.keys.filter { (it.startsWith("$BATCH_ON#") || it.startsWith("$BATCH_QUEUE#")) && !it.contains("#$keepRun-") }
+            .forEach { edit.remove(it) }
+        edit.apply()
     }
 
     // ── Batch upload: taught page elements (per website) and the keyboard behaviour of the automatic upload ──

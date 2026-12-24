@@ -45,6 +45,9 @@ class PickerAdapter(
     /** Paths that are ticked (many-file mode). */
     var selected: Set<String> = emptySet()
 
+    /** The file that is playing now: drawn bigger, framed and marked. */
+    var highlight: String? = null
+
     private val accent = ContextCompat.getColor(activity, R.color.ch_accent)
     private val dim = ContextCompat.getColor(activity, R.color.ch_text_dim)
     private val dateFormat = DateFormat.getMediumDateFormat(activity)
@@ -177,17 +180,36 @@ class PickerAdapter(
     override fun onBindViewHolder(holder: Holder, position: Int) {
         val e = items[position]
         holder.entry = e
+        val playing = e.path == highlight
         holder.itemView.contentDescription = e.name
+        val shownName = if (playing) "\u25B6 ${e.name}" else e.name
+        val nameColor = if (playing) accent else Color.WHITE
         if (grid) {
-            holder.name.set(e.name, 12f, Color.WHITE, maxLines = Int.MAX_VALUE, center = true)
+            holder.name.set(shownName, if (playing) 15f else 12f, nameColor, bold = playing, maxLines = Int.MAX_VALUE, center = true)
         } else {
-            holder.name.set(e.name, 15f, Color.WHITE, bold = e.kind != PickerEntry.Kind.FILE, maxLines = Int.MAX_VALUE)
+            holder.name.set(shownName, if (playing) 18f else 15f, nameColor, bold = playing || e.kind != PickerEntry.Kind.FILE, maxLines = Int.MAX_VALUE)
             holder.meta?.set(metaOf(e), 12f, dim)
+            // rows are recycled, so the size is set both ways
+            val side = dp(if (playing) 84f else 48f)
+            val lp = holder.thumbBox.layoutParams
+            if (lp.width != side) {
+                lp.width = side
+                lp.height = side
+                holder.thumbBox.layoutParams = lp
+            }
         }
         bindIcon(holder, e)
         val isSelected = e.kind == PickerEntry.Kind.FILE && selected.contains(e.path)
         holder.check.visibility = if (isSelected) View.VISIBLE else View.GONE
-        holder.itemView.background = if (isSelected) AppGrid.selectedBackground(activity) else AppGrid.ripple(activity)
+        holder.itemView.background = when {
+            isSelected -> AppGrid.selectedBackground(activity)
+            playing -> GradientDrawable().apply {
+                cornerRadius = dp(16f).toFloat()
+                setColor((accent and 0x00FFFFFF) or 0x33000000)
+                setStroke(dp(2f), accent)
+            }
+            else -> AppGrid.ripple(activity)
+        }
     }
 
     private fun metaOf(e: PickerEntry): String {
@@ -222,7 +244,7 @@ class PickerAdapter(
         h.icon.imageTintList = ColorStateList.valueOf(if (e.isDir) accent else 0xD9FFFFFF.toInt())
         h.icon.setImageResource(iconFor(e))
         if (e.kind != PickerEntry.Kind.FILE || !PickerThumbs.isThumbnailType(e.mime)) return
-        val sizePx = dp(if (grid) 120f else 56f)
+        val sizePx = dp(if (grid) 120f else if (e.path == highlight) 84f else 56f)
         val video = e.mime.startsWith("video/")
         thumbs.load(e.file, key, sizePx, h.icon, video) { bmp -> showThumb(h.icon, bmp) }
     }
