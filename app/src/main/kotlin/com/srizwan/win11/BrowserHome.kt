@@ -70,15 +70,18 @@ internal fun MainActivity.leaveHome(tab: WebTab) {
     if (webTabs.getOrNull(currentTabIndex) === tab) tab.webView.visibility = View.VISIBLE
 }
 
-/** Back button of the browser: page history first, then back to the home page the tab came from. false = nothing to go back to. */
+/**
+ * Back button of the browser, as in Chrome: page history first, then the home page the tab came from, then the tab is closed
+ * (the opener tab or the previous one is shown; the last tab turns into a home page). false = home page of the only tab.
+ */
 internal fun MainActivity.browserGoBack(): Boolean {
     if (closeReader()) return true // Back leaves reader mode first
     val tab = webTabs.getOrNull(currentTabIndex) ?: return false
-    if (tab.isHome) return false
     return try {
         when {
-            tab.webView.canGoBack() -> { tab.webView.goBackFromMemory(); true } // page from memory / cache (BrowserPageMemory.kt)
-            tab.fromHome -> { showHomeInTab(tab); true }
+            !tab.isHome && tab.webView.canGoBack() -> { tab.webView.goBackFromMemory(); true } // page from memory / cache (BrowserPageMemory.kt)
+            !tab.isHome && tab.fromHome -> { showHomeInTab(tab); true }
+            !tab.isHome || webTabs.size > 1 -> closeTab(currentTabIndex, preferPrevious = true)
             else -> false
         }
     } catch (e: Exception) { false }

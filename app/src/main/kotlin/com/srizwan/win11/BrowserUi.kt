@@ -452,7 +452,8 @@ internal fun MainActivity.updateNavButtons() {
     val curTab = webTabs.getOrNull(currentTabIndex)
     val wv = curTab?.webView
     try {
-        backNavIcon.alpha = if (wv?.canGoBack() == true || (curTab?.fromHome == true && !curTab.isHome)) 1f else 0.35f
+        // Back also closes a tab without history, so it is dim only on the home page of the only tab
+        backNavIcon.alpha = if (webTabs.size > 1 || curTab?.isHome == false) 1f else 0.35f
         fwdNavIcon.alpha = if (wv?.canGoForward() == true) 1f else 0.35f
     } catch (e: Exception) { }
 }
@@ -889,10 +890,6 @@ internal fun MainActivity.updateDesktopBtnIcon() {
 /** A tab is only closed after the user confirms in a dialog. */
 
 internal fun MainActivity.confirmCloseTab(tab: WebTab) {
-    if (webTabs.size <= 1) {
-        Toast.makeText(this, "Cannot close last tab", Toast.LENGTH_SHORT).show()
-        return
-    }
     val name = tab.title.ifBlank { "New Tab" }
     W11Dialog.confirm(this, "Close tab", "Close \"$name\"?", "Close") {
         closeTab(webTabs.indexOf(tab))
@@ -900,11 +897,12 @@ internal fun MainActivity.confirmCloseTab(tab: WebTab) {
 }
 
 
-internal fun MainActivity.closeTab(index: Int): Boolean {
+internal fun MainActivity.closeTab(index: Int, preferPrevious: Boolean = false): Boolean {
     if (index < 0 || index >= webTabs.size) return false
-    if (webTabs.size <= 1) {
-        Toast.makeText(this, "Cannot close last tab", Toast.LENGTH_SHORT).show()
-        return false
+    // closing the last tab: a new home page tab takes its place
+    if (webTabs.size == 1) {
+        addNewTab(HOME_URL, switch = false)
+        if (webTabs.size <= 1) return false
     }
     val closing = webTabs[index]
     val wasCurrent = index == currentTabIndex
@@ -922,6 +920,7 @@ internal fun MainActivity.closeTab(index: Int): Boolean {
     // closing the tab you are on: go back to the tab that opened it (if it still exists)
     val openerIdx = if (wasCurrent) webTabs.indexOfFirst { it.webView == closing.openerWebView } else -1
     if (openerIdx >= 0) currentTabIndex = openerIdx
+    else if (wasCurrent && preferPrevious) currentTabIndex = index - 1 // Back: the tab before the closed one
     currentTabIndex = currentTabIndex.coerceIn(0, webTabs.size - 1)
     // popups of the closed tab are not closed with it (a popup never closes by itself): they move to the tab shown next
     reassignPopupsOf(closing, webTabs[currentTabIndex])
