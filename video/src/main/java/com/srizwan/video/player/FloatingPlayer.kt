@@ -74,7 +74,6 @@ object FloatingPlayer {
         }
 
         override fun onPlayerError(error: PlaybackException) {
-            if (VideoEngine.isRetrying) return
             themed?.let { GlassToast.show(it, R.drawable.vp_ic_error) }
         }
     }

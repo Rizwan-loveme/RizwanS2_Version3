@@ -41,6 +41,18 @@ class VlcPlayerActivity : AppCompatActivity() {
     private var position = 0L
     private var length = 0L
     private var dragging = false
+    private var hardware = false
+    private lateinit var status: TextView
+
+    private val stuck = Runnable {
+        if (!hardware) {
+            hardware = true
+            close()
+            open()
+        } else {
+            status.text = "VLC: this video does not start on this device"
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -100,6 +112,7 @@ class VlcPlayerActivity : AppCompatActivity() {
             addView(timeText)
             addView(speed)
         }
+        status = label("VLC · loading…") {}
         val root = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
             addView(video, FrameLayout.LayoutParams(-1, -1))
@@ -108,6 +121,7 @@ class VlcPlayerActivity : AppCompatActivity() {
                 setOnClickListener { bar.visibility = if (bar.visibility == View.VISIBLE) View.GONE else View.VISIBLE }
             }, FrameLayout.LayoutParams(-1, -1))
             addView(bar, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+            addView(status, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
         }
         setContentView(root)
     }
@@ -134,7 +148,15 @@ class VlcPlayerActivity : AppCompatActivity() {
                 }
                 else -> Media(lib, uri)
             }
-            media.setHWDecoderEnabled(false, false)
+            media.setHWDecoderEnabled(hardware, hardware)
+            if (!hardware) {
+                // lighter software decoding for weak phones
+                media.addOption(":avcodec-skiploopfilter=4")
+                media.addOption(":avcodec-fast")
+            }
+            status.text = if (hardware) "VLC · trying hardware decoder…" else "VLC · loading…"
+            status.visibility = View.VISIBLE
+            video.postDelayed(stuck, 12000L)
             if (position > 0) media.addOption(":start-time=${position / 1000}")
             mp.media = media
             media.release()
@@ -153,6 +175,10 @@ class VlcPlayerActivity : AppCompatActivity() {
         when (e.type) {
             MediaPlayer.Event.Playing -> playButton.text = "❚❚"
             MediaPlayer.Event.Paused -> playButton.text = "▶"
+            MediaPlayer.Event.Vout -> if (e.voutCount > 0) {
+                video.removeCallbacks(stuck)
+                status.visibility = View.GONE
+            }
             MediaPlayer.Event.LengthChanged -> length = e.lengthChanged
             MediaPlayer.Event.TimeChanged -> {
                 position = e.timeChanged
@@ -187,6 +213,12 @@ class VlcPlayerActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
+        close()
+        super.onStop()
+    }
+
+    private fun close() {
+        video.removeCallbacks(stuck)
         if (player != null) VideoPrefs.setResumePosition(this, VideoEngine.keyOf(source), position, length)
         player?.setEventListener(null)
         player?.stop()
@@ -197,7 +229,6 @@ class VlcPlayerActivity : AppCompatActivity() {
         vlc = null
         runCatching { file?.close() }
         file = null
-        super.onStop()
     }
 
     companion object {

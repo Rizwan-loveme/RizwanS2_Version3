@@ -85,7 +85,6 @@ class VideoPlayerActivity : AppCompatActivity() {
 
     private val listener = object : Player.Listener {
         override fun onPlayerError(error: PlaybackException) {
-            if (VideoEngine.isRetrying) return
             val cannotDecode = error.errorCode in PlaybackException.ERROR_CODE_DECODER_INIT_FAILED..
                 PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED
             if (cannotDecode && started) openVlc() else showError(iconFor(error))
@@ -106,6 +105,10 @@ class VideoPlayerActivity : AppCompatActivity() {
             updateTitle()
             updateQualityChip()
             updateSubtitleChip()
+        }
+
+        override fun onRenderedFirstFrame() {
+            firstFrame = true
         }
 
         override fun onTracksChanged(tracks: Tracks) {
@@ -272,6 +275,7 @@ class VideoPlayerActivity : AppCompatActivity() {
 
     override fun onStop() {
         started = false
+        b.root.removeCallbacks(stuckCheck)
         VideoEngine.screenVisible = false
         if (GlassToast.host === this) GlassToast.host = null
         VideoEngine.saveResume() // remember where the video was left
@@ -611,6 +615,16 @@ class VideoPlayerActivity : AppCompatActivity() {
     }
 
     private var openingVlc = false
+    private var firstFrame = false
+
+    /** A decoder can hang without any error: no picture after a while = use VLC. */
+    private val stuckCheck = Runnable {
+        val player = VideoEngine.peek() ?: return@Runnable
+        val local = !source.startsWith("http://") && !source.startsWith("https://")
+        val audioOnly = player.playbackState == Player.STATE_READY &&
+            !player.currentTracks.containsType(C.TRACK_TYPE_VIDEO)
+        if (started && local && !firstFrame && !audioOnly) openVlc()
+    }
 
     /** Media3 cannot decode this video: hand it (with its list) to the libVLC player. */
     private fun openVlc() {
@@ -638,7 +652,12 @@ class VideoPlayerActivity : AppCompatActivity() {
             showError(R.drawable.vp_ic_error)
             return
         }
-        if (started) attachPlayer()
+        firstFrame = false
+        b.root.removeCallbacks(stuckCheck)
+        if (started) {
+            attachPlayer()
+            b.root.postDelayed(stuckCheck, 8000L)
+        }
         updateTitle()
         if (started && VideoEngine.resumedFromMs > 0L) showResumeHint(VideoEngine.resumedFromMs)
     }

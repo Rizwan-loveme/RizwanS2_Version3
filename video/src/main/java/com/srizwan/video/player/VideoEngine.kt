@@ -11,13 +11,11 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
-import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import java.io.File
 
@@ -135,39 +133,6 @@ object VideoEngine {
         }
     }
 
-    // ---- software decoder retry ----
-    /** True after the hardware decoder failed on the loaded video: software video decoders are used. */
-    private var softwareFirst = false
-
-    /** True between a decoder error and the retry, so the screens do not show that error. */
-    var isRetrying: Boolean = false
-        private set
-
-    private val codecSelector = MediaCodecSelector { mimeType, secure, tunneling ->
-        val all = MediaCodecSelector.DEFAULT.getDecoderInfos(mimeType, secure, tunneling)
-        if (softwareFirst && MimeTypes.isVideo(mimeType)) {
-            all.filter { it.softwareOnly }.ifEmpty { all }
-        } else {
-            all
-        }
-    }
-
-    private val decodeErrorListener = object : Player.Listener {
-        override fun onPlayerError(error: PlaybackException) {
-            val decoderError = error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED ||
-                error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED ||
-                error.errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES
-            // only once per video: if software decoding fails too, the error is shown
-            if (!decoderError || softwareFirst) return
-            softwareFirst = true
-            isRetrying = true
-            handler.post {
-                isRetrying = false
-                exo?.prepare() // continues at the same position
-            }
-        }
-    }
-
     /** What the viewer gave to the player: a path of a file, or a link / content uri. Returns the uri and its key. */
     fun uriOf(source: String): Uri {
         val s = source.trim()
@@ -202,7 +167,6 @@ object VideoEngine {
 
         // Renderers: decoder fallback on, no extension (software) renderers.
         val renderers = DefaultRenderersFactory(app)
-            .setMediaCodecSelector(codecSelector)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF)
             .setEnableDecoderFallback(true)
 
@@ -229,8 +193,6 @@ object VideoEngine {
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
         player.setPlaybackSpeed(VideoPrefs.speed(app))
-        // added first, so isRetrying is set before the screens get the error
-        player.addListener(decodeErrorListener)
         player.addListener(endListener)
         player.addListener(subtitleListener)
         exo = player
@@ -279,11 +241,6 @@ object VideoEngine {
             .setMediaMetadata(MediaMetadata.Builder().setTitle(shownName).build())
         subtitleUri?.let { itemBuilder.setSubtitleConfigurations(listOf(subtitleConfig(it, subtitleName))) }
         val item = itemBuilder.build()
-        // the next video tries the hardware decoder again
-        if (softwareFirst) {
-            softwareFirst = false
-            player.stop()
-        }
         resetTextSelection(player)
         maxHeight = AUTO
         applyHeightLimit(player, AUTO)
@@ -491,9 +448,6 @@ object VideoEngine {
         val ctx = appContext
         saveResume()
         handler.removeCallbacks(saveTick)
-        exo?.removeListener(decodeErrorListener)
-        softwareFirst = false
-        isRetrying = false
         exo?.removeListener(endListener)
         exo?.removeListener(subtitleListener)
         exo?.release()
