@@ -40,7 +40,7 @@ class PlaybackService : MediaSessionService() {
         }
 
         override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-            stopIfNoScreen()
+            if (!VideoEngine.isRetrying) stopIfNoScreen()
         }
     }
 

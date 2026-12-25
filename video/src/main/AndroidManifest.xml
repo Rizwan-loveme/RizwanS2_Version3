@@ -25,6 +25,12 @@
         <!-- The player screen. Opened from the File Manager / the Video app with VideoPlayerActivity.start(),
              and by other apps that "open" a video (VIEW intent, file / content / http links). -->
         <activity
+            android:name="com.srizwan.video.player.VlcPlayerActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Video"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize|uiMode|layoutDirection" />
+
+        <activity
             android:name="com.srizwan.video.player.VideoPlayerActivity"
             android:exported="true"
             android:theme="@style/Theme.Video"

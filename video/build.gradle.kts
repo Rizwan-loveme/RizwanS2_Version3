@@ -57,6 +57,8 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-hls:1.8.0")
     implementation("androidx.media3:media3-ui:1.8.0")
     implementation("androidx.media3:media3-session:1.8.0")
+    // Fallback player for videos Media3 cannot decode (VlcPlayerActivity). LGPL-2.1.
+    implementation("org.videolan.android:libvlc-all:3.7.8")
     // Own Share sheet (Chooser plan, step 7).
     implementation(project(":chooser"))
 }

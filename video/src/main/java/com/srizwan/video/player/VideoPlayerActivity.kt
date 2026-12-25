@@ -21,6 +21,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.MediaItem
+import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
@@ -84,7 +85,10 @@ class VideoPlayerActivity : AppCompatActivity() {
 
     private val listener = object : Player.Listener {
         override fun onPlayerError(error: PlaybackException) {
-            showError(iconFor(error))
+            if (VideoEngine.isRetrying) return
+            val cannotDecode = error.errorCode in PlaybackException.ERROR_CODE_DECODER_INIT_FAILED..
+                PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED
+            if (cannotDecode && started) openVlc() else showError(iconFor(error))
         }
 
         // playback began while this screen is visible: start the background service now
@@ -105,6 +109,13 @@ class VideoPlayerActivity : AppCompatActivity() {
         }
 
         override fun onTracksChanged(tracks: Tracks) {
+            // a video track no decoder accepts gives no error, only a black picture
+            if (started && tracks.containsType(C.TRACK_TYPE_VIDEO) &&
+                !tracks.isTypeSupported(C.TRACK_TYPE_VIDEO, true)
+            ) {
+                openVlc()
+                return
+            }
             updateQualityChip()
             updateSubtitleChip()
         }
@@ -597,6 +608,22 @@ class VideoPlayerActivity : AppCompatActivity() {
             GlassSheet.Row(R.drawable.vp_ic_speed, VideoPrefs.speedLabel(it), Math.abs(it - current) < 0.001f)
         }
         GlassSheet.show(this, rows) { which -> player.setPlaybackSpeed(speeds[which]) }
+    }
+
+    private var openingVlc = false
+
+    /** Media3 cannot decode this video: hand it (with its list) to the libVLC player. */
+    private fun openVlc() {
+        if (openingVlc) return
+        openingVlc = true
+        // posted: the player must not be released from inside its own callback
+        b.root.post {
+            if (isFinishing || isDestroyed) return@post
+            val intent = VlcPlayerActivity.intent(this, source, VideoEngine.title, VideoEngine.queue)
+            VideoEngine.release()
+            startActivity(intent)
+            finish()
+        }
     }
 
     /** Loads the video into the shared player (continues where it was left) and shows it. */
