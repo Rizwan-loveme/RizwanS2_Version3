@@ -83,10 +83,9 @@ import kotlin.math.abs
 //               Step 6c adds Google Drive (files, Docs / Sheets / Slides exports, public folders) and Mega links (shown as links
 //               only: Open, Mega app, Copy; Mega files are encrypted in the client).
 //
-//  7. after load   (IDM-style) the page is read AGAIN after it finished loading: autoGrabPage() runs SCAN_JS right at
-//               onPageFinished and again after 1.5 s, 4 s, 9 s and 20 s (late players, lazy iframes); GRAB_HOOK_JS keeps a
-//               MutationObserver on the document (new / changed <video>, <audio>, <source>, <track>) and polls the media
-//               elements every 2 s for 10 minutes; single-page apps (pushState / hash change) trigger a new scan too;
+//  7. after load   the automatic scan after a page load is OFF (lag); GRAB_HOOK_JS keeps a MutationObserver on the document
+//               (new / changed <video>, <audio>, <source>, <track>) and polls the media elements every 2 s for 10 minutes;
+//               pictures are not collected while browsing;
 //               while the Media Grabber is open it rescans by itself every 4 s. Response BODIES are read as well: a body that
 //               starts with #EXTM3U / <MPD> is a stream even without an extension, and media addresses inside small JSON
 //               responses (also \/ and \u002F escaped) are collected. Vimeo and Dailymotion embeds are resolved to their files.
@@ -934,23 +933,11 @@ private fun ingestScanResult(view: WebView, value: String?, pageUrl: String): Bo
 private val autoHandler = Handler(Looper.getMainLooper())
 
 /**
- * AFTER LOAD (main thread): the page is read again once it finished loading, and a few more times while late players, lazy
- * iframes and scripts add their media. Called from onPageFinished and from the script when a single-page site navigates.
- * A scan is dropped when the tab has moved to another address meanwhile.
+ * AFTER LOAD: the automatic page scan is OFF. Running SCAN_JS several times after every load / address change made heavy
+ * sites (Facebook ...) lag. The page is now scanned only while the Media Grabber is open (runScan / liveScan).
+ * The function stays so that its callers (onPageFinished, W11Grab.navigated) need no change.
  */
-internal fun autoGrabPage(view: WebView?) {
-    if (view == null) return
-    val url = runCatching { view.url }.getOrNull().orEmpty()
-    if (!url.startsWith("http")) return
-    for (delay in longArrayOf(0L, 1500L, 4000L, 9000L, 20000L)) {
-        autoHandler.postDelayed({
-            try {
-                if (view.url.orEmpty() != url) return@postDelayed
-                view.evaluateJavascript(SCAN_JS) { value -> if (ingestScanResult(view, value, url)) notifyGrab() }
-            } catch (e: Exception) { }
-        }, delay)
-    }
-}
+internal fun autoGrabPage(view: WebView?) { }
 
 /** Call once for every tab WebView (before it loads a page): the JS bridge + the document-start hook. */
 internal fun MainActivity.installGrabHooks(wv: WebView) {
@@ -970,7 +957,9 @@ internal fun MainActivity.installGrabHooks(wv: WebView) {
 /** Called for every sub-resource request of a page (any thread): remembers addresses that look like media. Never blocks or changes the request. */
 internal fun sniffMediaRequest(view: WebView?, url: String) {
     if (view == null || !url.startsWith("http")) return
-    if (classify(url, "") == null) return
+    val kind = classify(url, "") ?: return
+    // pictures are not collected while browsing (too many requests): the scan of the open Media Grabber lists them
+    if (kind == GrabKind.IMAGE) return
     if (addHit(view, GrabHit(url.substringBefore('#'), "url", "net", ""))) notifyGrab()
 }
 
