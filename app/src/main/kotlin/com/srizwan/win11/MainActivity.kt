@@ -410,6 +410,7 @@ class MainActivity : AppCompatActivity() {
             try { it.webView.onResume() } catch (e: Exception) { }
         }
         resumePopups()
+        if (isUIInitialized) continueVolumeShortcutSetup()
         // back from another app / the gallery / the video player: new files in the open folder show up at once
         try { if (::explorerUi.isInitialized) explorerUi.setHostActive(true) } catch (e: Exception) { }
         // back from a file manager / gallery: the Downloads list may be out of date
@@ -1251,6 +1252,10 @@ class MainActivity : AppCompatActivity() {
         }
         handleExternalView(intent)
         if (intent?.hasCategory(Intent.CATEGORY_HOME) == true && isUIInitialized) {
+            if (shell.isStartOpen()) shell.closeStart()
+            switchToSection("desktop")
+        }
+        if (intent?.getBooleanExtra(VolumeShortcut.EXTRA_OPEN_DESKTOP, false) == true && isUIInitialized) {
             if (shell.isStartOpen()) shell.closeStart()
             switchToSection("desktop")
         }
