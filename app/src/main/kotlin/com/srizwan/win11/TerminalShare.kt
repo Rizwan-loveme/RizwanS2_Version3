@@ -59,6 +59,7 @@ object TerminalShare : TuiHost.Share {
         add(BuiltIn("openmanager", OPENMANAGER_NAME, "builtin.openmanager"))
         add(BuiltIn("vaultx", VAULTX_NAME, "builtin.vaultx"))
         add(BuiltIn("fulguris", FULGURIS_NAME, "builtin.fulguris"))
+        add(BuiltIn("orientation", ORIENTATION_NAME, "builtin.orientation"))
         add(BuiltIn("quickball", QUICKBALL_NAME, "builtin.quickball"))
         add(BuiltIn("whatsapp", WHATSAPP_NAME, "builtin.whatsapp"))
         if (isPodroidSupported()) add(BuiltIn("podroid", PODROID_NAME, "builtin.podroid"))

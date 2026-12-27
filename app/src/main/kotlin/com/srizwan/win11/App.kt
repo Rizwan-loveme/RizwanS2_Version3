@@ -104,6 +104,12 @@ class App : com.amaze.filemanager.application.AppConfig() {
         } catch (e: Throwable) {
             AppLog.e("App", "Storage Studio init failed", e)
         }
+        // Orientation (:orientation): restores the running control, widgets and receivers. A failure must never stop the launcher.
+        try {
+            net.mm2d.orientation.OrientationInit.init(this)
+        } catch (e: Throwable) {
+            AppLog.e("App", "Orientation init failed", e)
+        }
         // OpenManager (:openmanager): what its AppProvider does upstream (file system providers, settings, themes, notification channels).
         // A failure here must never stop the launcher, so it is only logged.
         try {

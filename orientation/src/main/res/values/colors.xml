@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="or_fg_notification">#FFFFFF</color>
+    <color name="or_bg_notification">#212121</color>
+    <color name="or_bg_notification_selected">#448AFF</color>
+    <color name="or_bg_notification_base">#00000000</color>
+
+    <color name="or_translucent_gray">#337F7F7F</color>
+
+    <color name="or_red_600">#E53935</color>
+    <color name="or_red_a700">#D50000</color>
+
+    <color name="or_blue_500">#2196F3</color>
+    <color name="or_blue_900">#0D47A1</color>
+    <color name="or_blue_a700">#2962FF</color>
+
+    <color name="or_green_600">#43A047</color>
+    <color name="or_green_a400">#00E676</color>
+
+    <color name="or_gray_100">#F5F5F5</color>
+    <color name="or_gray_300">#E0E0E0</color>
+    <color name="or_gray_500">#9E9E9E</color>
+    <color name="or_gray_600">#757575</color>
+    <color name="or_gray_800">#424242</color>
+    <color name="or_gray_900">#212121</color>
+
+    <color name="or_black">#000000</color>
+    <color name="or_white">#FFFFFF</color>
+
+</resources>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="or_margin_menu_horizontal">16dp</dimen>
+    <dimen name="or_margin_menu_vertical">16dp</dimen>
+    <dimen name="or_margin_menu_sample">8dp</dimen>
+    <dimen name="or_margin_sample_vertical">16dp</dimen>
+    <dimen name="or_margin_sample_horizontal">8dp</dimen>
+    <dimen name="or_notification_height">56dp</dimen>
+    <dimen name="or_text_icon">10dp</dimen>
+    <dimen name="or_text_title">16sp</dimen>
+    <dimen name="or_text_color_title">12sp</dimen>
+    <dimen name="or_text_description">12sp</dimen>
+    <dimen name="or_text_status">20sp</dimen>
+    <dimen name="or_text_caution">12sp</dimen>
+    <dimen name="or_text_button">18sp</dimen>
+    <dimen name="or_customize_height">64dp</dimen>
+    <dimen name="or_appbar_elevation">4dp</dimen>
+</resources>

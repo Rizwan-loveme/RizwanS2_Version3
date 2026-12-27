@@ -143,6 +143,8 @@ dependencies {
     implementation(project(":fulguris"))
     // QuickBall floating ball. Sources are fetched at build time (quickball/tools/fetch-upstream.sh).
     implementation(project(":quickball"))
+    // Orientation Control (vendored, MIT): see NOTICE-Orientation.md
+    implementation(project(":orientation"))
     // Podroid: built-in rootless Podman / Alpine Linux VM, package com.excp.podroid. Sources and VM files are fetched at build time (podroid/tools/fetch-upstream.sh).
     implementation(project(":podroid"))
     implementation("com.google.dagger:hilt-android:2.60.1")

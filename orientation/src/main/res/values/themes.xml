@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <style name="Theme.OrientationCommon" parent="Theme.MaterialComponents.DayNight.DarkActionBar">
+        <item name="colorStar">@color/or_green_a400</item>
+        <item name="colorControlStart">@color/or_green_600</item>
+        <item name="colorControlStop">@color/or_red_600</item>
+    </style>
+
+    <style name="Theme.OrientationBase" parent="Theme.OrientationCommon">
+        <item name="colorPrimary">@color/or_white</item>
+        <item name="colorPrimaryVariant">@color/or_gray_300</item>
+        <item name="colorOnPrimary">@color/or_black</item>
+        <item name="colorSecondary">@color/or_blue_a700</item>
+        <item name="colorSecondaryVariant">@color/or_blue_a700</item>
+        <item name="colorOnSecondary">@color/or_white</item>
+        <item name="android:colorBackground">@color/or_white</item>
+        <item name="colorOnBackground">@color/or_black</item>
+        <item name="colorSurface">@color/or_white</item>
+        <item name="colorOnSurface">@color/or_black</item>
+        <item name="colorError">@color/or_red_a700</item>
+        <item name="colorOnError">@color/or_white</item>
+
+        <item name="android:statusBarColor">@color/or_white</item>
+        <item name="android:windowBackground">@color/or_white</item>
+        <item name="android:textColor">@color/or_black</item>
+        <item name="android:textColorPrimary">@color/or_black</item>
+        <item name="android:textColorSecondary">@color/or_gray_600</item>
+
+        <item name="alertDialogTheme">@style/Theme.Orientation.Dialog</item>
+    </style>
+
+    <style name="Theme.Orientation" parent="Theme.OrientationBase">
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="Theme.Orientation.NoActionBar">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+    </style>
+
+    <style name="Theme.Orientation.AppBarOverlay" parent="ThemeOverlay.MaterialComponents.ActionBar">
+        <item name="colorPrimary">@color/or_white</item>
+    </style>
+
+    <style name="Theme.Orientation.PopupOverlay" parent="ThemeOverlay.MaterialComponents.Light">
+        <item name="colorSurface">@color/or_white</item>
+    </style>
+
+    <style name="Theme.Orientation.Dialog" parent="Theme.MaterialComponents.DayNight.Dialog.Alert">
+        <item name="colorPrimary">@color/or_blue_a700</item>
+        <item name="colorSecondary">@color/or_blue_a700</item>
+        <item name="colorSurface">@color/or_white</item>
+        <item name="android:windowBackground">@color/or_white</item>
+    </style>
+
+</resources>

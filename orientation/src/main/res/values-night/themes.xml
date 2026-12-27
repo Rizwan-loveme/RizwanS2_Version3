@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <style name="Theme.OrientationBase" parent="Theme.OrientationCommon">
+        <item name="colorPrimary">@color/or_black</item>
+        <item name="colorPrimaryVariant">@color/or_gray_800</item>
+        <item name="colorOnPrimary">@color/or_white</item>
+        <item name="colorSecondary">@color/or_blue_500</item>
+        <item name="colorSecondaryVariant">@color/or_blue_900</item>
+        <item name="colorOnSecondary">@color/or_white</item>
+        <item name="android:colorBackground">@color/or_black</item>
+        <item name="colorOnBackground">@color/or_white</item>
+        <item name="colorSurface">@color/or_gray_900</item>
+        <item name="colorOnSurface">@color/or_gray_100</item>
+        <item name="colorError">@color/or_red_a700</item>
+        <item name="colorOnError">@color/or_white</item>
+
+        <item name="android:statusBarColor">@color/or_black</item>
+        <item name="android:windowBackground">@color/or_black</item>
+        <item name="android:textColor">@color/or_white</item>
+        <item name="android:textColorPrimary">@color/or_white</item>
+        <item name="android:textColorSecondary">@color/or_gray_500</item>
+
+        <item name="alertDialogTheme">@style/Theme.Orientation.Dialog</item>
+    </style>
+
+    <style name="Theme.Orientation" parent="Theme.OrientationBase">
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="Theme.Orientation.AppBarOverlay" parent="ThemeOverlay.MaterialComponents.Dark.ActionBar">
+        <item name="colorPrimary">@color/or_black</item>
+    </style>
+
+    <style name="Theme.Orientation.PopupOverlay" parent="ThemeOverlay.MaterialComponents.Dark">
+        <item name="colorSurface">@color/or_black</item>
+    </style>
+
+    <style name="Theme.Orientation.Dialog" parent="Theme.MaterialComponents.DayNight.Dialog.Alert">
+        <item name="colorPrimary">@color/or_blue_500</item>
+        <item name="colorSecondary">@color/or_blue_500</item>
+        <item name="colorSurface">@color/or_black</item>
+        <item name="android:windowBackground">@color/or_gray_900</item>
+    </style>
+</resources>

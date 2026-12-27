@@ -20,6 +20,8 @@ plugins {
     // :fulguris (built-in Fulguris browser) uses Dagger Hilt; :app needs the plugin too because its App is the Application. 2.59+ is required by AGP 9,
     // 2.60+ by Kotlin 2.4 metadata. The same version number is in fulguris/build.gradle.kts and app/build.gradle.kts.
     id("com.google.dagger.hilt.android") version "2.60.1" apply false
+    // :orientation (nav graph Directions / Args classes)
+    id("androidx.navigation.safeargs.kotlin") version "2.9.5" apply false
 }
 
 // Read by :Bcore (Groovy) as rootProject.ext.xxx

@@ -247,3 +247,5 @@ include(":podroid-terminal-view")
 include(":whatsapp")
 // Widget (:widget), package com.srizwan.widget: built-in Widget app + desktop widgets (Tiny Clock)
 include(":widget")
+// Orientation Control (:orientation), OHMAE Ryosuke, MIT, sources vendored. See NOTICE-Orientation.md.
+include(":orientation")

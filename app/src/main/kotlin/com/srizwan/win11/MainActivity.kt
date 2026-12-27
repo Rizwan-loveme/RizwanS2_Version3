@@ -788,6 +788,8 @@ class MainActivity : AppCompatActivity() {
                     openVaultX()
                 } else if (section == "fulguris") {
                     openFulguris()
+                } else if (section == "orientation") {
+                    openOrientation()
                 } else if (section == "quickball") {
                     openQuickBall()
                 } else if (section == "widget") {
@@ -1029,6 +1031,8 @@ class MainActivity : AppCompatActivity() {
                 "fulguris" -> openFulguris(uri.getQueryParameter("url"))
                 // QuickBall (:quickball, QuickBallLauncher.kt): rizwans2://quickball
                 "quickball" -> openQuickBall()
+                // Orientation (:orientation, OrientationLauncher.kt): rizwans2://orientation
+                "orientation" -> openOrientation()
                 // WhatsApp Web (:whatsapp, WhatsAppLauncher.kt): rizwans2://whatsapp (alias wa); rizwans2://whatsapp?phone=8801XXXXXXXXX&text=Hello opens that chat
                 "whatsapp", "wa" -> openWhatsApp(uri.getQueryParameter("phone"), uri.getQueryParameter("text"))
                 // Podroid (:podroid, PodroidLauncher.kt): rizwans2://podroid
