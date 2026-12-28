@@ -840,7 +840,6 @@ internal fun MainActivity.addNewTab(
 
         webView.addJavascriptInterface(BlobBridge(), "AndroidBlobDl")
         webView.addJavascriptInterface(MediaBridge(this, webView), "AndroidMedia")
-        startReelFit()
         installMediaHook(webView)
         webView.addJavascriptInterface(LinkMenuBridge(this, webView), "AndroidLinkMenu") // link / image long-press popup (LinkMenu.kt)
         installGrabHooks(webView) // Media Grabber: W11Grab bridge + document-start hook (BrowserMediaGrabber.kt)
