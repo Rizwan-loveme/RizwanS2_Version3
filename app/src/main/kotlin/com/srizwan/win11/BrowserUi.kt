@@ -484,9 +484,17 @@ internal fun MainActivity.hideDownloads() {
 }
 
 
-internal fun MainActivity.showDownloadsFolder() {
+internal fun MainActivity.openDownloadedWith(t: DlTask) {
+    val f = File(t.savedPath)
+    if (t.savedPath.startsWith("/") && f.isFile) showOpenChooser(f) else openDownloaded(t)
+}
+
+
+/** Opens the folder that really holds this file; the Download folder only when that is unknown. */
+internal fun MainActivity.showDownloadsFolder(t: DlTask) {
     try {
-        val dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+        val dir = File(t.savedPath).takeIf { t.savedPath.startsWith("/") }?.parentFile?.takeIf { it.isDirectory }
+            ?: Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
         hideDownloads()
         switchToSection("files")
         loadFiles(dir)
@@ -677,7 +685,7 @@ internal fun MainActivity.addNewTab(
                 view?.evaluateJavascript(GRAB_HOOK_JS, null)
                 autoGrabPage(view) // Media Grabber: read the loaded page again (now and a few more times) - media that appears after the load is caught too
                 // a page that plays in a hidden tab must think it is still visible, or it pauses itself
-                if (idx != currentTabIndex && view != null && isMediaPlaying(view)) view.evaluateJavascript(KEEP_ALIVE_JS, null)
+                if (idx != currentTabIndex && view != null && staysAwake(view)) view.evaluateJavascript(KEEP_ALIVE_JS, null)
                 updateNavButtons()
             }
             override fun onReceivedError(
@@ -857,7 +865,7 @@ internal fun MainActivity.switchTab(index: Int) {
         } else if (BatchAuto.holds(tab.webView)) {
             keepBatchPageBehind(tab.webView)
         } else {
-            if (isMediaPlaying(tab.webView)) {
+            if (staysAwake(tab.webView)) {
                 keepPlayingTabAlive(tab.webView) // keeps playing
             } else {
                 tab.webView.visibility = View.GONE

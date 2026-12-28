@@ -1099,7 +1099,7 @@ internal fun MainActivity.refreshPopupVisibility() {
         p.root.visibility = if (show) View.VISIBLE else View.GONE
         try {
             if (show) p.webView.onResume()
-            else if (isMediaPlaying(p.webView)) p.webView.evaluateJavascript(KEEP_ALIVE_JS, null) // keeps playing
+            else if (staysAwake(p.webView)) p.webView.evaluateJavascript(KEEP_ALIVE_JS, null) // keeps playing
             else p.webView.onPause()
         } catch (e: Exception) { }
     }
@@ -1109,7 +1109,7 @@ internal fun MainActivity.refreshPopupVisibility() {
 internal fun MainActivity.pausePopups() {
     // a file picker is open (it was started from a popup or a tab): nothing is paused, so the popup stays exactly as it was
     if (fileUploadCallback != null) return
-    popupWindows.filter { it.mode != PopupMode.FLOAT && !isMediaPlaying(it.webView) && !BatchAuto.holds(it.webView) }
+    popupWindows.filter { it.mode != PopupMode.FLOAT && !staysAwake(it.webView) && !BatchAuto.holds(it.webView) }
         .forEach { try { it.webView.onPause() } catch (e: Exception) { } }
 }
 

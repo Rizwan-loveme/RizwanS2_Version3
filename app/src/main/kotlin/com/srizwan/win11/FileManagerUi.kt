@@ -92,7 +92,7 @@ internal fun MainActivity.openFile(file: File) {
         file.isDirectory -> loadFiles(file)
         isVideoFile(file.name) -> playVideo(file)
         file.name.endsWith(".txt", true) -> openTextFile(file)
-        file.name.endsWith(".pdf", true) -> openPdfFile(file)
+        file.name.endsWith(".pdf", true) -> showOpenChooser(file)
         file.name.endsWith(".zip", true) -> showZipOptions(file)
         isImageFile(file.name) -> openImageFile(file)
         // .html .htm: runs as a web app in the built-in browser (BrowserWebApps.kt), not through "Open with"
@@ -459,78 +459,6 @@ internal fun MainActivity.openImageFile(file: File) {
         com.srizwan.gallery.viewer.GalleryViewerActivity.start(this, path, around)
     } catch (e: Throwable) {
         Toast.makeText(this, "Image error: ${e.message}", Toast.LENGTH_SHORT).show()
-    }
-}
-
-
-internal fun MainActivity.openPdfFile(file: File) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) {
-        Toast.makeText(this, "PDF requires Android 5.0+", Toast.LENGTH_SHORT).show()
-        return
-    }
-    try {
-        val pfd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
-        val renderer = PdfRenderer(pfd)
-        val pageCount = renderer.pageCount
-        if (pageCount == 0) {
-            renderer.close()
-            Toast.makeText(this, "Empty PDF", Toast.LENGTH_SHORT).show()
-            return
-        }
-        val dialog = Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
-        val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val topBar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setBackgroundColor(Color.BLACK)
-            setPadding(dp(8), dp(8), dp(8), dp(8))
-        }
-        val titleText = TextView(this).apply {
-            text = "${file.name} - 1/$pageCount"
-            setTextColor(Color.WHITE)
-            layoutParams =
-                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        val closeBtn = Button(this).apply {
-            iconOnly(R.drawable.ic_qs_close, 20)
-            setOnClickListener {
-                try { renderer.close() } catch (e: Exception) { }
-                dialog.dismiss()
-            }
-        }
-        topBar.addView(titleText)
-        topBar.addView(closeBtn)
-        val imageView = ImageView(this).apply {
-            layoutParams =
-                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-        }
-        var currentPage = 0
-        fun renderPage(n: Int) {
-            try {
-                val page = renderer.openPage(n)
-                val bmp =
-                    Bitmap.createBitmap(page.width, page.height, Bitmap.Config.ARGB_8888)
-                page.render(
-                    bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY
-                )
-                imageView.setImageBitmap(bmp)
-                titleText.text = "${file.name} - ${n + 1}/$pageCount"
-                page.close()
-            } catch (e: Exception) {
-                Toast.makeText(this, "PDF render error", Toast.LENGTH_SHORT).show()
-            }
-        }
-        renderPage(0)
-        imageView.setOnClickListener {
-            currentPage = (currentPage + 1) % pageCount
-            renderPage(currentPage)
-        }
-        layout.addView(topBar)
-        layout.addView(imageView)
-        dialog.setContentView(layout)
-        dialog.show()
-    } catch (e: Exception) {
-        Toast.makeText(this, "PDF Error: ${e.message}", Toast.LENGTH_SHORT).show()
     }
 }
 

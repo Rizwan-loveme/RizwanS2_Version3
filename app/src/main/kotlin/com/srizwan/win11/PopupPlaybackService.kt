@@ -9,7 +9,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.net.wifi.WifiManager
 import android.os.IBinder
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 
 /**
@@ -20,6 +22,28 @@ import androidx.core.app.NotificationCompat
  */
 class PopupPlaybackService : Service() {
 
+    private var wakeLock: PowerManager.WakeLock? = null
+    private var wifiLock: WifiManager.WifiLock? = null
+
+    /** With the screen off the CPU and Wi-Fi may sleep, which stops streaming: hold both while the service runs. */
+    @Suppress("DEPRECATION")
+    private fun holdLocks() {
+        try {
+            if (wakeLock == null) wakeLock = (getSystemService(Context.POWER_SERVICE) as PowerManager)
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "rizwans2:playback").apply { setReferenceCounted(false); acquire() }
+            if (wifiLock == null) wifiLock = (applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager)
+                .createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "rizwans2:playback").apply { setReferenceCounted(false); acquire() }
+        } catch (e: Exception) { AppLog.e("PopupPlayback", "cannot hold the wake locks", e) }
+    }
+
+    override fun onDestroy() {
+        try { wakeLock?.release() } catch (e: Exception) { }
+        try { wifiLock?.release() } catch (e: Exception) { }
+        wakeLock = null
+        wifiLock = null
+        super.onDestroy()
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -28,6 +52,7 @@ class PopupPlaybackService : Service() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
                 startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
             else startForeground(NOTIF_ID, n)
+            holdLocks()
         } catch (e: Exception) {
             AppLog.e("PopupPlayback", "cannot start the foreground service", e)
             stopSelf()

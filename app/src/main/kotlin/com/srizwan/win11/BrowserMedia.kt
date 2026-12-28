@@ -2,6 +2,7 @@ package com.srizwan.win11
 
 import android.content.Context
 import android.graphics.PixelFormat
+import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -41,6 +42,21 @@ internal val mediaPlayingViews: MutableSet<WebView> =
 
 internal fun isMediaPlaying(wv: WebView): Boolean = mediaPlayingViews.contains(wv)
 
+/** WebViews whose current page has played sound at least once. */
+private val pagesWithMedia: MutableSet<WebView> = Collections.newSetFromMap(WeakHashMap<WebView, Boolean>())
+
+/**
+ * True when this page must not be paused or told that it is hidden: it is playing, it has played before (the report
+ * may be late, or it is between two tracks), or the phone is producing sound that the media hook did not notice.
+ */
+internal fun staysAwake(wv: WebView): Boolean {
+    if (isMediaPlaying(wv) || pagesWithMedia.contains(wv)) return true
+    val url = wv.url ?: return false
+    if (!url.startsWith("http") && !url.startsWith("file")) return false
+    val audio = wv.context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+    return audio?.isMusicActive == true
+}
+
 /** Injected into every page: reports to AndroidMedia.state(true / false) whenever a media element starts or stops. */
 internal const val MEDIA_HOOK_JS = """
 (function(){
@@ -78,6 +94,16 @@ internal const val MEDIA_HOOK_JS = """
     }, true);
   });
   try {
+    var origShadow = Element.prototype.attachShadow;
+    Element.prototype.attachShadow = function(){
+      var root = origShadow.apply(this, arguments);
+      ['playing','play','pause','ended','emptied','volumechange'].forEach(function(ev){
+        root.addEventListener(ev, function(e){ if (e.target && e.target.tagName) { track(e.target); setTimeout(report, 60); } }, true);
+      });
+      return root;
+    };
+  } catch (e) {}
+  try {
     var origPlay = HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play = function(){
       var self = this; track(self);
@@ -102,12 +128,12 @@ internal class BgWebView(context: Context) : WebView(context) {
 
     override fun onWindowVisibilityChanged(visibility: Int) {
         realWindowVisibility = visibility
-        super.onWindowVisibilityChanged(if (isMediaPlaying(this)) View.VISIBLE else visibility)
+        super.onWindowVisibilityChanged(if (staysAwake(this)) View.VISIBLE else visibility)
     }
 
     /** Call after the playing state changed. */
     fun syncWindowVisibility() {
-        super.onWindowVisibilityChanged(if (isMediaPlaying(this)) View.VISIBLE else realWindowVisibility)
+        super.onWindowVisibilityChanged(if (staysAwake(this)) View.VISIBLE else realWindowVisibility)
     }
 }
 
@@ -146,6 +172,7 @@ private fun MainActivity.updatePlaying(wv: WebView) {
 /** A new page is loading: what the old page reported no longer counts. */
 internal fun MainActivity.resetMediaFrames(wv: WebView) {
     playingFrames.remove(wv)
+    pagesWithMedia.remove(wv)
     updatePlaying(wv)
 }
 
@@ -159,7 +186,7 @@ internal class MediaBridge(private val act: MainActivity, private val wv: WebVie
 
 private fun MainActivity.reportFrame(wv: WebView, frame: String, playing: Boolean) {
     val frames = playingFrames.getOrPut(wv) { HashSet() }
-    if (playing) frames.add(frame) else frames.remove(frame)
+    if (playing) { frames.add(frame); pagesWithMedia.add(wv) } else frames.remove(frame)
     updatePlaying(wv)
 }
 
@@ -176,7 +203,7 @@ internal fun keepPlayingTabAlive(wv: WebView) {
 /** Something started / stopped playing: update the speaker icons, pause hidden tabs that stopped, start / stop the service. */
 internal fun MainActivity.onMediaStateChanged() {
     webTabs.forEachIndexed { i, tab ->
-        if (i != currentTabIndex && !mediaPlayingViews.contains(tab.webView) && !BatchAuto.holds(tab.webView)) {
+        if (i != currentTabIndex && !staysAwake(tab.webView) && !BatchAuto.holds(tab.webView)) {
             tab.webView.visibility = View.GONE
             tab.webView.translationX = 0f
             try { tab.webView.onPause() } catch (e: Exception) { }   // a hidden tab that stopped playing can sleep again
@@ -238,7 +265,7 @@ internal fun MainActivity.releaseBatchPage(wv: WebView) {
     if (i < 0) return
     bringBatchPageForward(wv)
     if (i != currentTabIndex && !bgHosts.containsKey(wv)) {
-        if (isMediaPlaying(wv)) keepPlayingTabAlive(wv)
+        if (staysAwake(wv)) keepPlayingTabAlive(wv)
         else {
             wv.visibility = View.GONE
             try { wv.onPause() } catch (e: Exception) { }

@@ -136,6 +136,7 @@ internal fun MainActivity.openUriInBuiltin(uri: Uri, name: String, mime: String)
     val m = mime.lowercase()
     return try {
         when {
+            m == "application/pdf" || name.endsWith(".pdf", true) -> openInOmPdfViewer(uri)
             m.startsWith("video/") -> {
                 com.srizwan.video.player.VideoPlayerActivity.start(this, uri.toString(), name)
                 true

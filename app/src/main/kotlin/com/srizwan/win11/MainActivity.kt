@@ -395,7 +395,7 @@ class MainActivity : AppCompatActivity() {
         // a tab that is playing audio / video keeps playing in the background (BrowserMedia.kt)
         webTabs.forEach {
             try {
-                if (isMediaPlaying(it.webView) || BatchAuto.holds(it.webView)) it.webView.evaluateJavascript(KEEP_ALIVE_JS, null)
+                if (staysAwake(it.webView) || BatchAuto.holds(it.webView)) it.webView.evaluateJavascript(KEEP_ALIVE_JS, null)
                 else it.webView.onPause()
             } catch (e: Exception) { }
         }
@@ -840,7 +840,8 @@ class MainActivity : AppCompatActivity() {
             ctx = this,
             onBack = { hideDownloads() },
             onOpen = { openDownloaded(it) },
-            onShowFolder = { showDownloadsFolder() },
+            onShowFolder = { showDownloadsFolder(it) },
+            onOpenWith = { openDownloadedWith(it) },
             onCopyLink = { copyText(it) },
             onShare = { shareDownloaded(it) }
         )

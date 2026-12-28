@@ -39,9 +39,10 @@ class DownloadsUi(
     private val ctx: Context,
     private val onBack: () -> Unit,
     private val onOpen: (DlTask) -> Unit,
-    private val onShowFolder: () -> Unit,
+    private val onShowFolder: (DlTask) -> Unit,
     private val onCopyLink: (String) -> Unit,
-    private val onShare: (DlTask) -> Unit = { }
+    private val onShare: (DlTask) -> Unit = { },
+    private val onOpenWith: (DlTask) -> Unit = { }
 ) {
     private val density = ctx.resources.displayMetrics.density
     private fun dp(v: Int): Int = (v * density).toInt()
@@ -63,6 +64,8 @@ class DownloadsUi(
     private var freeText = ""
     private var freeAt = 0L
     private val chips = ArrayList<TextView>()
+    private var type = 0 // index in TYPES
+    private val typeChips = ArrayList<TextView>()
     private var filter = 0 // 0 all, 1 downloading, 2 completed
     private val adapter = DlAdapter()
     private val listener: () -> Unit = { refresh() }
@@ -279,6 +282,19 @@ class DownloadsUi(
         }
         chipRow.addView(sortChip)
         root.addView(chipRow)
+        val typeRow = LinearLayout(ctx).apply { setPadding(dp(12), 0, dp(12), dp(10)) }
+        TYPES.forEachIndexed { i, label ->
+            val c = TextView(ctx).apply {
+                text = label; textSize = 13f; gravity = Gravity.CENTER
+                setPadding(dp(14), 0, dp(14), 0)
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32)).apply { rightMargin = dp(8) }
+                setOnClickListener { if (selecting) exitSelection(); type = i; refresh() }
+            }
+            typeChips.add(c); typeRow.addView(c)
+        }
+        root.addView(android.widget.HorizontalScrollView(ctx).apply {
+            setBackgroundColor(WX.BAR); isHorizontalScrollBarEnabled = false; addView(typeRow)
+        })
         storageLabel = TextView(ctx).apply {
             setTextColor(WX.DIM)
             textSize = 11.5f
@@ -295,7 +311,7 @@ class DownloadsUi(
 
         // ── List ────────────────────────────────────────────────
         emptyView = TextView(ctx).apply {
-            text = "No downloads yet"
+            text = if (type != 0 && all.isNotEmpty()) "No files of this type" else "No downloads yet"
             setTextColor(WX.DIM)
             textSize = 14f
             gravity = Gravity.CENTER
@@ -418,9 +434,16 @@ class DownloadsUi(
         val byQuery = if (query.isEmpty()) byFilter else byFilter.filter {
             it.fileName.contains(query, true) || it.url.contains(query, true)
         }
-        adapter.data = sorted(byQuery)
+        typeChips.forEachIndexed { i, c ->
+            c.setTextColor(WX.TEXT)
+            c.background = GradientDrawable().apply {
+                cornerRadius = dp(16).toFloat()
+                if (i == type) setColor(WX.ACCENT) else { setColor(WX.CARD); setStroke(1, WX.CARD_BORDER) }
+            }
+        }
+        adapter.data = sorted(if (type == 0) byQuery else byQuery.filter { typeOf(it.fileName) == type })
         sortChip.text = sortLabel(DlEngine.sortMode)
-        emptyView.text = if (query.isNotEmpty() && all.isNotEmpty()) "No downloads match \"$query\"" else "No downloads yet"
+        emptyView.text = if (query.isNotEmpty() && all.isNotEmpty()) "No downloads match \"$query\"" else if (type != 0 && all.isNotEmpty()) "No files of this type" else "No downloads yet"
         if (selecting) {
             // rows can vanish (storage sync, finished-and-removed ...): drop them from the selection
             val alive = HashSet<Long>()
@@ -435,6 +458,16 @@ class DownloadsUi(
         for (t in all) if (t.status == DlEngine.RUNNING) speed += t.speed
         speedLabel.text = if (speed > 0) "${dlFmtSize(speed)}/s" else ""
         updateStorageLabel(all)
+    }
+
+    private fun typeOf(name: String): Int = when (name.substringAfterLast('.', "").lowercase()) {
+        "mp4", "mkv", "webm", "avi", "mov", "3gp", "flv", "m4v", "ts" -> 1
+        "mp3", "m4a", "aac", "wav", "ogg", "opus", "flac", "amr" -> 2
+        "jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "svg" -> 3
+        "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "csv", "epub", "html", "json", "md", "odt" -> 4
+        "zip", "rar", "7z", "tar", "gz", "xz" -> 5
+        "apk", "apks", "xapk", "apkm" -> 6
+        else -> 7
     }
 
     // ── Storage ─────────────────────────────────────────────────
@@ -671,7 +704,8 @@ class DownloadsUi(
                 opts.add("Rename" to { showRename(t) })
                 opts.add("Share" to { onShare(t) })
                 opts.add("File info" to { showInfo(t) })
-                opts.add("Show in Downloads folder" to { onShowFolder() })
+                opts.add("Open with…" to { onOpenWith(t) })
+                opts.add("Show in folder" to { onShowFolder(t) })
                 if (!t.isBlob && t.url.isNotEmpty()) opts.add("Re-download" to {
                     if (DlEngine.redownload(t.id) != null) Toast.makeText(ctx, "Download started again", Toast.LENGTH_SHORT).show()
                 })
@@ -905,3 +939,5 @@ class DownloadsUi(
         }
     }
 }
+
+private val TYPES = listOf("All types", "Video", "Audio", "Images", "Documents", "Archives", "APK", "Other")
