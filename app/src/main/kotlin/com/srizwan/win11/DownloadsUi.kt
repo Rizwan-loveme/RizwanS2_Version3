@@ -311,7 +311,7 @@ class DownloadsUi(
 
         // ── List ────────────────────────────────────────────────
         emptyView = TextView(ctx).apply {
-            text = if (type != 0 && all.isNotEmpty()) "No files of this type" else "No downloads yet"
+            text = "No downloads yet"
             setTextColor(WX.DIM)
             textSize = 14f
             gravity = Gravity.CENTER
