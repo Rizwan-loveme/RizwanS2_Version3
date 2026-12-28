@@ -1,7 +1,10 @@
 package com.srizwan.win11
 
+import android.content.Context
 import android.graphics.PixelFormat
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -9,6 +12,9 @@ import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.widget.FrameLayout
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import java.lang.ref.WeakReference
 import java.util.Collections
 import java.util.WeakHashMap
 
@@ -22,11 +28,10 @@ import java.util.WeakHashMap
 //  * the page gets KEEP_ALIVE_JS so it thinks it is still visible and does not pause itself;
 //  * PopupPlaybackService (foreground service) runs while something is playing, so Android keeps
 //    the process and the audio alive when the app is in the background;
-//  * the tab strip shows a small speaker icon on a tab that is playing.
-//  * Step 3b: when the app goes to the background, a playing tab's WebView is moved into a tiny (1x1 px)
-//    invisible system overlay window. A WebView that is attached to a visible window is never treated as
-//    "hidden" by Android, so audio keeps playing — the same reason a floating pop-up keeps playing. It is
-//    moved back into the browser when the app returns. Needs "Display over other apps" (asked once).
+//  * the tab strip shows a small speaker icon on a tab that is playing;
+//  * a playing tab stays VISIBLE (off screen) and BgWebView hides "window gone" from Chromium, so no
+//    "Display over other apps" permission is needed for playback. The overlay window below is used by
+//    the batch upload only.
 // All state is touched on the main thread only.
 // =====================================================================
 
@@ -41,7 +46,8 @@ internal const val MEDIA_HOOK_JS = """
 (function(){
   if (window.__mediaHook) return; window.__mediaHook = true;
   var list = [];
-  function playing(m){ return !m.paused && !m.ended && m.readyState > 2 && !m.muted && m.volume > 0; }
+  var frame = String(Math.random()).slice(2);
+  function playing(m){ return !m.paused && !m.ended && !m.muted && m.volume > 0; }
   var ctxs = [];
   try {
     var AC = window.AudioContext || window.webkitAudioContext;
@@ -61,8 +67,10 @@ internal const val MEDIA_HOOK_JS = """
       if (m.paused && m.isConnected === false) { list.splice(i, 1); continue; }
       if (playing(m)) p = true;
     }
-    try { AndroidMedia.state(p); } catch (e) {}
+    try { AndroidMedia.state(frame, p); } catch (e) {}
   }
+  window.addEventListener('pagehide', function(){ try { AndroidMedia.state(frame, false); } catch (e) {} });
+  window.addEventListener('pageshow', function(){ setTimeout(report, 60); });
   function track(m){ if (m && list.indexOf(m) < 0) list.push(m); }
   ['playing','play','pause','ended','emptied','volumechange'].forEach(function(ev){
     document.addEventListener(ev, function(e){
@@ -85,28 +93,99 @@ internal const val MEDIA_HOOK_JS = """
 })();
 """
 
+/**
+ * The WebView of every tab and pop-up. Chromium pauses video when it is told that its window is gone (app in the
+ * background, screen off). While this page is playing, it is told that the window is still visible.
+ */
+internal class BgWebView(context: Context) : WebView(context) {
+    private var realWindowVisibility = View.VISIBLE
+
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        realWindowVisibility = visibility
+        super.onWindowVisibilityChanged(if (isMediaPlaying(this)) View.VISIBLE else visibility)
+    }
+
+    /** Call after the playing state changed. */
+    fun syncWindowVisibility() {
+        super.onWindowVisibilityChanged(if (isMediaPlaying(this)) View.VISIBLE else realWindowVisibility)
+    }
+}
+
+/** Runs the media hook before the page's own scripts, in every frame (embedded players too). Call before loading. */
+internal fun installMediaHook(wv: WebView) {
+    try {
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT))
+            WebViewCompat.addDocumentStartJavaScript(wv, MEDIA_HOOK_JS, setOf("*"))
+    } catch (e: Exception) { AppLog.e("BrowserMedia", "cannot add the media hook", e) }
+}
+
+/** Ids of the frames that are playing, per WebView. */
+private val playingFrames = WeakHashMap<WebView, HashSet<String>>()
+private val pendingStops = WeakHashMap<WebView, Runnable>()
+private val mediaHandler = Handler(Looper.getMainLooper())
+
+/** A short gap (next track, buffering) must not put the page to sleep, so "stopped" is applied after a delay. */
+private const val STOP_DELAY_MS = 8000L
+
+private fun MainActivity.updatePlaying(wv: WebView) {
+    pendingStops.remove(wv)?.let { mediaHandler.removeCallbacks(it) }
+    if (!playingFrames[wv].isNullOrEmpty()) {
+        if (mediaPlayingViews.add(wv)) onMediaStateChanged()
+    } else if (mediaPlayingViews.contains(wv)) {
+        val ref = WeakReference(wv)
+        val stop = Runnable {
+            val v = ref.get() ?: return@Runnable
+            pendingStops.remove(v)
+            if (mediaPlayingViews.remove(v)) onMediaStateChanged()
+        }
+        pendingStops[wv] = stop
+        mediaHandler.postDelayed(stop, STOP_DELAY_MS)
+    }
+}
+
+/** A new page is loading: what the old page reported no longer counts. */
+internal fun MainActivity.resetMediaFrames(wv: WebView) {
+    playingFrames.remove(wv)
+    updatePlaying(wv)
+}
+
 /** JavaScript bridge (one per WebView). Runs on a WebView thread, so everything is posted to the main thread. */
 internal class MediaBridge(private val act: MainActivity, private val wv: WebView) {
     @JavascriptInterface
-    fun state(playing: Boolean) {
-        act.runOnUiThread {
-            val changed = if (playing) mediaPlayingViews.add(wv) else mediaPlayingViews.remove(wv)
-            if (changed) act.onMediaStateChanged()
-        }
+    fun state(frame: String, playing: Boolean) {
+        act.runOnUiThread { act.reportFrame(wv, frame, playing) }
     }
+}
+
+private fun MainActivity.reportFrame(wv: WebView, frame: String, playing: Boolean) {
+    val frames = playingFrames.getOrPut(wv) { HashSet() }
+    if (playing) frames.add(frame) else frames.remove(frame)
+    updatePlaying(wv)
+}
+
+/** A playing tab that is not selected stays VISIBLE (a GONE WebView pauses its video), but off the screen. */
+internal fun keepPlayingTabAlive(wv: WebView) {
+    wv.translationX = wv.resources.displayMetrics.widthPixels * 3f
+    wv.visibility = View.VISIBLE
+    wv.isFocusable = false
+    wv.isFocusableInTouchMode = false
+    try { wv.onResume() } catch (e: Exception) { }
+    try { wv.evaluateJavascript(KEEP_ALIVE_JS, null) } catch (e: Exception) { }
 }
 
 /** Something started / stopped playing: update the speaker icons, pause hidden tabs that stopped, start / stop the service. */
 internal fun MainActivity.onMediaStateChanged() {
     webTabs.forEachIndexed { i, tab ->
         if (i != currentTabIndex && !mediaPlayingViews.contains(tab.webView) && !BatchAuto.holds(tab.webView)) {
+            tab.webView.visibility = View.GONE
+            tab.webView.translationX = 0f
             try { tab.webView.onPause() } catch (e: Exception) { }   // a hidden tab that stopped playing can sleep again
         }
     }
     updateTabTitles()
     updatePopupService()
-    // sound started while the app is open: make sure it may keep going in the background
-    if (mediaPlayingViews.isNotEmpty() && !canDrawOverApps()) askOverlayPermissionOnce()
+    webTabs.forEach { (it.webView as? BgWebView)?.syncWindowVisibility() }
+    popupWindows.forEach { (it.webView as? BgWebView)?.syncWindowVisibility() }
     syncBackgroundHosts()
 }
 
@@ -136,6 +215,7 @@ internal fun MainActivity.isBatchPageLive(wv: WebView): Boolean =
 
 /** A hidden tab that runs the batch stays laid out and "visible" underneath the tab the user looks at. */
 internal fun MainActivity.keepBatchPageBehind(wv: WebView) {
+    wv.translationX = 0f
     wv.translationZ = -1f
     wv.visibility = View.VISIBLE
     wv.isFocusable = false // its touches must not take the keyboard from the tab in front
@@ -145,6 +225,7 @@ internal fun MainActivity.keepBatchPageBehind(wv: WebView) {
 }
 
 internal fun MainActivity.bringBatchPageForward(wv: WebView) {
+    wv.translationX = 0f
     wv.translationZ = 0f
     wv.isFocusable = true
     wv.isFocusableInTouchMode = true
@@ -157,13 +238,16 @@ internal fun MainActivity.releaseBatchPage(wv: WebView) {
     if (i < 0) return
     bringBatchPageForward(wv)
     if (i != currentTabIndex && !bgHosts.containsKey(wv)) {
-        wv.visibility = View.GONE
-        if (!isMediaPlaying(wv)) try { wv.onPause() } catch (e: Exception) { }
+        if (isMediaPlaying(wv)) keepPlayingTabAlive(wv)
+        else {
+            wv.visibility = View.GONE
+            try { wv.onPause() } catch (e: Exception) { }
+        }
     }
 }
 
 internal fun MainActivity.syncBackgroundHosts() {
-    fun needsHost(wv: WebView) = (appInBackground && mediaPlayingViews.contains(wv)) ||
+    fun needsHost(wv: WebView) =
         (BatchAuto.holds(wv) && !isPageOnScreen())
     // a page that no longer needs the window goes back into the browser
     for ((wv, host) in bgHosts.toMap()) {

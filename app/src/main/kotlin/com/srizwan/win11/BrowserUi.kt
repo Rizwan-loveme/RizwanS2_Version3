@@ -579,7 +579,7 @@ internal fun MainActivity.addNewTab(
 ) {
     try {
         // FIX: Use 'this' Activity context for WebView — not applicationContext
-        val webView = (existing ?: WebView(this)).apply {
+        val webView = (existing ?: BgWebView(this)).apply {
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -648,6 +648,7 @@ internal fun MainActivity.addNewTab(
                 // a real page starts loading in a tab that still shows the home page: show the page
                 if (idx != -1 && webTabs[idx].isHome && !url.isNullOrEmpty() && url != "about:blank") leaveHome(webTabs[idx])
                 view?.evaluateJavascript(BLOB_HOOK_JS, null)
+                view?.let { resetMediaFrames(it) }
                 view?.evaluateJavascript(MEDIA_HOOK_JS, null)
                 view?.evaluateJavascript(GRAB_HOOK_JS, null) // Media Grabber: fetch / XHR / <video> hooks (also added at document start)
                 updateNavButtons()
@@ -810,6 +811,7 @@ internal fun MainActivity.addNewTab(
 
         webView.addJavascriptInterface(BlobBridge(), "AndroidBlobDl")
         webView.addJavascriptInterface(MediaBridge(this, webView), "AndroidMedia")
+        installMediaHook(webView)
         webView.addJavascriptInterface(LinkMenuBridge(this, webView), "AndroidLinkMenu") // link / image long-press popup (LinkMenu.kt)
         installGrabHooks(webView) // Media Grabber: W11Grab bridge + document-start hook (BrowserMediaGrabber.kt)
         webView.setDownloadListener { dlUrl, ua, cd, mime, len ->
@@ -855,11 +857,10 @@ internal fun MainActivity.switchTab(index: Int) {
         } else if (BatchAuto.holds(tab.webView)) {
             keepBatchPageBehind(tab.webView)
         } else {
-            tab.webView.visibility = View.GONE
             if (isMediaPlaying(tab.webView)) {
-                // keep playing in the background: no onPause, and the page must not think it is hidden
-                try { tab.webView.evaluateJavascript(KEEP_ALIVE_JS, null) } catch (e: Exception) { }
+                keepPlayingTabAlive(tab.webView) // keeps playing
             } else {
+                tab.webView.visibility = View.GONE
                 try { tab.webView.onPause() } catch (e: Exception) { }
             }
         }

@@ -852,7 +852,7 @@ private fun MainActivity.createTabForWindow(
         // opened from a floating popup (or while another screen is showing): show the browser first
         if (popupWindows.any { it.webView == opener && it.floatInOverlay }) bringAppToFront()
         if (activeSection != "browser") switchToSection("browser")
-        val wv = WebView(this)
+        val wv = BgWebView(this)
         val before = webTabs.size
         addNewTab(
             "about:blank", switch = true, existing = wv,
@@ -947,6 +947,7 @@ internal fun MainActivity.configurePopupWebView(p: BrowserPopup, opener: WebView
     CookieManager.getInstance().setAcceptThirdPartyCookies(wv, true)
     wv.addJavascriptInterface(BlobBridge(), "AndroidBlobDl")
     wv.addJavascriptInterface(MediaBridge(this, wv), "AndroidMedia")
+    installMediaHook(wv)
 
     wv.setDownloadListener { dlUrl, ua, cd, mime, len ->
         handleDownload(dlUrl, ua, cd, mime, len, wv)
