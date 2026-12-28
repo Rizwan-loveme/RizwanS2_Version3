@@ -91,6 +91,8 @@ internal fun MainActivity.openFile(file: File) {
     when {
         file.isDirectory -> loadFiles(file)
         isVideoFile(file.name) -> playVideo(file)
+        // no built-in audio screen: the in-app browser plays it
+        file.extension.lowercase() in listOf("mp3", "m4a", "aac", "wav", "ogg", "opus", "flac") -> openFileInBrowser(file)
         file.name.endsWith(".txt", true) -> openTextFile(file)
         file.name.endsWith(".pdf", true) -> showOpenChooser(file)
         file.name.endsWith(".zip", true) -> showZipOptions(file)

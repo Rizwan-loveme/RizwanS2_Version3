@@ -484,16 +484,37 @@ internal fun MainActivity.hideDownloads() {
 }
 
 
+/** The real file of a download. savedPath is often relative ("Download/name.mp4") or a folder label. */
+internal fun MainActivity.localFileOf(t: DlTask): File? {
+    val p = t.savedPath
+    val root = Environment.getExternalStorageDirectory()
+    val candidates = mutableListOf<File>()
+    when {
+        p.startsWith("/") -> candidates.add(File(p))
+        p.startsWith("Internal storage/") -> candidates.add(File(root, p.removePrefix("Internal storage/")))
+        p.startsWith("Downloads/") -> candidates.add(File(root, "Download/" + p.removePrefix("Downloads/")))
+        p.startsWith("SD card (") -> candidates.add(File("/storage/" + p.substringAfter("(").substringBefore(")") + p.substringAfter(")")))
+        p.isNotEmpty() -> candidates.add(File(root, p))
+    }
+    candidates.firstOrNull { it.isFile }?.let { return it }
+    return try { // last resort: ask MediaStore
+        contentResolver.query(Uri.parse(t.savedUri), arrayOf("_data"), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(0)?.let { File(it) }?.takeIf { it.isFile } else null
+        }
+    } catch (e: Exception) { null }
+}
+
+
 internal fun MainActivity.openDownloadedWith(t: DlTask) {
-    val f = File(t.savedPath)
-    if (t.savedPath.startsWith("/") && f.isFile) showOpenChooser(f) else openDownloaded(t)
+    val f = localFileOf(t)
+    if (f != null) showOpenChooser(f) else openDownloaded(t)
 }
 
 
 /** Opens the folder that really holds this file; the Download folder only when that is unknown. */
 internal fun MainActivity.showDownloadsFolder(t: DlTask) {
     try {
-        val dir = File(t.savedPath).takeIf { t.savedPath.startsWith("/") }?.parentFile?.takeIf { it.isDirectory }
+        val dir = localFileOf(t)?.parentFile
             ?: Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
         hideDownloads()
         switchToSection("files")
@@ -522,7 +543,7 @@ internal fun MainActivity.openDownloaded(t: DlTask) {
         }
         // Built-in apps first, the same routes as the File Manager: image -> Gallery, video -> video player, .html -> web app in the browser,
         // pdf / txt / zip / J2ME / PSP files -> their built-in screens (openFile). Only what has no built-in app goes on to the "Open with" sheet.
-        val local = t.savedPath.takeIf { it.startsWith("/") }?.let { File(it) }?.takeIf { it.isFile }
+        val local = localFileOf(t)
         if (local != null) {
             openFile(local)
             return
@@ -819,6 +840,7 @@ internal fun MainActivity.addNewTab(
 
         webView.addJavascriptInterface(BlobBridge(), "AndroidBlobDl")
         webView.addJavascriptInterface(MediaBridge(this, webView), "AndroidMedia")
+        startReelFit()
         installMediaHook(webView)
         webView.addJavascriptInterface(LinkMenuBridge(this, webView), "AndroidLinkMenu") // link / image long-press popup (LinkMenu.kt)
         installGrabHooks(webView) // Media Grabber: W11Grab bridge + document-start hook (BrowserMediaGrabber.kt)
