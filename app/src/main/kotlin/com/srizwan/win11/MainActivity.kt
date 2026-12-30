@@ -139,6 +139,7 @@ class MainActivity : AppCompatActivity() {
     internal lateinit var prefs: SharedPreferences
     internal val KEY_CURRENT_PATH = "current_path"
     internal val KEY_TAB_URLS = "tab_urls"
+    internal val KEY_TAB_LIST = "tab_list"
     internal val KEY_CURRENT_TAB = "current_tab"
     internal val KEY_IS_FILE_MANAGER = "is_file_manager"
     internal val KEY_DESKTOP_MODE = "desktop_mode"
@@ -204,6 +205,11 @@ class MainActivity : AppCompatActivity() {
     internal var pendingWebPermission: android.webkit.PermissionRequest? = null
     internal val webPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { finishWebPermission() }
+
+    /** A website asked for the location: its request waits here for the Android permission answer (BrowserFixes.kt). */
+    internal var pendingGeo: Pair<String, android.webkit.GeolocationPermissions.Callback>? = null
+    internal val geoPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { finishGeoPermission() }
 
     internal val storagePermissionLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -902,7 +908,10 @@ class MainActivity : AppCompatActivity() {
         loadFiles(currentPath)
 
         try {
-            val tabUrls = prefs.getStringSet(KEY_TAB_URLS, null)
+            val saved = prefs.getString(KEY_TAB_LIST, null)
+            val tabUrls: Collection<String>? =
+                if (saved != null) org.json.JSONArray(saved).let { a -> List(a.length()) { a.optString(it) } }
+                else prefs.getStringSet(KEY_TAB_URLS, null) // saved by the previous version
             if (!tabUrls.isNullOrEmpty()) {
                 tabUrls.forEach { url -> if (url.isNotEmpty()) addNewTab(if (url == "about:blank") HOME_URL else url, switch = false) }
             }
@@ -1315,15 +1324,19 @@ class MainActivity : AppCompatActivity() {
     internal fun saveState() {
         if (!isUIInitialized) return
         try {
-            val urls = webTabs.mapNotNull {
-                try {
+            // a JSON array keeps the order and two tabs with the same address (a Set did not)
+            val urls = org.json.JSONArray()
+            webTabs.forEach {
+                val live = try { it.webView.url } catch (e: Exception) { null }
+                urls.put(
                     if (it.isHome) HOME_URL
-                    else it.webView.url?.takeIf { u -> u.isNotEmpty() } ?: "about:blank"
-                } catch (e: Exception) { null }
-            }.toSet()
+                    else live?.takeIf { u -> u.isNotEmpty() } ?: it.url.ifEmpty { "about:blank" }
+                )
+            }
             prefs.edit().apply {
                 putString(KEY_CURRENT_PATH, currentPath.absolutePath)
-                putStringSet(KEY_TAB_URLS, urls)
+                putString(KEY_TAB_LIST, urls.toString())
+                remove(KEY_TAB_URLS) // old unordered format
                 putInt(KEY_CURRENT_TAB, currentTabIndex)
                 putBoolean(KEY_IS_FILE_MANAGER, activeSection == "files")
                 putBoolean(KEY_DESKTOP_MODE, globalDesktopMode)

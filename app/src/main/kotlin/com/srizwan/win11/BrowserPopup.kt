@@ -934,7 +934,7 @@ internal fun MainActivity.configurePopupWebView(p: BrowserPopup, opener: WebView
         useWideViewPort = true
         loadWithOverviewMode = true
         cacheMode = WebSettings.LOAD_DEFAULT
-        mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+        mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
         mediaPlaybackRequiresUserGesture = false
         javaScriptCanOpenWindowsAutomatically = true
         setSupportMultipleWindows(true)
@@ -968,6 +968,10 @@ internal fun MainActivity.configurePopupWebView(p: BrowserPopup, opener: WebView
         // web apps (an HTML file / folder used as an app) keep working after "pop out" (BrowserWebApps.kt)
         override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
             request?.let { r -> act.interceptWebApp(r)?.let { return it } }
+            request?.let { r -> // Media Grabber, same as in a tab
+                val u = r.url.toString()
+                if (r.isForMainFrame) clearSniffedMedia(view, u) else sniffMediaRequest(view, u)
+            }
             return super.shouldInterceptRequest(view, request)
         }
         override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
@@ -975,19 +979,56 @@ internal fun MainActivity.configurePopupWebView(p: BrowserPopup, opener: WebView
             p.onUrl(url)
             view?.evaluateJavascript(BLOB_HOOK_JS, null)
             view?.evaluateJavascript(MEDIA_HOOK_JS, null)
+            view?.evaluateJavascript(GRAB_HOOK_JS, null)
         }
         override fun onPageFinished(view: WebView?, url: String?) {
             p.onUrl(url)
             p.onProgress(100)
             view?.evaluateJavascript(BLOB_HOOK_JS, null)
+            view?.evaluateJavascript(GRAB_HOOK_JS, null)
             if (p.mode == PopupMode.FLOAT) view?.evaluateJavascript(KEEP_ALIVE_JS, null)
             try { CookieManager.getInstance().flush() } catch (e: Exception) { }
         }
+        override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean =
+            act.recoverDeadWebView(view)
+        override fun onReceivedHttpAuthRequest(
+            view: WebView, handler: android.webkit.HttpAuthHandler, host: String, realm: String
+        ) {
+            if (p.floatInOverlay) act.bringAppToFront()
+            act.askHttpAuth(handler, host, realm)
+        }
+        override fun onReceivedSslError(
+            view: WebView, handler: android.webkit.SslErrorHandler, error: android.net.http.SslError
+        ) = act.refuseBadCertificate(handler, error)
     }
 
     wv.webChromeClient = object : WebChromeClient() {
         override fun onProgressChanged(view: WebView?, newProgress: Int) = p.onProgress(newProgress)
         override fun onReceivedTitle(view: WebView?, title: String?) = p.onTitle(title)
+        override fun onShowCustomView(view: View?, callback: WebChromeClient.CustomViewCallback?) {
+            // a floating window cannot host full screen: restore the pop-up first
+            if (p.mode == PopupMode.FLOAT) {
+                callback?.onCustomViewHidden()
+                Toast.makeText(act, "Restore the pop-up to watch full screen", Toast.LENGTH_SHORT).show()
+            } else act.showVideoFullscreen(view, callback)
+        }
+        override fun onHideCustomView() = act.hideVideoFullscreen()
+        override fun onPermissionRequest(request: android.webkit.PermissionRequest?) {
+            if (request == null) return
+            act.runOnUiThread {
+                if (p.floatInOverlay) act.bringAppToFront()
+                act.handleWebPermission(request)
+            }
+        }
+        override fun onPermissionRequestCanceled(request: android.webkit.PermissionRequest?) {
+            if (request != null && request == act.pendingWebPermission) act.pendingWebPermission = null
+        }
+        override fun onGeolocationPermissionsShowPrompt(
+            origin: String, callback: android.webkit.GeolocationPermissions.Callback
+        ) {
+            if (p.floatInOverlay) act.bringAppToFront()
+            act.askWebLocation(origin, callback)
+        }
         override fun onCloseWindow(window: WebView?) {
             // window.close() of the page is ignored: a popup stays until the user closes it (close button).
             // (window.close() of a script-opened window, e.g. the Google sign-in window, is handled by the tab that was opened for it.)

@@ -126,6 +126,15 @@ internal const val MEDIA_HOOK_JS = """
 internal class BgWebView(context: Context) : WebView(context) {
     private var realWindowVisibility = View.VISIBLE
 
+    /** uptime of the last finished tap on the page (used by the redirect guard) */
+    var lastTouchAt = 0L
+        private set
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (ev.actionMasked == android.view.MotionEvent.ACTION_UP) lastTouchAt = android.os.SystemClock.uptimeMillis()
+        return super.dispatchTouchEvent(ev)
+    }
+
     override fun onWindowVisibilityChanged(visibility: Int) {
         realWindowVisibility = visibility
         super.onWindowVisibilityChanged(if (staysAwake(this)) View.VISIBLE else visibility)

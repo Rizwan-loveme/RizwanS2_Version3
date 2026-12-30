@@ -47,6 +47,7 @@ import android.graphics.pdf.PdfRenderer
 import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.webkit.*
+import android.net.http.SslError
 import android.widget.*
 import android.widget.VideoView
 import androidx.activity.result.contract.ActivityResultContracts
@@ -594,7 +595,7 @@ internal fun MainActivity.copyText(text: String) {
 
 internal fun MainActivity.updateDesktopModeForTab(tab: WebTab) {
     val ua = if (tab.isDesktopMode)
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+        desktopUserAgent()
     else webViewFriendlyUa(WebSettings.getDefaultUserAgent(this)) // no "; wv" marker: Google sign-in refuses plain WebViews
     try { tab.webView.settings.userAgentString = ua } catch (e: Exception) { }
 }
@@ -625,7 +626,7 @@ internal fun MainActivity.addNewTab(
             useWideViewPort = true
             loadWithOverviewMode = true
             cacheMode = WebSettings.LOAD_DEFAULT
-            mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+            mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
             mediaPlaybackRequiresUserGesture = false
             allowFileAccess = true
             allowContentAccess = true
@@ -658,12 +659,9 @@ internal fun MainActivity.addNewTab(
                 if (guardPlayStore(view, request)) return true
                 // the page sends the tab to another site by itself (google.com -> luggy.com): ask Allow / Block (BrowserRedirect.kt)
                 if (guardRedirect(view, request)) return true
-                if (scheme == "http" || scheme == "https" || scheme == "about") {
-                    // a tab opened by window.open() loads normally (keeps referrer / POST data for login flows)
-                    if (tab.openedByScript) return false
-                    view.loadUrl(reqUrl); return true
-                }
-                if (scheme == "data") return false
+                // the WebView loads web pages itself: a loadUrl() here would drop the Referer and the user gesture
+                // (GitHub "Continue" and other login buttons stayed on the same page)
+                if (scheme == "http" || scheme == "https" || scheme == "about" || scheme == "data" || scheme == "blob") return false
                 return handleCustomScheme(view, reqUrl)
             }
             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
@@ -709,6 +707,12 @@ internal fun MainActivity.addNewTab(
                 if (idx != currentTabIndex && view != null && staysAwake(view)) view.evaluateJavascript(KEEP_ALIVE_JS, null)
                 updateNavButtons()
             }
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean =
+                recoverDeadWebView(view)
+            override fun onReceivedHttpAuthRequest(view: WebView, handler: HttpAuthHandler, host: String, realm: String) =
+                askHttpAuth(handler, host, realm)
+            override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) =
+                refuseBadCertificate(handler, error)
             override fun onReceivedError(
                 view: WebView?,
                 request: WebResourceRequest?,
@@ -793,36 +797,11 @@ internal fun MainActivity.addNewTab(
                 }
                 return true
             }
-            override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
-                if (customView != null) { callback?.onCustomViewHidden(); return }
-                customView = view; customViewCallback = callback
-                originalOrientation = requestedOrientation
-                val decorView = window.decorView as FrameLayout
-                decorView.addView(
-                    customView,
-                    FrameLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT
-                    )
-                )
-                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-                @Suppress("DEPRECATION")
-                window.decorView.systemUiVisibility =
-                    (View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
-                tabLayout.visibility = View.GONE
-            }
-            override fun onHideCustomView() {
-                if (customView == null) return
-                (window.decorView as FrameLayout).removeView(customView)
-                customView = null
-                requestedOrientation = originalOrientation
-                @Suppress("DEPRECATION")
-                window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
-                tabLayout.visibility = View.VISIBLE
-                if (rootLayoutInit) ViewCompat.requestApplyInsets(rootLayout)
-                customViewCallback?.onCustomViewHidden()
-                customViewCallback = null
-            }
+            override fun onShowCustomView(view: View?, callback: CustomViewCallback?) =
+                showVideoFullscreen(view, callback)
+            override fun onHideCustomView() = hideVideoFullscreen()
+            override fun onGeolocationPermissionsShowPrompt(origin: String, callback: GeolocationPermissions.Callback) =
+                askWebLocation(origin, callback)
             // Camera step 7: a website's live camera / microphone (getUserMedia: QR scan, video call, photo booth)
             override fun onPermissionRequest(request: PermissionRequest?) {
                 if (request == null) return

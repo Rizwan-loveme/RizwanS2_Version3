@@ -76,6 +76,9 @@ internal fun MainActivity.guardRedirect(view: WebView, request: WebResourceReque
     // the server redirect chain of a link that was tapped a moment ago
     if (isRedirect && now - (lastUserNav[view] ?: 0L) < USER_REDIRECT_WINDOW_MS) return false
 
+    // a form submit (POST) never comes through here, only its server redirect does: the screen tap tells it was the user
+    if (isRedirect && now - ((view as? BgWebView)?.lastTouchAt ?: 0L) < USER_REDIRECT_WINDOW_MS) return false
+
     val fromUrl = view.url
     if (fromUrl.isNullOrEmpty() || fromUrl == "about:blank") return false // first load of an empty tab
     val fromHost = runCatching { Uri.parse(fromUrl).host }.getOrNull()

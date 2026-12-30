@@ -350,7 +350,17 @@ internal fun MainActivity.showLinkPreview(url: String) {
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
         setBackgroundColor(Color.WHITE)
-        webViewClient = WebViewClient()      // links inside the preview stay inside the preview
+        // links inside the preview stay inside the preview
+        webViewClient = object : WebViewClient() {
+            override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                try { d.dismiss() } catch (e: Exception) { }
+                view.post {
+                    (view.parent as? ViewGroup)?.removeView(view)
+                    view.destroy()
+                }
+                return true
+            }
+        }
     }
     val card = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
