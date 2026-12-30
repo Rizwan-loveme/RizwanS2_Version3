@@ -37,6 +37,14 @@ patch("core/AppRuntimeRegistry.kt", "task.taskInfo.baseIntent", "task.taskInfo?.
 patch("core/VirtualClassLoader.kt", "val ai = pkgInfo.applicationInfo\n", "val ai = pkgInfo.applicationInfo!!\n")
 patch("virtual/GuestInfoCache.kt", "val appInfo = pkgInfo.applicationInfo\n", "val appInfo = pkgInfo.applicationInfo ?: return false\n")
 
+# 3c. stub activities and hooks must use the launcher's applicationId, not upstream's package
+A = "core/ActivityStubManager.kt"
+patch(A, "private val stubComponentNames = Array(TOTAL_STUBS) { i ->", "private val stubComponentNames by lazy { Array(TOTAL_STUBS) { i ->")
+patch(A, 'ComponentName(STUB_PACKAGE, "$STUB_PACKAGE.core.StubActivity_$i")\n    }',
+      'ComponentName(com.fesu.renjana.RenjanaInit.hostPackage, "$STUB_PACKAGE.core.StubActivity_$i")\n    } }')
+patch("hooks/PineHookManager.kt", 'private const val CONTAINER_PACKAGE = "com.fesu.renjana"',
+      "private val CONTAINER_PACKAGE: String get() = com.fesu.renjana.RenjanaInit.hostPackage")
+
 # 4. prefix every resource with rj_ (style names are already unique: Theme.Renjana*)
 files, values = {}, set()
 for d in os.listdir(res):
