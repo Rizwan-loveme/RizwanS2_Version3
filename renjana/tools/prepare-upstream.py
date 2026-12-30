@@ -45,6 +45,48 @@ patch(A, 'ComponentName(STUB_PACKAGE, "$STUB_PACKAGE.core.StubActivity_$i")\n   
 patch("hooks/PineHookManager.kt", 'private const val CONTAINER_PACKAGE = "com.fesu.renjana"',
       "private val CONTAINER_PACKAGE: String get() = com.fesu.renjana.RenjanaInit.hostPackage")
 
+# 3d. StubActivity: forward onPostCreate / onPostResume to the guest (FragmentActivity resumes its fragments there)
+A = "core/StubActivity.kt"
+patch(A, "    override fun onRestart() {",
+      "    override fun onPostCreate(savedInstanceState: Bundle?) {\n"
+      "        super.onPostCreate(savedInstanceState)\n"
+      "        forwardToGuest(\"onPostCreate\", arrayOf<Class<*>>(Bundle::class.java), savedInstanceState)\n"
+      "    }\n\n"
+      "    override fun onPostResume() {\n"
+      "        super.onPostResume()\n"
+      "        forwardToGuest(\"onPostResume\", emptyArray())\n"
+      "    }\n\n"
+      "    private fun forwardToGuest(name: String, types: Array<Class<*>>, vararg args: Any?) {\n"
+      "        val guest = guestActivity ?: return\n"
+      "        try {\n"
+      "            safeMethod(guest.javaClass, name, *types)?.invoke(guest, *args)\n"
+      "        } catch (e: Exception) {\n"
+      "            reportLaunchFailure(name, e)\n"
+      "        }\n"
+      "    }\n\n"
+      "    /** Shows why the guest failed and puts the full stack trace on the clipboard. */\n"
+      "    private fun reportLaunchFailure(step: String, error: Throwable) {\n"
+      "        var root = error\n"
+      "        while (true) root = root.cause ?: break\n"
+      "        RenjanaLog.e(TAG, \"Guest $guestClassName failed at $step\", error)\n"
+      "        try {\n"
+      "            val report = step + \" | \" + guestClassName + \" | Android \" + android.os.Build.VERSION.SDK_INT + \"\\n\" +\n"
+      "                android.util.Log.getStackTraceString(error)\n"
+      "            val clipboard = applicationContext.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager\n"
+      "            clipboard.setPrimaryClip(android.content.ClipData.newPlainText(\"Renjana error\", report))\n"
+      "        } catch (_: Throwable) {}\n"
+      "        try {\n"
+      "            android.widget.Toast.makeText(applicationContext, step + \": \" + root.javaClass.simpleName + \": \" + root.message,\n"
+      "                android.widget.Toast.LENGTH_LONG).show()\n"
+      "        } catch (_: Throwable) {}\n"
+      "    }\n\n"
+      "    override fun onRestart() {")
+# 3e. launch failures were silent (black screen, then back): report them
+patch(A, "        } catch (e: Exception) {\n            RenjanaLog.e(TAG, \"Failed to launch guest $guestClassName: ${e.message}\", e)\n",
+      "        } catch (e: Throwable) {\n            reportLaunchFailure(\"onCreate\", e)\n")
+patch(A, "RenjanaLog.w(TAG, \"Guest context injection partial failure: ${e.message}\")",
+      "reportLaunchFailure(\"attach\", e)")
+
 # 4. prefix every resource with rj_ (style names are already unique: Theme.Renjana*)
 files, values = {}, set()
 for d in os.listdir(res):
