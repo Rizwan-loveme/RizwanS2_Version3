@@ -14,9 +14,11 @@ android {
         minSdk = 26 // upstream: 29, gated at run time (isRenjanaSupported)
         buildConfigField("String", "VERSION_NAME", "\"0.2.0\"")
     }
-    sourceSets["main"].apply {
-        java.srcDirs("src/main/java", "upstream/app/src/main/java")
-        res.srcDirs("upstream/app/src/main/res")
+    sourceSets {
+        getByName("main") {
+            java.srcDirs("upstream/app/src/main/java")
+            res.srcDirs("upstream/app/src/main/res")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
