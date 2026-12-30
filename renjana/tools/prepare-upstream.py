@@ -28,6 +28,15 @@ patch("core/ActivityStubManager.kt", '":p$i"', '":rjp$i"')
 patch("core/CrashHandler.kt", r'Regex(":p\\d+$")', r'Regex(":rjp\\d+$")')
 patch("utils/ShareUtils.kt", '.fileprovider"', '.renjana.fileprovider"')
 
+# 3b. compileSdk 37: PackageInfo.applicationInfo and RecentTaskInfo are nullable, upstream assumes they are not
+patch("core/AppManager.kt", "(it.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM) == 0",
+      "it.applicationInfo?.let { ai -> (ai.flags and ApplicationInfo.FLAG_SYSTEM) == 0 } == true")
+patch("core/AppManager.kt", "pkg.applicationInfo.loadLabel(pm)", "pkg.applicationInfo!!.loadLabel(pm)")
+patch("core/AppManager.kt", "apkPath = pkg.applicationInfo.sourceDir", "apkPath = pkg.applicationInfo!!.sourceDir")
+patch("core/AppRuntimeRegistry.kt", "task.taskInfo.baseIntent", "task.taskInfo?.baseIntent")
+patch("core/VirtualClassLoader.kt", "val ai = pkgInfo.applicationInfo\n", "val ai = pkgInfo.applicationInfo!!\n")
+patch("virtual/GuestInfoCache.kt", "val appInfo = pkgInfo.applicationInfo\n", "val appInfo = pkgInfo.applicationInfo ?: return false\n")
+
 # 4. prefix every resource with rj_ (style names are already unique: Theme.Renjana*)
 files, values = {}, set()
 for d in os.listdir(res):
