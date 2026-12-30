@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""Patches renjana/upstream/ so it builds as the :renjana library inside the launcher (see ../NOTICE-Renjana.md)."""
+import os, re, sys
+main = os.path.join(sys.argv[1], "app", "src", "main")
+code, res = os.path.join(main, "java"), os.path.join(main, "res")
+PKG = os.path.join(code, "com", "fesu", "renjana")
+
+def read(p): return open(p, encoding="utf-8").read()
+def write(p, t): open(p, "w", encoding="utf-8").write(t)
+def patch(rel, old, new):
+    p = os.path.join(PKG, rel); t = read(p)
+    if old not in t: sys.exit("Renjana patch failed: %s: %r" % (rel, old))
+    write(p, t.replace(old, new))
+
+# 1. Application -> ContextWrapper around the launcher's App
+A = "RenjanaApplication.kt"
+patch(A, "class RenjanaApplication : Application() {", "class RenjanaApplication : android.content.ContextWrapper(null) {\n    fun attach(app: Application) = attachBaseContext(app)\n")
+patch(A, "override fun onCreate() {\n        super.onCreate()", "fun onCreate() {")
+
+# 2. the container's package is the launcher's package (which CI may rename)
+for f in ("ResourcesHook", "IntentHook", "ActivityStarterHook", "CoreHooks"):
+    patch("hooks/%s.kt" % f, 'private const val CONTAINER_PACKAGE = "com.fesu.renjana"',
+          "private val CONTAINER_PACKAGE: String get() = com.fesu.renjana.RenjanaInit.hostPackage")
+
+# 3. own process names (BlackBox already owns :p0...) and own FileProvider authority
+patch("core/AppRuntimeRegistry.kt", '":p${', '":rjp${')
+patch("core/ActivityStubManager.kt", '":p$i"', '":rjp$i"')
+patch("core/CrashHandler.kt", r'Regex(":p\\d+$")', r'Regex(":rjp\\d+$")')
+patch("utils/ShareUtils.kt", '.fileprovider"', '.renjana.fileprovider"')
+
+# 4. prefix every resource with rj_ (style names are already unique: Theme.Renjana*)
+files, values = {}, set()
+for d in os.listdir(res):
+    for n in os.listdir(os.path.join(res, d)):
+        p = os.path.join(res, d, n)
+        if d.startswith("values"):
+            for kind, name in re.findall(r'<(string-array|string|color|array|integer-array|dimen|bool|integer)\s+name="([^"]+)"', read(p)):
+                values.add((kind.split("-")[-1] if "array" in kind else kind, name))
+        else:
+            files[(d.split("-")[0], n.split(".")[0])] = True
+names = set(files) | values
+
+def refs(t):
+    for kind, name in sorted(names, key=lambda x: -len(x[1])):
+        t = re.sub(r'(@%s/|(?<![\w.])R\.%s\.)%s(?![\w.])' % (kind, kind, re.escape(name)), r'\g<1>rj_' + name, t)
+    return t
+
+for root, _, fs in os.walk(main):
+    for n in fs:
+        if n.endswith((".kt", ".java", ".xml")):
+            p = os.path.join(root, n); t = refs(read(p))
+            if os.path.basename(root).startswith("values"):
+                t = re.sub(r'(<(?:string-array|string|color|array|integer-array|dimen|bool|integer)\s+name=")', r'\1rj_', t)
+            write(p, t)
+for d in os.listdir(res):
+    if not d.startswith("values"):
+        for n in os.listdir(os.path.join(res, d)):
+            os.rename(os.path.join(res, d, n), os.path.join(res, d, "rj_" + n))
+print("Renjana: patched")

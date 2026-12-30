@@ -115,6 +115,9 @@ class AppRepository(private val ctx: Context) {
         private const val BUILTIN_CLS_QUICKBALL = "builtin.quickball"
         private const val BUILTIN_CLS_ORIENTATION = "builtin.orientation"
         private const val BUILTIN_CLS_PODROID = "builtin.podroid"
+        private const val BUILTIN_CLS_RENJANA = "builtin.renjana"
+        /** Two stacked windows: the built-in Renjana app (:renjana module). */
+        private const val RENJANA_PATH = "M4,4h12v12H4zM18,8h2v12H8v-2h10z"
         private const val BUILTIN_CLS_WHATSAPP = "builtin.whatsapp"
         /** A chat bubble with a hollow handset (even-odd fill): the built-in WhatsApp Web app (:whatsapp module). */
         private const val WHATSAPP_PATH =
@@ -385,6 +388,15 @@ class AppRepository(private val ctx: Context) {
                 PODROID_NAME, ctx.packageName, BUILTIN_CLS_PODROID,
                 BuiltInIconDrawable(PODROID_PATH, Color.parseColor("#4DD0A1"), evenOdd = true),
                 section = "podroid"
+            )
+        ) else emptyList()
+    ) + (
+        // Built-in Renjana (:renjana module)
+        if (isRenjanaSupported()) listOf(
+            AppEntry(
+                RENJANA_NAME, ctx.packageName, BUILTIN_CLS_RENJANA,
+                BuiltInIconDrawable(RENJANA_PATH, Color.parseColor("#B388FF")),
+                section = "renjana"
             )
         ) else emptyList()
     ) + (

@@ -804,6 +804,8 @@ class MainActivity : AppCompatActivity() {
                     catch (e: Throwable) { AppLog.e(LOGT, "cannot open WidgetActivity", e) }
                 } else if (section == "whatsapp") {
                     openWhatsApp()
+                } else if (section == "renjana") {
+                    openRenjana()
                 } else if (section == "podroid") {
                     openPodroid()
                                 } else {
@@ -979,7 +981,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * rizwans2://open | files (optional ?path=folder) | browser | dialer | sms | youtube | video | gallery | camera (optional ?mode=video) | j2me | ppsspp | amaze (optional ?path=folder) | terminal | theme (shows the current one) | theme/choose (the two theme cards) | theme/terminal | theme/win11 | seal (alias downloader; optional ?url=<http(s) link> opens its download sheet for that link) | mame | storagestudio (alias studio) | openmanager (alias om) | vaultx (alias vx) | fulguris (optional ?url=<http(s) link>) | quickball | whatsapp (alias wa; optional ?phone=<number>&text=<message> opens that chat) | podroid | chooser | battery | defaultbrowser | start | quick  (anything else just opens the launcher).
+     * rizwans2://open | files (optional ?path=folder) | browser | dialer | sms | youtube | video | gallery | camera (optional ?mode=video) | j2me | ppsspp | amaze (optional ?path=folder) | terminal | theme (shows the current one) | theme/choose (the two theme cards) | theme/terminal | theme/win11 | seal (alias downloader; optional ?url=<http(s) link> opens its download sheet for that link) | mame | storagestudio (alias studio) | openmanager (alias om) | vaultx (alias vx) | fulguris (optional ?url=<http(s) link>) | quickball | whatsapp (alias wa; optional ?phone=<number>&text=<message> opens that chat) | podroid | renjana | chooser | battery | defaultbrowser | start | quick  (anything else just opens the launcher).
      * Numbers: rizwans2://1, rizwans2://#1 and rizwans2://app/1 open app number 1 of the Start menu's "All apps" list (as shown on screen).
      */
     internal fun handleDeepLink(uri: Uri) {
@@ -1048,6 +1050,8 @@ class MainActivity : AppCompatActivity() {
                 "whatsapp", "wa" -> openWhatsApp(uri.getQueryParameter("phone"), uri.getQueryParameter("text"))
                 // Podroid (:podroid, PodroidLauncher.kt): rizwans2://podroid
                 "podroid" -> openPodroid()
+                // Renjana (RenjanaLauncher.kt): rizwans2://renjana
+                "renjana" -> openRenjana()
                 // Chooser step 11: the settings of the own Open with / Share sheets (grid or list, saved apps, recent apps)
                 "chooser" -> com.srizwan.chooser.settings.ChooserSettings.open(this)
                 // rizwans2://battery asks to skip battery optimization, rizwans2://defaultbrowser asks to become the default browser (ExternalOpen.kt)

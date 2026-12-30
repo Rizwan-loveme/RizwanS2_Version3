@@ -13,6 +13,8 @@ dependencyResolutionManagement {
         mavenCentral()
         // FreeReflection (used by the BlackBox engine in :Bcore)
         maven { url = uri("https://www.jitpack.io") }
+        // :renjana (Xposed API, compile only)
+        maven { url = uri("https://api.xposed.info/"); content { includeGroup("de.robv.android.xposed") } }
         // :amaze (Amaze File Manager): upstream also lists this repository (it mirrors the old jcenter artifacts: material-dialogs 0.9.6.0, systembartint 1.0.4).
         // Last on purpose: Gradle only asks it for what the repositories above do not have.
         maven { url = uri("https://repository.liferay.com/nexus/content/repositories/public/") }
@@ -159,6 +161,24 @@ run {
     }
 }
 
+// Renjana (josskixg/renjana, Apache-2.0): sources fetched at the commit pinned in renjana/UPSTREAM_VERSION. Offline: RENJANA_SKIP_FETCH=1.
+run {
+    val renjanaDir = File(settingsDir, "renjana")
+    val fetchScript = File(renjanaDir, "tools/fetch-upstream.sh")
+    if (fetchScript.isFile) {
+        try {
+            val proc = ProcessBuilder("bash", fetchScript.absolutePath).directory(renjanaDir).inheritIO().start()
+            if (proc.waitFor() != 0) {
+                throw GradleException("renjana/tools/fetch-upstream.sh failed (see the lines above). Needs bash, git, python3 and access to github.com.")
+            }
+        } catch (e: java.io.IOException) {
+            if (!File(renjanaDir, "upstream/.prepared").isFile) {
+                throw GradleException("Cannot run bash to fetch Renjana (renjana/tools/fetch-upstream.sh): ${e.message}")
+            }
+        }
+    }
+}
+
 rootProject.name = "Win11"
 include(":app")
 // BlackBox engine (parallel apps / "Open in black box"): see NOTICE-BlackBox.md
@@ -249,3 +269,5 @@ include(":whatsapp")
 include(":widget")
 // Orientation Control (:orientation), OHMAE Ryosuke, MIT, sources vendored. See NOTICE-Orientation.md.
 include(":orientation")
+// Renjana (:renjana): multi-instance container, see NOTICE-Renjana.md
+include(":renjana")

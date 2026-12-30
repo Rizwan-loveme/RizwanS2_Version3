@@ -329,6 +329,12 @@ jobs:
 
       # Podroid (ExTV/Podroid): source at the commit pinned in podroid/UPSTREAM_VERSION, plus the prebuilt VM files (QEMU, UML, kernel, initrd, rootfs) out of the official
       # release APK named in podroid/RELEASE_TAG (about 325 MB, curl with retries) and patched (podroid/tools/). Not cached on purpose: the download is quick, and 370 MB would use up the cache quota.
+      - name: Fetch Renjana source
+        run: |
+          set -e
+          bash renjana/tools/fetch-upstream.sh
+          echo "Renjana: $(cat renjana/UPSTREAM_VERSION)"
+
       - name: Fetch Podroid source
         timeout-minutes: 20
         run: |

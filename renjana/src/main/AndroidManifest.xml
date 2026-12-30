@@ -1,0 +1,182 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Permissions for container functionality -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" 
+        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" 
+        android:maxSdkVersion="29" />
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" 
+        tools:ignore="ScopedStorage" />
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" 
+        tools:ignore="QueryAllPackagesPermission" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <application>
+        
+        <!-- Main Activity -->
+        <activity android:process=":renjana"
+            android:name=".ui.MainActivity"
+            android:exported="false"
+            android:label="Renjana"
+            android:theme="@style/Theme.Renjana">
+        </activity>
+
+        <!-- Wrapper Activity for running guest apps -->
+        <activity
+            android:name=".core.WrapperActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|keyboard|screenLayout|smallestScreenSize|uiMode|layoutDirection|fontScale|locale"
+            android:launchMode="standard"
+            android:process=":rj_container"
+            android:taskAffinity=":rj_container" />
+
+        <!-- Stub Activities for isolated guest app instances in dedicated processes (:p0 - :p9) -->
+        <activity
+            android:name=".core.StubActivity_0"
+            android:exported="false"
+            android:process=":rjp0"
+            android:taskAffinity="com.fesu.renjana.rjguest"
+            android:theme="@style/Theme.Renjana.Stub"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard|navigation|smallestScreenSize|uiMode|fontScale|locale|layoutDirection|density" />
+        <activity
+            android:name=".core.StubActivity_1"
+            android:exported="false"
+            android:process=":rjp1"
+            android:taskAffinity="com.fesu.renjana.rjguest"
+            android:theme="@style/Theme.Renjana.Stub"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard|navigation|smallestScreenSize|uiMode|fontScale|locale|layoutDirection|density" />
+        <activity
+            android:name=".core.StubActivity_2"
+            android:exported="false"
+            android:process=":rjp2"
+            android:taskAffinity="com.fesu.renjana.rjguest"
+            android:theme="@style/Theme.Renjana.Stub"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard|navigation|smallestScreenSize|uiMode|fontScale|locale|layoutDirection|density" />
+        <activity
+            android:name=".core.StubActivity_3"
+            android:exported="false"
+            android:process=":rjp3"
+            android:taskAffinity="com.fesu.renjana.rjguest"
+            android:theme="@style/Theme.Renjana.Stub"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard|navigation|smallestScreenSize|uiMode|fontScale|locale|layoutDirection|density" />
+        <activity
+            android:name=".core.StubActivity_4"
+            android:exported="false"
+            android:process=":rjp4"
+            android:taskAffinity="com.fesu.renjana.rjguest"
+            android:theme="@style/Theme.Renjana.Stub"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard|navigation|smallestScreenSize|uiMode|fontScale|locale|layoutDirection|density" />
+        <activity
+            android:name=".core.StubActivity_5"
+            android:exported="false"
+            android:process=":rjp5"
+            android:taskAffinity="com.fesu.renjana.rjguest"
+            android:theme="@style/Theme.Renjana.Stub"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard|navigation|smallestScreenSize|uiMode|fontScale|locale|layoutDirection|density" />
+        <activity
+            android:name=".core.StubActivity_6"
+            android:exported="false"
+            android:process=":rjp6"
+            android:taskAffinity="com.fesu.renjana.rjguest"
+            android:theme="@style/Theme.Renjana.Stub"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard|navigation|smallestScreenSize|uiMode|fontScale|locale|layoutDirection|density" />
+        <activity
+            android:name=".core.StubActivity_7"
+            android:exported="false"
+            android:process=":rjp7"
+            android:taskAffinity="com.fesu.renjana.rjguest"
+            android:theme="@style/Theme.Renjana.Stub"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard|navigation|smallestScreenSize|uiMode|fontScale|locale|layoutDirection|density" />
+        <activity
+            android:name=".core.StubActivity_8"
+            android:exported="false"
+            android:process=":rjp8"
+            android:taskAffinity="com.fesu.renjana.rjguest"
+            android:theme="@style/Theme.Renjana.Stub"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard|navigation|smallestScreenSize|uiMode|fontScale|locale|layoutDirection|density" />
+        <activity
+            android:name=".core.StubActivity_9"
+            android:exported="false"
+            android:process=":rjp9"
+            android:taskAffinity="com.fesu.renjana.rjguest"
+            android:theme="@style/Theme.Renjana.Stub"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard|navigation|smallestScreenSize|uiMode|fontScale|locale|layoutDirection|density" />
+
+        <!-- Shortcut trampoline: launched by homescreen pinned shortcuts, immediately forwards to the instance -->
+        <activity android:process=":renjana"
+            android:name=".core.InstanceLaunchActivity"
+            android:exported="true"
+            android:noHistory="true"
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.Renjana.Transparent" />
+
+        <!-- Deep Link Dispatcher: intercepts http/https/custom-scheme links and routes to correct instance -->
+        <activity android:process=":renjana" android:name=".core.DeepLinkDispatcherActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+        </activity>
+
+        <!-- Container Service (legacy stub, kept for compatibility) -->
+        <service
+            android:name=".core.ContainerService"
+            android:exported="false"
+            android:process=":rj_container" />
+
+        <!-- Instance Lifecycle Service (foreground service for background execution) -->
+        <service android:process=":renjana"
+            android:name=".core.InstanceLifecycleService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Container instance lifecycle management" />
+        </service>
+
+        <!-- Quick-switch floating bubble overlay -->
+        <service android:process=":renjana"
+            android:name=".core.QuickSwitchBubbleService"
+            android:exported="false" />
+
+        <!-- FileProvider for sharing crash reports as .txt files -->
+        <provider android:process=":renjana"
+            android:name="com.fesu.renjana.RenjanaFileProvider"
+            android:authorities="${applicationId}.renjana.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/rj_file_paths" />
+        </provider>
+
+    </application>
+
+</manifest>

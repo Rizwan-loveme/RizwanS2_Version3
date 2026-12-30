@@ -29,3 +29,5 @@ fulguris/upstream/
 quickball/upstream/
 # Podroid sources + prebuilt VM files are fetched at build time (podroid/tools/fetch-upstream.sh)
 podroid/upstream/
+
+renjana/upstream/

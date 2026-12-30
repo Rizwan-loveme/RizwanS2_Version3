@@ -62,6 +62,7 @@ object TerminalShare : TuiHost.Share {
         add(BuiltIn("orientation", ORIENTATION_NAME, "builtin.orientation"))
         add(BuiltIn("quickball", QUICKBALL_NAME, "builtin.quickball"))
         add(BuiltIn("whatsapp", WHATSAPP_NAME, "builtin.whatsapp"))
+        if (isRenjanaSupported()) add(BuiltIn("renjana", RENJANA_NAME, "builtin.renjana"))
         if (isPodroidSupported()) add(BuiltIn("podroid", PODROID_NAME, "builtin.podroid"))
     }
 

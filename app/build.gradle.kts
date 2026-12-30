@@ -147,6 +147,8 @@ dependencies {
     implementation(project(":orientation"))
     // Podroid: built-in rootless Podman / Alpine Linux VM, package com.excp.podroid. Sources and VM files are fetched at build time (podroid/tools/fetch-upstream.sh).
     implementation(project(":podroid"))
+    // Renjana: built-in multi-instance container (renjana/tools/fetch-upstream.sh)
+    implementation(project(":renjana"))
     implementation("com.google.dagger:hilt-android:2.60.1")
     kapt("com.google.dagger:hilt-compiler:2.60.1")
     // :openmanager (smbj and friends): one BouncyCastle in the APK
