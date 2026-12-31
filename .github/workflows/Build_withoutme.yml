@@ -7,7 +7,8 @@ name: Android Release Build (Signed, choose modules)
 #   include_seal    (default ON)   Seal = "Downloader" (:seal + :seal-color)
 #   include_amaze / include_storagestudio / include_openmanager / include_vaultx / include_fulguris / include_quickball / include_podroid  (all default ON)
 #   Amaze File Manager (:amaze), Storage Studio (:storagestudio), OpenManager (:openmanager), Vault X (:vaultx), Fulguris browser (:fulguris), QuickBall (:quickball), Podroid (:podroid).
-# With all eleven ticked this file behaves exactly like UltimateBuild.yml. Nothing is committed: every change below happens only in this run's temporary checkout.
+#   include_renjana / include_ananbox  (default ON)  Renjana (:renjana), Ananbox (:ananbox). Ananbox off = :ananbox becomes an empty stub in this run (no ROM, no native build).
+# With all boxes ticked this file behaves exactly like UltimateBuild.yml. Nothing is committed: every change below happens only in this run's temporary checkout.
 #
 # What an UNTICKED box does (the modules always stay in the Gradle build, because :app's Kotlin code uses their classes directly; removing them would break compilation):
 #   MAME    : the 367 MB core + 64 MB files.zip are not downloaded (the "Fetch MAME core" step and the :mame:fetchMameCore task are skipped; APK about 170 MB smaller). A tiny empty
@@ -147,6 +148,11 @@ on:
         type: boolean
       include_renjana:
         description: 'Include Renjana (multi-instance container). Off = app hidden and disabled at run time (APK size unchanged)'
+        required: false
+        default: true
+        type: boolean
+      include_ananbox:
+        description: 'Include Ananbox (Android container). Off = skips the ROM download + native build (smaller APK), app hidden and disabled'
         required: false
         default: true
         type: boolean
@@ -413,7 +419,7 @@ jobs:
       # Switch off the built-in apps whose box is unticked (PPSSPP / J2ME / Seal / Amaze / Storage Studio / OpenManager / Vault X / Fulguris / QuickBall / Podroid): launcher functions return early (toast), file / url checks return false,
       # and the Start menu list is filtered. MAME is handled by the "Prepare build without MAME" step.
       - name: Turn off unticked built-in apps (Start menu + launchers)
-        if: ${{ !inputs.include_ppsspp || !inputs.include_j2me || !inputs.include_seal || !inputs.include_amaze || !inputs.include_storagestudio || !inputs.include_openmanager || !inputs.include_vaultx || !inputs.include_fulguris || !inputs.include_quickball || !inputs.include_podroid || !inputs.include_renjana }}
+        if: ${{ !inputs.include_ppsspp || !inputs.include_j2me || !inputs.include_seal || !inputs.include_amaze || !inputs.include_storagestudio || !inputs.include_openmanager || !inputs.include_vaultx || !inputs.include_fulguris || !inputs.include_quickball || !inputs.include_podroid || !inputs.include_renjana || !inputs.include_ananbox }}
         env:
           INC_PPSSPP: ${{ inputs.include_ppsspp }}
           INC_J2ME: ${{ inputs.include_j2me }}
@@ -426,6 +432,7 @@ jobs:
           INC_QUICKBALL: ${{ inputs.include_quickball }}
           INC_PODROID: ${{ inputs.include_podroid }}
           INC_RENJANA: ${{ inputs.include_renjana }}
+          INC_ANANBOX: ${{ inputs.include_ananbox }}
         run: |
           set -e
           python3 - <<'PY'
@@ -493,6 +500,10 @@ jobs:
               off.append('renjana')
               patch_expr('RenjanaLauncher.kt', 'internal fun isRenjanaSupported(): Boolean = Build.VERSION.SDK_INT >= 29 && Build.SUPPORTED_ABIS.any { it.startsWith("arm") }', 'internal fun isRenjanaSupported(): Boolean = false')
               patch('RenjanaLauncher.kt', 'internal fun MainActivity.openRenjana() {', 'Renjana', True)
+          if os.environ['INC_ANANBOX'] != 'true':
+              off.append('ananbox')
+              patch_expr('AnanboxLauncher.kt', 'internal fun isAnanboxSupported(): Boolean =', 'internal fun isAnanboxSupported(): Boolean = false &&')
+              patch('AnanboxLauncher.kt', 'internal fun MainActivity.openAnanbox() {', 'Ananbox', True)
           S = find('StartApps.kt')
           t = open(S, encoding='utf-8').read()
           sig = '    private fun builtInApps(): List<AppEntry> = listOf('
@@ -614,6 +625,65 @@ jobs:
           set -e
           bash podroid/tools/fetch-upstream.sh
           echo "Podroid: $(cat podroid/UPSTREAM_VERSION) ($(cat podroid/RELEASE_TAG))"; du -sh podroid/upstream
+          df -h / | tail -n 1
+
+      # Build without Ananbox (include_ananbox off): :app's App.kt only needs AnanboxInit, so :ananbox becomes a tiny stub in this run's checkout.
+      # The fetch script (also run by settings.gradle.kts) does nothing: no sources, no Boost, no ROM, no native build.
+      - name: Prepare build without Ananbox
+        if: ${{ !inputs.include_ananbox }}
+        run: |
+          set -e
+          python3 - <<'PY'
+          import shutil
+          def write(path, lines):
+              open(path, 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
+          shutil.rmtree('ananbox/src/main')
+          import os
+          os.makedirs('ananbox/src/main/java/com/github/ananbox')
+          write('ananbox/src/main/AndroidManifest.xml', ['<manifest xmlns:android="http://schemas.android.com/apk/res/android" />'])
+          write('ananbox/src/main/java/com/github/ananbox/AnanboxInit.kt', [
+              'package com.github.ananbox',
+              '',
+              'import android.app.Application',
+              '',
+              'object AnanboxInit {',
+              '    fun isAnanboxProcess(packageName: String, processName: String?): Boolean = false',
+              '    fun init(app: Application) {}',
+              '}',
+          ])
+          write('ananbox/build.gradle.kts', [
+              'plugins {',
+              '    id("com.android.library")',
+              '    id("org.jetbrains.kotlin.android")',
+              '}',
+              'android {',
+              '    namespace = "com.github.ananbox"',
+              '    compileSdk = 37',
+              '    defaultConfig { minSdk = 26 }',
+              '    compileOptions {',
+              '        sourceCompatibility = JavaVersion.VERSION_21',
+              '        targetCompatibility = JavaVersion.VERSION_21',
+              '    }',
+              '}',
+              'kotlin {',
+              '    compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21) }',
+              '}',
+          ])
+          write('ananbox/tools/fetch-upstream.sh', ['#!/usr/bin/env bash', 'echo "Ananbox: skipped (build without Ananbox)"'])
+          PY
+          echo "Building WITHOUT Ananbox: no ROM download, no native build"
+
+      # Ananbox (:ananbox): host tools for its native build (emugen, talloc, libunwind, proot), its NDK, then the sources (same step as UltimateBuild.yml).
+      - name: Fetch Ananbox source
+        if: ${{ inputs.include_ananbox }}
+        timeout-minutes: 30
+        run: |
+          set -e
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang lld autoconf automake libtool bison flex pkg-config
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;25.2.9519653" > /dev/null || true
+          test -d "$ANDROID_HOME/ndk/25.2.9519653"
+          bash ananbox/tools/fetch-upstream.sh
           df -h / | tail -n 1
 
       # MAME (:mame module): the MAME core libMAME4droid.so (367 MB, taken out of the official v1.41.2 release APK) and res/raw/files.zip (64 MB)
@@ -911,7 +981,7 @@ jobs:
             Package name: `${{ inputs.new_package_name }}` (previously `${{ inputs.old_package_name }}`)
             Build: #${{ github.run_number }} (Build_withoutme.yml)
             Modules: MAME ${{ inputs.include_mame }}, PPSSPP ${{ inputs.include_ppsspp }}, J2ME ${{ inputs.include_j2me }}, Seal (Downloader) ${{ inputs.include_seal }}
-            More modules: Amaze ${{ inputs.include_amaze }}, Storage Studio ${{ inputs.include_storagestudio }}, OpenManager ${{ inputs.include_openmanager }}, Vault X ${{ inputs.include_vaultx }}, Fulguris ${{ inputs.include_fulguris }}, QuickBall ${{ inputs.include_quickball }}, Podroid ${{ inputs.include_podroid }}, Renjana ${{ inputs.include_renjana }}
+            More modules: Amaze ${{ inputs.include_amaze }}, Storage Studio ${{ inputs.include_storagestudio }}, OpenManager ${{ inputs.include_openmanager }}, Vault X ${{ inputs.include_vaultx }}, Fulguris ${{ inputs.include_fulguris }}, QuickBall ${{ inputs.include_quickball }}, Podroid ${{ inputs.include_podroid }}, Renjana ${{ inputs.include_renjana }}, Ananbox ${{ inputs.include_ananbox }}
             Commit: `${{ github.sha }}`
             SHA-256: `${{ steps.verify.outputs.sha256 }}`
 
