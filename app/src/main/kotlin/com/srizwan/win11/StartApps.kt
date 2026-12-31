@@ -116,6 +116,9 @@ class AppRepository(private val ctx: Context) {
         private const val BUILTIN_CLS_ORIENTATION = "builtin.orientation"
         private const val BUILTIN_CLS_PODROID = "builtin.podroid"
         private const val BUILTIN_CLS_RENJANA = "builtin.renjana"
+        private const val BUILTIN_CLS_ANANBOX = "builtin.ananbox"
+        /** A box inside a box: the built-in Ananbox app (:ananbox module). */
+        private const val ANANBOX_PATH = "M3,3H21V21H3ZM5,5V19H19V5ZM8,9H16V17H8Z"
         /** Two stacked windows: the built-in Renjana app (:renjana module). */
         private const val RENJANA_PATH = "M4,4h12v12H4zM18,8h2v12H8v-2h10z"
         private const val BUILTIN_CLS_WHATSAPP = "builtin.whatsapp"
@@ -388,6 +391,15 @@ class AppRepository(private val ctx: Context) {
                 PODROID_NAME, ctx.packageName, BUILTIN_CLS_PODROID,
                 BuiltInIconDrawable(PODROID_PATH, Color.parseColor("#4DD0A1"), evenOdd = true),
                 section = "podroid"
+            )
+        ) else emptyList()
+    ) + (
+        // Built-in Ananbox (:ananbox module), Android 11+ and 64-bit only
+        if (isAnanboxSupported()) listOf(
+            AppEntry(
+                ANANBOX_NAME, ctx.packageName, BUILTIN_CLS_ANANBOX,
+                BuiltInIconDrawable(ANANBOX_PATH, Color.parseColor("#A4C639"), evenOdd = true),
+                section = "ananbox"
             )
         ) else emptyList()
     ) + (

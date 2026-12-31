@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+
+    <application>
+        <activity
+            android:name="com.github.ananbox.MainActivity"
+            android:process=":ananbox"
+            android:taskAffinity="${applicationId}.ananbox"
+            android:launchMode="singleTask"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
+            android:resizeableActivity="false"
+            android:label="Ananbox"
+            android:theme="@style/Theme.AppCompat.NoActionBar" />
+
+        <activity
+            android:name="com.github.ananbox.SettingsActivity"
+            android:process=":ananbox"
+            android:taskAffinity="${applicationId}.ananbox"
+            android:exported="false"
+            android:label="Ananbox"
+            android:theme="@style/Theme.AppCompat.Light" />
+
+        <!-- the guest sends its binder here; it runs under the app's own uid, so not exported -->
+        <receiver
+            android:name="com.github.ananbox.BinderReceiver"
+            android:process=":ananbox"
+            android:exported="false" />
+
+        <provider
+            android:name="com.github.ananbox.StorageProvider"
+            android:process=":ananbox"
+            android:authorities="${applicationId}.ananbox.documents"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
+    </application>
+</manifest>

@@ -43,6 +43,9 @@ android {
         isCoreLibraryDesugaringEnabled = true
     }
 
+    // :ananbox ships its ROM (rootfs.7z) as an asset: already compressed, so stored as is
+    androidResources { noCompress += "7z" }
+
     // BlackBox needs the native libs extracted to disk (also android:extractNativeLibs in the manifest)
     packaging {
         jniLibs {
@@ -147,6 +150,8 @@ dependencies {
     implementation(project(":orientation"))
     // Podroid: built-in rootless Podman / Alpine Linux VM, package com.excp.podroid. Sources and VM files are fetched at build time (podroid/tools/fetch-upstream.sh).
     implementation(project(":podroid"))
+    // Ananbox: built-in Android container, package com.github.ananbox. Sources are fetched at build time (ananbox/tools/fetch-upstream.sh).
+    implementation(project(":ananbox"))
     // Renjana: built-in multi-instance container (renjana/tools/fetch-upstream.sh)
     implementation(project(":renjana"))
     implementation("com.google.dagger:hilt-android:2.60.1")

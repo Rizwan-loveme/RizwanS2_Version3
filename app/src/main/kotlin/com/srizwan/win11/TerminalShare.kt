@@ -64,6 +64,7 @@ object TerminalShare : TuiHost.Share {
         add(BuiltIn("whatsapp", WHATSAPP_NAME, "builtin.whatsapp"))
         if (isRenjanaSupported()) add(BuiltIn("renjana", RENJANA_NAME, "builtin.renjana"))
         if (isPodroidSupported()) add(BuiltIn("podroid", PODROID_NAME, "builtin.podroid"))
+        if (isAnanboxSupported()) add(BuiltIn("ananbox", ANANBOX_NAME, "builtin.ananbox"))
     }
 
     // ── lists (the Start menu's preferences) ─────────────────────────

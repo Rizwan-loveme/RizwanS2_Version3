@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
+    <Preference
+        app:key="@string/an_settings_shutdown_key"
+        app:title="@string/an_settings_shutdown_title"
+        app:summary="@string/an_settings_shutdown_summary" />
+</PreferenceScreen>

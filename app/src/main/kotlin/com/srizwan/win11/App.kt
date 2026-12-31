@@ -50,6 +50,7 @@ class App : com.amaze.filemanager.application.AppConfig() {
         if (isFulgurisProcess()) return // Fulguris browser: its own process, no engines
         if (isQuickBallProcess()) return // QuickBall: its own process, no engines
         if (isPodroidProcess()) return // Podroid: its own process, no engines
+        if (isAnanboxProcess()) return // Ananbox: its own process, no engines
         if (isRenjanaProcess()) return // Renjana: its own processes, no BlackBox hooks
         if (isMidletProcess()) {
             ru.playsoftware.j2meloader.EmulatorApplication.attachMidletProcess(this)
@@ -76,6 +77,14 @@ class App : com.amaze.filemanager.application.AppConfig() {
                 com.excp.podroid.PodroidInit.init(this)
             } catch (e: Throwable) {
                 Log.e("App", "Podroid init failed", e)
+            }
+            return
+        }
+        if (isAnanboxProcess()) {
+            try {
+                com.github.ananbox.AnanboxInit.init(this)
+            } catch (e: Throwable) {
+                Log.e("App", "Ananbox init failed", e)
             }
             return
         }
@@ -139,6 +148,9 @@ class App : com.amaze.filemanager.application.AppConfig() {
 
     /** true in the Podroid process (process name == package name + ":podroid"). */
     private fun isPodroidProcess(): Boolean = com.excp.podroid.PodroidInit.isPodroidProcess(packageName, currentProcessName())
+
+    /** true in the Ananbox process (process name == package name + ":ananbox"). */
+    private fun isAnanboxProcess(): Boolean = com.github.ananbox.AnanboxInit.isAnanboxProcess(packageName, currentProcessName())
 
     /** true in Renjana's processes. */
     private fun isRenjanaProcess(): Boolean = com.fesu.renjana.RenjanaInit.isRenjanaProcess(packageName, currentProcessName())

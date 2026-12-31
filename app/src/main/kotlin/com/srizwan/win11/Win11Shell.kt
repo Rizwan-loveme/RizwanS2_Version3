@@ -103,6 +103,7 @@ class VectorIconView(context: Context, private val type: String) : View(context)
         const val QUICKBALL = "quickball"
         const val ORIENTATION = "orientation"
         const val PODROID = "podroid"
+        const val ANANBOX = "ananbox"
         const val RENJANA = "renjana"
         const val WHATSAPP = "whatsapp"
 
@@ -138,6 +139,7 @@ class VectorIconView(context: Context, private val type: String) : View(context)
             ORIENTATION -> "M16.48,2.52c3.27,1.55 5.61,4.72 5.97,8.48h1.5C23.44,4.84 18.29,0 12,0l-0.66,0.03 3.81,3.81 1.33,-1.32zM10.23,1.75c-0.59,-0.59 -1.54,-0.59 -2.12,0L1.75,8.11c-0.59,0.59 -0.59,1.54 0,2.12l12.02,12.02c0.59,0.59 1.54,0.59 2.12,0l6.36,-6.36c0.59,-0.59 0.59,-1.54 0,-2.12L10.23,1.75zM14.83,21.19L2.81,9.17l6.36,-6.36 12.02,12.02 -6.36,6.36zM7.52,21.48C4.25,19.94 1.91,16.76 1.55,13H0.05C0.56,19.16 5.71,24 12,24l0.66,-0.03 -3.81,-3.81 -1.33,1.32z"
             QUICKBALL -> "M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM12,5C8.13,5 5,8.13 5,12s3.13,7 7,7 7,-3.13 7,-7S15.87,5 12,5zM12,8C9.79,8 8,9.79 8,12s1.79,4 4,4 4,-1.79 4,-4S14.21,8 12,8z"
             RENJANA -> "M4,4h12v12H4zM18,8h2v12H8v-2h10z"
+            ANANBOX -> "M3,3H21V21H3ZM5,5V19H19V5ZM8,9H16V17H8Z"
             PODROID -> "M20,4H4C2.89,4 2,4.89 2,6v12c0,1.1 0.89,2 2,2h16c1.1,0 2,-0.9 2,-2V6C22,4.89 21.1,4 20,4zM20,18H4V8h16V18zM18,17h-6v-2h6V17zM7.5,17l-1.41,-1.41L8.67,13l-2.59,-2.59L7.5,9l4,4L7.5,17z"
             WHATSAPP -> "M12,2C6.48,2 2,6.48 2,12c0,1.85 0.5,3.58 1.38,5.07L2,22l5.05,-1.33C8.5,21.5 10.2,22 12,22c5.52,0 10,-4.48 10,-10S17.52,2 12,2zM16.6,14.5c-0.2,-0.1 -1.2,-0.6 -1.4,-0.7s-0.3,-0.1 -0.5,0.1 -0.6,0.7 -0.7,0.9 -0.3,0.1 -0.5,0 -0.9,-0.3 -1.8,-1.1c-0.7,-0.6 -1.1,-1.3 -1.2,-1.5s0,-0.3 0.1,-0.4l0.3,-0.4c0.1,-0.1 0.1,-0.2 0.2,-0.4s0,-0.3 0,-0.4 -0.5,-1.2 -0.7,-1.6c-0.2,-0.4 -0.4,-0.4 -0.5,-0.4h-0.4c-0.1,0 -0.4,0.1 -0.6,0.3 -0.2,0.2 -0.8,0.8 -0.8,1.9s0.8,2.2 0.9,2.3c0.1,0.2 1.6,2.5 3.9,3.5 0.5,0.2 1,0.4 1.3,0.5 0.5,0.2 1,0.1 1.4,0.1 0.4,-0.1 1.2,-0.5 1.4,-1s0.2,-0.9 0.1,-1c-0.1,-0.1 -0.2,-0.1 -0.4,-0.2z"
             else -> null
@@ -166,6 +168,7 @@ class VectorIconView(context: Context, private val type: String) : View(context)
             QUICKBALL -> Color.parseColor("#7C8CFF")
             PODROID -> Color.parseColor("#4DD0A1")
             RENJANA -> Color.parseColor("#B388FF")
+            ANANBOX -> Color.parseColor("#A4C639")
             WHATSAPP -> Color.parseColor("#25D366")
             START -> Color.parseColor("#4CC2FF")
             else -> Color.WHITE
@@ -181,6 +184,7 @@ class VectorIconView(context: Context, private val type: String) : View(context)
         if (type == OPENMANAGER) path?.fillType = Path.FillType.EVEN_ODD // hollow rows of the two panes
         if (type == QUICKBALL) path?.fillType = Path.FillType.EVEN_ODD // ring around the ball
         if (type == PODROID) path?.fillType = Path.FillType.EVEN_ODD // hollow screen of the terminal window
+        if (type == ANANBOX) path?.fillType = Path.FillType.EVEN_ODD // hollow outer box
         if (type == WHATSAPP) path?.fillType = Path.FillType.EVEN_ODD // hollow handset in the chat bubble
     }
 

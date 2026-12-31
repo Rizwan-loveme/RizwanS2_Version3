@@ -161,6 +161,24 @@ run {
     }
 }
 
+// Ananbox (Ananbox/ananbox): sources fetched at the commits pinned in ananbox/UPSTREAM_VERSION + ANBOX_VERSION. Offline: ANANBOX_SKIP_FETCH=1.
+run {
+    val ananboxDir = File(settingsDir, "ananbox")
+    val fetchScript = File(ananboxDir, "tools/fetch-upstream.sh")
+    if (fetchScript.isFile) {
+        try {
+            val proc = ProcessBuilder("bash", fetchScript.absolutePath).directory(ananboxDir).inheritIO().start()
+            if (proc.waitFor() != 0) {
+                throw GradleException("ananbox/tools/fetch-upstream.sh failed (see the lines above). Needs bash, git, python3, curl, xz and access to github.com.")
+            }
+        } catch (e: java.io.IOException) {
+            if (!File(ananboxDir, "upstream/.prepared").isFile) {
+                throw GradleException("Cannot run bash to fetch Ananbox (ananbox/tools/fetch-upstream.sh): ${e.message}")
+            }
+        }
+    }
+}
+
 // Renjana (josskixg/renjana, Apache-2.0): sources fetched at the commit pinned in renjana/UPSTREAM_VERSION. Offline: RENJANA_SKIP_FETCH=1.
 run {
     val renjanaDir = File(settingsDir, "renjana")
@@ -271,3 +289,5 @@ include(":widget")
 include(":orientation")
 // Renjana (:renjana): multi-instance container, see NOTICE-Renjana.md
 include(":renjana")
+// Ananbox (:ananbox): built-in Android container, own process ":ananbox". See ananbox/README.md and NOTICE-Ananbox.md.
+include(":ananbox")

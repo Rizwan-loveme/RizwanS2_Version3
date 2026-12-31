@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="an_app_name">Ananbox</string>
+    <string name="an_title_settings">Settings</string>
+    <string name="an_settings_shutdown_key" translatable="false">shutdown</string>
+    <string name="an_settings_shutdown_title">Shutdown</string>
+    <string name="an_settings_shutdown_summary">Shutdown Ananbox immediately</string>
+    <string name="an_rom_installer_extracting_title">Installing ROM</string>
+    <string name="an_rom_installer_extracting_msg">First start only. This can take a few minutes..</string>
+    <string name="an_rom_failed">ROM install failed. Free some storage and open Ananbox again.</string>
+</resources>
