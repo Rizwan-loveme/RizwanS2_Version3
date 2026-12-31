@@ -186,6 +186,11 @@
         </activity>
 
         <!-- ── Start the launcher when the device boots ── -->
+        <!-- Messages: sent / delivery results of our own SMS (SmsStatus.kt) -->
+        <receiver
+            android:name=".SmsStatusReceiver"
+            android:exported="false" />
+
         <receiver
             android:name=".BootReceiver"
             android:exported="true">

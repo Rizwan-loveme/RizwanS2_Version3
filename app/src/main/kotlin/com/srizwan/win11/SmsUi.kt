@@ -848,8 +848,34 @@ internal class SmsThreadAdapter(private val act: MainActivity) : RecyclerView.Ad
             is SmsItem.Loading -> {}
             is SmsItem.Msg -> {
                 h.body?.text = it.msg.body
-                h.time?.text =
-                    if (it.msg.date > 0) timeFmt.format(Date(it.msg.date)) else ""
+                val msg = it.msg
+                val rec = msg.statusId?.let { id -> SmsStatus.get(act, id) }
+                val state = when {
+                    rec != null -> rec.state
+                    msg.type == Telephony.TextBasedSmsColumns.MESSAGE_TYPE_FAILED -> SmsStatus.FAILED
+                    msg.type == Telephony.TextBasedSmsColumns.MESSAGE_TYPE_OUTBOX ||
+                        msg.type == Telephony.TextBasedSmsColumns.MESSAGE_TYPE_QUEUED -> SmsStatus.SENDING
+                    else -> -1
+                }
+                val label = when (state) {
+                    SmsStatus.SENDING -> "Sending…"
+                    SmsStatus.SENT -> "✓ Sent"
+                    SmsStatus.DELIVERED -> "✓✓ Delivered"
+                    SmsStatus.FAILED -> "✗ Failed" +
+                        (rec?.reason?.takeIf { r -> r.isNotEmpty() }?.let { r -> " ($r)" } ?: "") + " · tap to retry"
+                    SmsStatus.NOT_DELIVERED -> "✗ Not delivered · tap to retry"
+                    else -> ""
+                }
+                val failed = state == SmsStatus.FAILED || state == SmsStatus.NOT_DELIVERED
+                h.time?.text = listOf(
+                    rec?.sim ?: "", if (msg.date > 0) timeFmt.format(Date(msg.date)) else "", label
+                ).filter { s -> s.isNotEmpty() }.joinToString(" · ")
+                h.time?.setTextColor(Color.parseColor(if (failed) "#FFFF99A4" else "#B3FFFFFF"))
+                if (failed) h.itemView.setOnClickListener { act.smsConfirmRetry(msg.body) }
+                else {
+                    h.itemView.setOnClickListener(null)
+                    h.itemView.isClickable = false
+                }
             }
         }
     }
@@ -1000,28 +1026,16 @@ internal fun MainActivity.ensureSmsThreadUi() {
     smsReplyEdit = replyEdit
     inputBox.addView(replyEdit)
     replyBar.addView(inputBox)
+    val simChip = smsSimChip()
+    smsSimChipView = simChip
+    replyBar.addView(simChip)
     val sendBtn = smsIconButton(VectorIconView.SEND, 42, Color.BLACK, W11.ACCENT) {
         val address = smsCurrentAddress
         val text = replyEdit.text.toString().trim()
-        if (address != null && text.isNotEmpty() && sendSms(address, text)) {
-            replyEdit.setText("")
-            // Show the sent message instantly (no re-query, no lag).
-            val ad = smsThreadAdapter
-            if (ad != null) {
-                val now = System.currentTimeMillis()
-                val dayFmt = SimpleDateFormat("d MMMM yyyy", Locale.getDefault())
-                val lastMsg = ad.items.lastOrNull { it is SmsItem.Msg } as? SmsItem.Msg
-                if (lastMsg == null || dayFmt.format(Date(lastMsg.msg.date)) != dayFmt.format(Date(now)))
-                    ad.items.add(SmsItem.Day(dayFmt.format(Date(now))))
-                ad.items.add(
-                    SmsItem.Msg(
-                        SmsMessage(
-                            text, now, Telephony.TextBasedSmsColumns.MESSAGE_TYPE_SENT, local = true
-                        )
-                    )
-                )
-                ad.notifyItemRangeInserted(ad.items.size - 1, 1)
-                smsThreadRv?.scrollToPosition(ad.items.size - 1)
+        if (address != null && text.isNotEmpty()) {
+            sendSms(address, text)?.let { id ->
+                replyEdit.setText("")
+                smsShowSentBubble(text, id)
             }
         }
     }
@@ -1061,6 +1075,11 @@ internal fun MainActivity.smsLiveSoon(delayMs: Long) {
  */
 
 internal fun MainActivity.registerSmsLive() {
+    SmsStatus.listener = {
+        smsThreadAdapter?.notifyDataSetChanged()
+        smsLiveSoon(300)
+    }
+    smsThreadAdapter?.notifyDataSetChanged() // results may have arrived while in the background
     if (smsObserver == null) {
         try {
             val o = object : android.database.ContentObserver(smsMain) {
@@ -1086,6 +1105,7 @@ internal fun MainActivity.registerSmsLive() {
 
 
 internal fun MainActivity.unregisterSmsLive() {
+    SmsStatus.listener = null
     try { smsMain.removeCallbacks(smsLiveRunnable) } catch (_: Throwable) { }
     try { smsObserver?.let { contentResolver.unregisterContentObserver(it) } } catch (_: Throwable) { }
     smsObserver = null
@@ -1125,7 +1145,8 @@ internal fun MainActivity.smsMergeLatest(address: String, ad: SmsThreadAdapter, 
     val cut = latest.first().date
     val sentInProvider = latest.filter { smsIsOutgoing(it.type) }
     val keep = current.filter { m ->
-        if (m.local) sentInProvider.none { it.body == m.body && Math.abs(it.date - m.date) < 5 * 60_000L }
+        if (m.statusId != null) latest.none { it.statusId == m.statusId } && (m.local || m.date < cut)
+        else if (m.local) sentInProvider.none { it.body == m.body && Math.abs(it.date - m.date) < 5 * 60_000L }
         else m.date < cut
     }
     val merged = (keep + latest).sortedBy { it.date }
@@ -1208,7 +1229,8 @@ internal fun MainActivity.smsQueryPage(address: String, before: Long): Triple<Li
     val more = out.size > SMS_PAGE
     if (more) out.removeAt(out.size - 1)
     out.reverse() // oldest -> newest
-    return Triple(out, more, error)
+    val from = if (more) out.firstOrNull()?.date ?: 0L else 0L
+    return Triple(smsAttachStatus(address, out, from, before), more, error)
 }
 
 /** If the loaded messages do not fill the screen yet, keep fetching older pages. */
@@ -1285,6 +1307,7 @@ internal fun MainActivity.openSmsThread(address: String, displayName: String) {
     smsThreadLoadingMore = false
     smsThreadOldest = 0L
     smsHeaderName?.text = displayName
+    smsSimChipView?.let { smsUpdateSimChip(it) }
     smsHeaderAvatarHost?.removeAllViews()
     smsHeaderAvatarHost?.addView(smsAvatar(displayName, 36))
     smsUpdateHeaderSub(0, false)
@@ -1318,7 +1341,30 @@ internal fun MainActivity.openSmsThread(address: String, displayName: String) {
 
 /** [local] = bubble shown instantly after Send, before (or without) the SMS provider having it. */
 
-data class SmsMessage(val body: String, val date: Long, val type: Int, val local: Boolean = false)
+data class SmsMessage(
+    val body: String, val date: Long, val type: Int, val local: Boolean = false, val statusId: String? = null
+)
+
+/** Links provider rows with their tracked status; tracked messages the provider lacks become local bubbles. */
+internal fun MainActivity.smsAttachStatus(
+    address: String, rows: List<SmsMessage>, from: Long, before: Long
+): List<SmsMessage> {
+    val out = ArrayList(rows)
+    for (r in SmsStatus.forAddress(this, address).sortedBy { it.date }) {
+        var best = -1
+        for (i in out.indices) {
+            val m = out[i]
+            if (m.statusId != null || !smsIsOutgoing(m.type) || m.body != r.body) continue
+            val gap = Math.abs(m.date - r.date)
+            if (gap < 5 * 60_000L && (best < 0 || gap < Math.abs(out[best].date - r.date))) best = i
+        }
+        if (best >= 0) out[best] = out[best].copy(statusId = r.id)
+        else if (r.date >= from && r.date < before) out.add(
+            SmsMessage(r.body, r.date, Telephony.TextBasedSmsColumns.MESSAGE_TYPE_SENT, local = true, statusId = r.id)
+        )
+    }
+    return out.sortedBy { it.date }
+}
 
 
 internal fun MainActivity.showComposeSmsDialog(preFilledAddress: String?, preFilledBody: String) {
@@ -1359,6 +1405,11 @@ internal fun MainActivity.showComposeSmsDialog(preFilledAddress: String?, preFil
         gravity = Gravity.TOP
     }.glassStyle()
     dialogView.addView(msgEdit)
+    dialogView.addView(smsSimChip().apply {
+        layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(10) }
+    })
 
     W11Dialog.Builder(this)
         .setTitle("New message")
@@ -1368,14 +1419,17 @@ internal fun MainActivity.showComposeSmsDialog(preFilledAddress: String?, preFil
             val msg = msgEdit.text.toString().trim()
             if (to.isEmpty() || msg.isEmpty()) {
                 Toast.makeText(this, "Number and message required", Toast.LENGTH_SHORT).show()
-            } else sendSms(to, msg)
+            } else if (sendSms(to, msg) != null && activeSection == "sms") {
+                openSmsThread(to, smsDisplayName(to)) // show the message with its status
+            }
         }
         .setNegativeButton("Cancel", null)
         .show()
 }
 
 
-internal fun MainActivity.sendSms(address: String, body: String): Boolean {
+/** Returns the status id, or null when sending could not start. */
+internal fun MainActivity.sendSms(address: String, body: String): String? {
     if (ContextCompat.checkSelfPermission(
             this, PERM_SMS_S
         ) != PackageManager.PERMISSION_GRANTED
@@ -1384,16 +1438,16 @@ internal fun MainActivity.sendSms(address: String, body: String): Boolean {
             this, arrayOf(PERM_SMS_S, PERM_SMS_R), REQ_SMS
         )
         Toast.makeText(this, "SMS permission required", Toast.LENGTH_SHORT).show()
-        return false
+        return null
     }
     try {
-        smsSendAndRecord(this, address, body)
-        Toast.makeText(this, "SMS sent to $address", Toast.LENGTH_SHORT).show()
+        val id = smsSendAndRecord(this, address, body)
+        Toast.makeText(this, "Sending to $address…", Toast.LENGTH_SHORT).show()
         if (activeSection == "sms") refreshSmsView()
-        return true
+        return id
     } catch (e: Exception) {
         Toast.makeText(this, "SMS failed: ${e.message}", Toast.LENGTH_LONG).show()
-        return false
+        return null
     }
 }
 
@@ -1408,6 +1462,7 @@ internal fun MainActivity.deleteSmsThread(address: String) {
                     val deleted = contentResolver.delete(
                         Uri.parse("content://sms/"), "address = ?", arrayOf(address)
                     )
+                    SmsStatus.removeAddress(this, address)
                     smsMain.post {
                         Toast.makeText(
                             this, "Deleted $deleted message(s)", Toast.LENGTH_SHORT
@@ -1424,6 +1479,77 @@ internal fun MainActivity.deleteSmsThread(address: String) {
             }
         }
         .setNegativeButton("Cancel", null).show()
+}
+
+// ── SIM choice, sent bubble, retry ────────────────────────────────────
+
+/** Chip next to the composer: shows the sending SIM, tap to change. */
+private var smsSimChipView: TextView? = null
+
+internal fun MainActivity.smsUpdateSimChip(chip: TextView) {
+    val sim = smsSelectedSim(this)
+    chip.text = sim?.label?.substringBefore(" ·") ?: "SIM"
+    // hidden on single-SIM phones; shown without permission so it can be asked for
+    chip.visibility = if (!smsHasPhonePermission(this) || smsSims(this).size > 1) View.VISIBLE else View.GONE
+}
+
+internal fun MainActivity.smsSimChip(): TextView {
+    val chip = TextView(this)
+    chip.textSize = 12f
+    chip.typeface = Typeface.DEFAULT_BOLD
+    chip.setTextColor(Color.WHITE)
+    chip.background = smsRound(GLASS_FILL_STRONG, 8)
+    chip.setPadding(dp(10), dp(10), dp(10), dp(10))
+    chip.layoutParams = LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+    ).apply { leftMargin = dp(8) }
+    chip.setOnClickListener {
+        if (!smsHasPhonePermission(this)) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.READ_PHONE_STATE), 2090)
+            return@setOnClickListener
+        }
+        val sims = smsSims(this)
+        smsUpdateSimChip(chip)
+        if (sims.size < 2) return@setOnClickListener
+        W11Dialog.Builder(this)
+            .setTitle("Send with")
+            .setItems(sims.map { it.label }.toTypedArray()) { _, i ->
+                smsUiPrefs.edit().putInt("sim_sub", sims[i].subId).apply()
+                smsUpdateSimChip(chip)
+                smsSimChipView?.let { smsUpdateSimChip(it) }
+            }
+            .show()
+    }
+    smsUpdateSimChip(chip)
+    return chip
+}
+
+/** Shows the message in the open chat at once (no re-query, no lag). */
+internal fun MainActivity.smsShowSentBubble(text: String, id: String) {
+    val ad = smsThreadAdapter ?: return
+    if (ad.items.any { (it as? SmsItem.Msg)?.msg?.statusId == id }) return
+    val now = System.currentTimeMillis()
+    val dayFmt = SimpleDateFormat("d MMMM yyyy", Locale.getDefault())
+    val lastMsg = ad.items.lastOrNull { it is SmsItem.Msg } as? SmsItem.Msg
+    if (lastMsg == null || dayFmt.format(Date(lastMsg.msg.date)) != dayFmt.format(Date(now)))
+        ad.items.add(SmsItem.Day(dayFmt.format(Date(now))))
+    ad.items.add(
+        SmsItem.Msg(
+            SmsMessage(text, now, Telephony.TextBasedSmsColumns.MESSAGE_TYPE_SENT, local = true, statusId = id)
+        )
+    )
+    ad.notifyDataSetChanged()
+    smsThreadRv?.scrollToPosition(ad.items.size - 1)
+}
+
+internal fun MainActivity.smsConfirmRetry(body: String) {
+    val address = smsCurrentAddress ?: return
+    W11Dialog.Builder(this)
+        .setTitle("Send again?")
+        .setMessage("Send this message to $address again?")
+        .setPositiveButton("Send") { _, _ -> sendSms(address, body)?.let { smsShowSentBubble(body, it) } }
+        .setNegativeButton("Cancel", null)
+        .show()
 }
 
 // =====================================================================
