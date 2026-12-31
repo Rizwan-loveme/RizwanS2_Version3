@@ -60,10 +60,11 @@ for name in ("Talloc.cmake", "Proot.cmake"):
 # --- proot: unique library names, ship the loader, never build the Python binding ---
 edit(root / "cpp/cmake/Proot.cmake", [
     ("make V=1 CC=", "make V=1 HAS_SWIG= CC="),
+    # no ";" here: CMake splits the command on it, which breaks a shell "if ...; then ...; fi"
     ("cp -f ./proot ${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/libproot.so",
-     "cp -f ./proot ${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/libanproot.so "
-     "&& cp -f loader/loader ${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/libanprootloader.so "
-     "&& if [ -f loader/loader-m32 ]; then cp -f loader/loader-m32 ${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/libanprootloader32.so; fi"),
+     "test ! -f loader/loader-m32 || cp -f loader/loader-m32 ${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/libanprootloader32.so "
+     "&& cp -f ./proot ${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/libanproot.so "
+     "&& cp -f loader/loader ${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/libanprootloader.so"),
 ])
 # --- proot: the pinned commit is no longer a branch tip, so a shallow clone cannot check it out
 edit(root / "cpp/cmake/Proot.cmake", [("GIT_SHALLOW 1", "GIT_SHALLOW 0")])
