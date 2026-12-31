@@ -4,10 +4,12 @@ package com.github.ananbox
 
 import android.Manifest
 import android.app.ProgressDialog
+import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.provider.MediaStore
 import android.system.Os
 import android.util.DisplayMetrics
 import android.util.Log
@@ -21,6 +23,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.github.ananbox.databinding.AnActivityMainBinding
 import com.hzy.libp7zip.P7ZipApi
 import java.io.File
+import java.io.RandomAccessFile
 import java.util.Locale
 import kotlin.concurrent.thread
 
@@ -90,6 +93,59 @@ class MainActivity : AppCompatActivity() {
         mSurfaceView.setOnTouchListener(Anbox)
         binding.anFab.setOnClickListener {
             startActivity(Intent(applicationContext, SettingsActivity::class.java))
+        }
+        binding.anFab.setOnLongClickListener {
+            saveLogs()
+            true
+        }
+    }
+
+    /** Long press on the wrench button: writes the container's logs to Download/ananbox-log-<time>.txt. */
+    private fun saveLogs() {
+        thread {
+            val message = try {
+                val name = "ananbox-log-${System.currentTimeMillis()}.txt"
+                val values = ContentValues().apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+                    put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")
+                }
+                val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)!!
+                contentResolver.openOutputStream(uri)!!.bufferedWriter().use { out ->
+                    out.write("Android ${Build.VERSION.SDK_INT}, ${Build.MODEL}, targetSdk ${applicationInfo.targetSdkVersion}\n")
+                    for (path in listOf("proot.log", "rootfs/data/system.log")) {
+                        out.write("\n===== $path =====\n")
+                        out.write(headAndTail(File(anDir, path)))
+                    }
+                    out.write("\n===== logcat =====\n")
+                    val logcat = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-t", "3000"))
+                    logcat.inputStream.bufferedReader().use { out.write(it.readText()) }
+                }
+                "Saved: Download/$name"
+            } catch (e: Exception) {
+                Log.e(TAG, "saving logs failed", e)
+                "Log not saved: ${e.message}"
+            }
+            runOnUiThread { Toast.makeText(applicationContext, message, Toast.LENGTH_LONG).show() }
+        }
+    }
+
+    /** proot.log can be huge (verbose mode), so only its start and end are kept. */
+    private fun headAndTail(file: File, part: Int = 200_000): String {
+        if (!file.isFile) return "(missing)\n"
+        return try {
+            RandomAccessFile(file, "r").use { raf ->
+                val length = raf.length()
+                fun read(from: Long, size: Int): String {
+                    val bytes = ByteArray(size)
+                    raf.seek(from)
+                    raf.readFully(bytes)
+                    return String(bytes)
+                }
+                if (length <= part * 2) read(0, length.toInt())
+                else read(0, part) + "\n..... (cut) .....\n" + read(length - part, part)
+            }
+        } catch (e: Exception) {
+            "(cannot read: ${e.message})\n"
         }
     }
 
