@@ -62,6 +62,11 @@ class MainActivity : AppCompatActivity() {
         }
         File(anDir, "rootfs/trans_code").writeText(Anbox.getBroadcastIntentTransactionCode().toString())
 
+        // the ROM's run.sh starts proot with "-v 255" (logs every system call), which makes the boot extremely slow and proot.log huge
+        val runScript = File(anDir, "rootfs/run.sh")
+        val script = runScript.readText()
+        if ("-v 255" in script) runScript.writeText(script.replace("-v 255", "-v 0"))
+
         val libDir = applicationContext.applicationInfo.nativeLibraryDir
         // proot must not exec its loader from app data (blocked for targetSdk 29+)
         Os.setenv("PROOT_LOADER", "$libDir/libanprootloader.so", true)
