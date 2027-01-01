@@ -791,6 +791,8 @@ class MainActivity : AppCompatActivity() {
                     openStorageStudio()
                 } else if (section == "openmanager") {
                     openOpenManager()
+                } else if (section == "headquarter") {
+                    openHeadquarter()
                 } else if (section == "vaultx") {
                     openVaultX()
                 } else if (section == "fulguris") {
@@ -983,7 +985,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * rizwans2://open | files (optional ?path=folder) | browser | dialer | sms | youtube | video | gallery | camera (optional ?mode=video) | j2me | ppsspp | amaze (optional ?path=folder) | terminal | theme (shows the current one) | theme/choose (the two theme cards) | theme/terminal | theme/win11 | seal (alias downloader; optional ?url=<http(s) link> opens its download sheet for that link) | mame | storagestudio (alias studio) | openmanager (alias om) | vaultx (alias vx) | fulguris (optional ?url=<http(s) link>) | quickball | whatsapp (alias wa; optional ?phone=<number>&text=<message> opens that chat) | podroid | ananbox | renjana | chooser | battery | defaultbrowser | start | quick  (anything else just opens the launcher).
+     * rizwans2://open | files (optional ?path=folder) | browser | dialer | sms | youtube | video | gallery | camera (optional ?mode=video) | j2me | ppsspp | amaze (optional ?path=folder) | terminal | theme (shows the current one) | theme/choose (the two theme cards) | theme/terminal | theme/win11 | seal (alias downloader; optional ?url=<http(s) link> opens its download sheet for that link) | mame | storagestudio (alias studio) | openmanager (alias om) | headquarter (alias hq) | vaultx (alias vx) | fulguris (optional ?url=<http(s) link>) | quickball | whatsapp (alias wa; optional ?phone=<number>&text=<message> opens that chat) | podroid | ananbox | renjana | chooser | battery | defaultbrowser | start | quick  (anything else just opens the launcher).
      * Numbers: rizwans2://1, rizwans2://#1 and rizwans2://app/1 open app number 1 of the Start menu's "All apps" list (as shown on screen).
      */
     internal fun handleDeepLink(uri: Uri) {
@@ -1040,6 +1042,8 @@ class MainActivity : AppCompatActivity() {
                 "storagestudio", "studio" -> openStorageStudio()
                 // OpenManager (:openmanager, OpenManagerLauncher.kt): rizwans2://openmanager (alias om)
                 "openmanager", "om" -> openOpenManager()
+                // Headquarter (:headquarter, HeadquarterLauncher.kt): rizwans2://headquarter (alias hq)
+                "headquarter", "hq" -> openHeadquarter()
                 // Vault X (:vaultx, VaultXLauncher.kt): rizwans2://vaultx (alias vx)
                 "vaultx", "vx" -> openVaultX()
                 // Fulguris (:fulguris, FulgurisLauncher.kt): rizwans2://fulguris, rizwans2://fulguris?url=https://... opens that page

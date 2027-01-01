@@ -140,6 +140,8 @@ dependencies {
     implementation(project(":storagestudio"))
     // OpenManager: built-in dual-pane file manager + APK / DEX tools, package me.zhanghai.android.files. Sources are fetched at build time (openmanager/tools/fetch-upstream.sh).
     implementation(project(":openmanager"))
+    // Headquarter: only when headquarter/tools/build-upstream.sh has prepared it (see settings.gradle.kts)
+    if (findProject(":headquarter") != null) implementation(project(":headquarter"))
     // Vault X: built-in file manager + APK manager + Telegram cloud, package com.dparadox.vaultx. Sources are fetched at build time (vaultx/tools/fetch-upstream.sh).
     implementation(project(":vaultx"))
     // Fulguris: built-in web browser, package fulguris. Sources are fetched at build time (fulguris/tools/fetch-upstream.sh).

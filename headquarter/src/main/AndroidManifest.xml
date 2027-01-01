@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <application>
+        <activity
+            android:name="com.headquarter.app.MainActivity"
+            android:process=":headquarter"
+            android:taskAffinity="${applicationId}.headquarter"
+            android:label="Headquarter"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:theme="@style/Theme.HqBuiltIn"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode" />
+        <provider
+            android:name="com.srizwan.headquarter.HqFileProvider"
+            android:process=":headquarter"
+            android:authorities="${applicationId}.hqfileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/hq_file_paths" />
+        </provider>
+    </application>
+</manifest>

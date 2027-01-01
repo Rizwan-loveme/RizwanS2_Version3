@@ -291,3 +291,11 @@ include(":orientation")
 include(":renjana")
 // Ananbox (:ananbox): built-in Android container, own process ":ananbox". See ananbox/README.md and NOTICE-Ananbox.md.
 include(":ananbox")
+// Headquarter (:headquarter): built by headquarter/tools/build-upstream.sh BEFORE Gradle; left out when that has not run.
+if (file("headquarter/upstream/.prepared").isFile) {
+    include(":headquarter")
+    file("headquarter/upstream/modules").listFiles()?.filter { it.isDirectory }?.forEach {
+        include(":${it.name}")
+        project(":${it.name}").projectDir = it
+    }
+}

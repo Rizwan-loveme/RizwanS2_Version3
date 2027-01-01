@@ -33,3 +33,5 @@ podroid/upstream/
 renjana/upstream/
 ananbox/upstream/
 ananbox/.cache/
+# Headquarter is built by headquarter/tools/build-upstream.sh
+headquarter/upstream/

@@ -1,5 +1,6 @@
 name: Android Release Build (Signed, choose modules)
 
+# Also has include_headquarter (default ON): builds the built-in Headquarter app (headquarter/README.md). Off = not in the APK.
 # Build_withoutme.yml = UltimateBuild.yml plus eleven tick boxes that decide which built-in apps go into the APK (the first four are the big ones, the last seven are the fetched-at-build-time apps):
 #   include_mame    (default OFF)  MAME arcade emulator (:mame)
 #   include_ppsspp  (default ON)   PPSSPP PSP emulator (:ppsspp)
@@ -156,6 +157,11 @@ on:
         required: false
         default: true
         type: boolean
+      include_headquarter:
+        description: 'Include Headquarter (AI account manager). Builds Rust + web UI (slower). Off = not in the APK'
+        required: false
+        default: true
+        type: boolean
       debug_signing:
         description: 'Run signing diagnostics (no secrets are printed)'
         required: false
@@ -174,7 +180,7 @@ jobs:
   build:
     name: Build & Sign Release APK
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 180
 
     permissions:
       contents: write
@@ -741,6 +747,50 @@ jobs:
             ccache-native-${{ runner.os }}-
             ccache-ppsspp-${{ runner.os }}-
 
+      # Headquarter (:headquarter): upstream is a Tauri app, so it is built first (Node + Rust + Go + NDK), then used as library modules.
+      - name: Cache Headquarter build
+        if: ${{ inputs.include_headquarter }}
+        uses: actions/cache@v4
+        with:
+          path: headquarter/upstream
+          key: headquarter-${{ inputs.apk_abis }}-${{ hashFiles('headquarter/UPSTREAM_VERSION', 'headquarter/tools/*') }}
+
+      - name: Set up Node (Headquarter)
+        if: ${{ inputs.include_headquarter }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Set up Rust (Headquarter)
+        if: ${{ inputs.include_headquarter }}
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Set up Go (Headquarter)
+        if: ${{ inputs.include_headquarter }}
+        uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
+
+      - name: Build Headquarter
+        if: ${{ inputs.include_headquarter }}
+        timeout-minutes: 60
+        env:
+          APK_ABIS: ${{ inputs.apk_abis }}
+        shell: bash
+        run: |
+          set -eo pipefail
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$SDKM" "ndk;27.2.12479018" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+          ABIS=$(printf '%s' "$APK_ABIS" | tr -d '[:space:]')
+          HQ=""
+          [ -z "$ABIS" ] && HQ="arm64-v8a,armeabi-v7a"
+          [[ ",$ABIS," == *",arm64-v8a,"* ]] && HQ="arm64-v8a"
+          [[ ",$ABIS," == *",armeabi-v7a,"* ]] && HQ="$HQ,armeabi-v7a"
+          HQ_ABIS="$HQ" NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018" CARGO_BUILD_JOBS=2 CARGO_INCREMENTAL=0 \
+            bash headquarter/tools/build-upstream.sh 2>&1 | tee -a "$RUNNER_TEMP/build-raw.log"
+          df -h / | tail -n 1
+
       # If gradlew is missing from the repo, regenerate it from the committed
       # wrapper properties instead of failing with "No such file or directory".
       - name: Make gradlew executable
@@ -981,7 +1031,7 @@ jobs:
             Package name: `${{ inputs.new_package_name }}` (previously `${{ inputs.old_package_name }}`)
             Build: #${{ github.run_number }} (Build_withoutme.yml)
             Modules: MAME ${{ inputs.include_mame }}, PPSSPP ${{ inputs.include_ppsspp }}, J2ME ${{ inputs.include_j2me }}, Seal (Downloader) ${{ inputs.include_seal }}
-            More modules: Amaze ${{ inputs.include_amaze }}, Storage Studio ${{ inputs.include_storagestudio }}, OpenManager ${{ inputs.include_openmanager }}, Vault X ${{ inputs.include_vaultx }}, Fulguris ${{ inputs.include_fulguris }}, QuickBall ${{ inputs.include_quickball }}, Podroid ${{ inputs.include_podroid }}, Renjana ${{ inputs.include_renjana }}, Ananbox ${{ inputs.include_ananbox }}
+            More modules: Amaze ${{ inputs.include_amaze }}, Storage Studio ${{ inputs.include_storagestudio }}, OpenManager ${{ inputs.include_openmanager }}, Vault X ${{ inputs.include_vaultx }}, Fulguris ${{ inputs.include_fulguris }}, QuickBall ${{ inputs.include_quickball }}, Podroid ${{ inputs.include_podroid }}, Renjana ${{ inputs.include_renjana }}, Ananbox ${{ inputs.include_ananbox }}, Headquarter ${{ inputs.include_headquarter }}
             Commit: `${{ github.sha }}`
             SHA-256: `${{ steps.verify.outputs.sha256 }}`
 

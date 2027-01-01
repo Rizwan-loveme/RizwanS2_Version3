@@ -57,6 +57,7 @@ object TerminalShare : TuiHost.Share {
         add(BuiltIn("mame", "MAME", "builtin.mame"))
         add(BuiltIn("storagestudio", STUDIO_NAME, "builtin.storagestudio"))
         add(BuiltIn("openmanager", OPENMANAGER_NAME, "builtin.openmanager"))
+        if (isHeadquarterSupported()) add(BuiltIn("headquarter", HEADQUARTER_NAME, "builtin.headquarter"))
         add(BuiltIn("vaultx", VAULTX_NAME, "builtin.vaultx"))
         add(BuiltIn("fulguris", FULGURIS_NAME, "builtin.fulguris"))
         add(BuiltIn("orientation", ORIENTATION_NAME, "builtin.orientation"))

@@ -52,6 +52,7 @@ class App : com.amaze.filemanager.application.AppConfig() {
         if (isPodroidProcess()) return // Podroid: its own process, no engines
         if (isAnanboxProcess()) return // Ananbox: its own process, no engines
         if (isRenjanaProcess()) return // Renjana: its own processes, no BlackBox hooks
+        if (isHeadquarterProcess()) return // Headquarter: its own process, no engines
         if (isMidletProcess()) {
             ru.playsoftware.j2meloader.EmulatorApplication.attachMidletProcess(this)
             return
@@ -93,6 +94,14 @@ class App : com.amaze.filemanager.application.AppConfig() {
                 com.fesu.renjana.RenjanaInit.init(this)
             } catch (e: Throwable) {
                 Log.e("App", "Renjana init failed", e)
+            }
+            return
+        }
+        if (isHeadquarterProcess()) {
+            // a process using WebView next to the main process needs its own data directory
+            if (Build.VERSION.SDK_INT >= 28) {
+                try { android.webkit.WebView.setDataDirectorySuffix("headquarter") }
+                catch (e: Throwable) { Log.e("App", "Headquarter WebView suffix failed", e) }
             }
             return
         }
@@ -154,6 +163,9 @@ class App : com.amaze.filemanager.application.AppConfig() {
 
     /** true in Renjana's processes. */
     private fun isRenjanaProcess(): Boolean = com.fesu.renjana.RenjanaInit.isRenjanaProcess(packageName, currentProcessName())
+
+    /** true in the Headquarter process (process name == package name + ":headquarter"). */
+    private fun isHeadquarterProcess(): Boolean = currentProcessName() == "$packageName:headquarter"
 
     /** true in the QuickBall process (process name == package name + ":quickball"). */
     private fun isQuickBallProcess(): Boolean = currentProcessName() == "$packageName:quickball"

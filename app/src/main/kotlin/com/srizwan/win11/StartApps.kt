@@ -110,6 +110,10 @@ class AppRepository(private val ctx: Context) {
         private const val BUILTIN_CLS_SEAL = "builtin.seal"
         private const val BUILTIN_CLS_STUDIO = "builtin.storagestudio"
         private const val BUILTIN_CLS_OPENMANAGER = "builtin.openmanager"
+        private const val BUILTIN_CLS_HEADQUARTER = "builtin.headquarter"
+        /** A centre node with three linked nodes: the built-in Headquarter app (:headquarter module). */
+        private const val HEADQUARTER_PATH =
+            "M10,2H14V6H13V9H15V15H13V17H19V18H21V22H17V19H7V22H3V18H5V17H11V15H9V9H11V6H10Z"
         private const val BUILTIN_CLS_VAULTX = "builtin.vaultx"
         private const val BUILTIN_CLS_FULGURIS = "builtin.fulguris"
         private const val BUILTIN_CLS_QUICKBALL = "builtin.quickball"
@@ -339,6 +343,12 @@ class AppRepository(private val ctx: Context) {
             BuiltInIconDrawable(OPENMANAGER_PATH, Color.parseColor("#2EC4B6"), evenOdd = true),
             section = "openmanager"
         ),
+        // Built-in Headquarter app (:headquarter module), only when it is part of the build
+        *(if (isHeadquarterSupported()) arrayOf(AppEntry(
+            HEADQUARTER_NAME, ctx.packageName, BUILTIN_CLS_HEADQUARTER,
+            BuiltInIconDrawable(HEADQUARTER_PATH, Color.parseColor("#F5B301")),
+            section = "headquarter"
+        )) else emptyArray()),
         // Built-in Vault X app (:vaultx module, com.dparadox.vaultx.ui.MainActivity), vector icon only
         AppEntry(
             VAULTX_NAME, ctx.packageName, BUILTIN_CLS_VAULTX,

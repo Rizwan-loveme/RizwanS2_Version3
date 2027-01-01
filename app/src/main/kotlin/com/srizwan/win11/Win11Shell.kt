@@ -98,6 +98,7 @@ class VectorIconView(context: Context, private val type: String) : View(context)
         const val SEAL = "seal"
         const val STUDIO = "storagestudio"
         const val OPENMANAGER = "openmanager"
+        const val HEADQUARTER = "headquarter"
         const val VAULTX = "vaultx"
         const val FULGURIS = "fulguris"
         const val QUICKBALL = "quickball"
@@ -133,6 +134,7 @@ class VectorIconView(context: Context, private val type: String) : View(context)
             AMAZE -> "M20,6h-8l-2,-2H4C2.9,4 2.01,4.9 2.01,6L2,18c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V8C22,6.9 21.1,6 20,6zM17.94,14L15,12.2 12.06,14l0.77,-3.33 -2.59,-2.24 3.41,-0.29L15,5l1.34,3.14 3.41,0.29 -2.59,2.24L17.94,14z"
             MAME -> "M5.5,6a3.5,3.5 0 1,0 7,0a3.5,3.5 0 1,0 -7,0ZM8,9.5H10V14H8ZM3,14H21V20C21,20.55 20.55,21 20,21H4C3.45,21 3,20.55 3,20ZM14.7,17.5a1.8,1.8 0 1,0 3.6,0a1.8,1.8 0 1,0 -3.6,0Z"
             STUDIO -> "M2,20h20v-4H2v4zM4,17h2v2H4v-2zM2,4v4h20V4H2zM6,7H4V5h2v2zM2,14h20v-4H2v4zM4,11h2v2H4v-2z"
+            HEADQUARTER -> "M10,2H14V6H13V9H15V15H13V17H19V18H21V22H17V19H7V22H3V18H5V17H11V15H9V9H11V6H10Z"
             OPENMANAGER -> "M3,4H11V20H3ZM5,7V9H9V7ZM5,11V13H9V11ZM13,4H21V20H13ZM15,7V9H19V7ZM15,11V13H19V11Z"
             VAULTX -> "M18,8h-1V6c0,-2.76 -2.24,-5 -5,-5S7,3.24 7,6v2H6c-1.1,0 -2,0.9 -2,2v10c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2V10c0,-1.1 -0.9,-2 -2,-2zM12,17c-1.1,0 -2,-0.9 -2,-2s0.9,-2 2,-2 2,0.9 2,2 -0.9,2 -2,2zM15.1,8H8.9V6c0,-1.71 1.39,-3.1 3.1,-3.1 1.71,0 3.1,1.39 3.1,3.1v2z"
             FULGURIS -> "M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM11,19.93c-3.95,-0.49 -7,-3.85 -7,-7.93 0,-0.62 0.08,-1.21 0.21,-1.79L9,15v1c0,1.1 0.9,2 2,2v1.93zM17.9,17.39c-0.26,-0.81 -1,-1.39 -1.9,-1.39h-1v-3c0,-0.55 -0.45,-1 -1,-1H8v-2h2c0.55,0 1,-0.45 1,-1V7h2c1.1,0 2,-0.9 2,-2v-0.41c2.93,1.19 5,4.06 5,7.41 0,2.08 -0.8,3.97 -2.1,5.39z"
@@ -162,6 +164,7 @@ class VectorIconView(context: Context, private val type: String) : View(context)
             SEAL -> Color.parseColor("#B8E35A")
             STUDIO -> Color.parseColor("#9B7BFF")
             OPENMANAGER -> Color.parseColor("#2EC4B6")
+            HEADQUARTER -> Color.parseColor("#F5B301")
             VAULTX -> Color.parseColor("#2F7BFF")
             FULGURIS -> Color.parseColor("#FF7A45")
             ORIENTATION -> Color.parseColor("#E58BFF")
