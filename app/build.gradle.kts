@@ -154,6 +154,8 @@ dependencies {
     implementation(project(":podroid"))
     // Ananbox: built-in Android container, package com.github.ananbox. Sources are fetched at build time (ananbox/tools/fetch-upstream.sh).
     implementation(project(":ananbox"))
+    // AOSP Pocket: built-in Android guest, package dev.kreijstal.aosppocket.runtime. Fetched at build time (aosppocket/tools/fetch-upstream.sh).
+    implementation(project(":aosppocket"))
     // Renjana: built-in multi-instance container (renjana/tools/fetch-upstream.sh)
     implementation(project(":renjana"))
     implementation("com.google.dagger:hilt-android:2.60.1")

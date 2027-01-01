@@ -35,3 +35,5 @@ ananbox/upstream/
 ananbox/.cache/
 # Headquarter is built by headquarter/tools/build-upstream.sh
 headquarter/upstream/
+# AOSP Pocket sources / libraries are fetched at build time (aosppocket/tools/fetch-upstream.sh)
+aosppocket/upstream/

@@ -138,6 +138,9 @@ class AppRepository(private val ctx: Context) {
         /** A globe (Material "public"): the built-in Fulguris browser (:fulguris module, package fulguris). */
         private const val FULGURIS_PATH =
             "M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM11,19.93c-3.95,-0.49 -7,-3.85 -7,-7.93 0,-0.62 0.08,-1.21 0.21,-1.79L9,15v1c0,1.1 0.9,2 2,2v1.93zM17.9,17.39c-0.26,-0.81 -1,-1.39 -1.9,-1.39h-1v-3c0,-0.55 -0.45,-1 -1,-1H8v-2h2c0.55,0 1,-0.45 1,-1V7h2c1.1,0 2,-0.9 2,-2v-0.41c2.93,1.19 5,4.06 5,7.41 0,2.08 -0.8,3.97 -2.1,5.39z"
+        private const val BUILTIN_CLS_AOSPPOCKET = "builtin.aosppocket"
+        /** A phone with a screen and a home key: the built-in AOSP Pocket app (:aosppocket module). */
+        private const val AOSPPOCKET_PATH = "M7,2H17V22H7ZM9,5V17H15V5ZM11,19V20H13V19Z"
         /** Two side-by-side panes: the built-in OpenManager app (:openmanager module, package me.zhanghai.android.files). */
         private const val OPENMANAGER_PATH =
             "M3,4H11V20H3ZM5,7V9H9V7ZM5,11V13H9V11ZM13,4H21V20H13ZM15,7V9H19V7ZM15,11V13H19V11Z"
@@ -410,6 +413,15 @@ class AppRepository(private val ctx: Context) {
                 ANANBOX_NAME, ctx.packageName, BUILTIN_CLS_ANANBOX,
                 BuiltInIconDrawable(ANANBOX_PATH, Color.parseColor("#A4C639"), evenOdd = true),
                 section = "ananbox"
+            )
+        ) else emptyList()
+    ) + (
+        // Built-in AOSP Pocket (:aosppocket module), Android 9+ and 64-bit only
+        if (isAospPocketSupported()) listOf(
+            AppEntry(
+                AOSPPOCKET_NAME, ctx.packageName, BUILTIN_CLS_AOSPPOCKET,
+                BuiltInIconDrawable(AOSPPOCKET_PATH, Color.parseColor("#3DDC84"), evenOdd = true),
+                section = "aosppocket"
             )
         ) else emptyList()
     ) + (

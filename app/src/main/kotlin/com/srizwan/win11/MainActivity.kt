@@ -812,6 +812,8 @@ class MainActivity : AppCompatActivity() {
                     openPodroid()
                 } else if (section == "ananbox") {
                     openAnanbox()
+                } else if (section == "aosppocket") {
+                    openAospPocket()
                                 } else {
                     switchToSection(section)
                 }
@@ -985,7 +987,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * rizwans2://open | files (optional ?path=folder) | browser | dialer | sms | youtube | video | gallery | camera (optional ?mode=video) | j2me | ppsspp | amaze (optional ?path=folder) | terminal | theme (shows the current one) | theme/choose (the two theme cards) | theme/terminal | theme/win11 | seal (alias downloader; optional ?url=<http(s) link> opens its download sheet for that link) | mame | storagestudio (alias studio) | openmanager (alias om) | headquarter (alias hq) | vaultx (alias vx) | fulguris (optional ?url=<http(s) link>) | quickball | whatsapp (alias wa; optional ?phone=<number>&text=<message> opens that chat) | podroid | ananbox | renjana | chooser | battery | defaultbrowser | start | quick  (anything else just opens the launcher).
+     * rizwans2://open | files (optional ?path=folder) | browser | dialer | sms | youtube | video | gallery | camera (optional ?mode=video) | j2me | ppsspp | amaze (optional ?path=folder) | terminal | theme (shows the current one) | theme/choose (the two theme cards) | theme/terminal | theme/win11 | seal (alias downloader; optional ?url=<http(s) link> opens its download sheet for that link) | mame | storagestudio (alias studio) | openmanager (alias om) | headquarter (alias hq) | vaultx (alias vx) | fulguris (optional ?url=<http(s) link>) | quickball | whatsapp (alias wa; optional ?phone=<number>&text=<message> opens that chat) | podroid | ananbox | aosppocket (alias pocket) | renjana | chooser | battery | defaultbrowser | start | quick  (anything else just opens the launcher).
      * Numbers: rizwans2://1, rizwans2://#1 and rizwans2://app/1 open app number 1 of the Start menu's "All apps" list (as shown on screen).
      */
     internal fun handleDeepLink(uri: Uri) {
@@ -1058,6 +1060,8 @@ class MainActivity : AppCompatActivity() {
                 "podroid" -> openPodroid()
                 // Ananbox (:ananbox, AnanboxLauncher.kt): rizwans2://ananbox
                 "ananbox" -> openAnanbox()
+                // AOSP Pocket (:aosppocket, AospPocketLauncher.kt): rizwans2://aosppocket (alias pocket)
+                "aosppocket", "pocket" -> openAospPocket()
                 // Renjana (RenjanaLauncher.kt): rizwans2://renjana
                 "renjana" -> openRenjana()
                 // Chooser step 11: the settings of the own Open with / Share sheets (grid or list, saved apps, recent apps)

@@ -51,6 +51,7 @@ class App : com.amaze.filemanager.application.AppConfig() {
         if (isQuickBallProcess()) return // QuickBall: its own process, no engines
         if (isPodroidProcess()) return // Podroid: its own process, no engines
         if (isAnanboxProcess()) return // Ananbox: its own process, no engines
+        if (isPocketProcess()) return // AOSP Pocket: its own process, no engines
         if (isRenjanaProcess()) return // Renjana: its own processes, no BlackBox hooks
         if (isHeadquarterProcess()) return // Headquarter: its own process, no engines
         if (isMidletProcess()) {
@@ -86,6 +87,14 @@ class App : com.amaze.filemanager.application.AppConfig() {
                 com.github.ananbox.AnanboxInit.init(this)
             } catch (e: Throwable) {
                 Log.e("App", "Ananbox init failed", e)
+            }
+            return
+        }
+        if (isPocketProcess()) {
+            try {
+                com.srizwan.pocket.PocketInit.init(this)
+            } catch (e: Throwable) {
+                Log.e("App", "AOSP Pocket init failed", e)
             }
             return
         }
@@ -160,6 +169,9 @@ class App : com.amaze.filemanager.application.AppConfig() {
 
     /** true in the Ananbox process (process name == package name + ":ananbox"). */
     private fun isAnanboxProcess(): Boolean = com.github.ananbox.AnanboxInit.isAnanboxProcess(packageName, currentProcessName())
+
+    /** true in the AOSP Pocket process (process name == package name + ":pocket"). */
+    private fun isPocketProcess(): Boolean = com.srizwan.pocket.PocketInit.isPocketProcess(packageName, currentProcessName())
 
     /** true in Renjana's processes. */
     private fun isRenjanaProcess(): Boolean = com.fesu.renjana.RenjanaInit.isRenjanaProcess(packageName, currentProcessName())

@@ -66,6 +66,7 @@ object TerminalShare : TuiHost.Share {
         if (isRenjanaSupported()) add(BuiltIn("renjana", RENJANA_NAME, "builtin.renjana"))
         if (isPodroidSupported()) add(BuiltIn("podroid", PODROID_NAME, "builtin.podroid"))
         if (isAnanboxSupported()) add(BuiltIn("ananbox", ANANBOX_NAME, "builtin.ananbox"))
+        if (isAospPocketSupported()) add(BuiltIn("aosppocket", AOSPPOCKET_NAME, "builtin.aosppocket"))
     }
 
     // ── lists (the Start menu's preferences) ─────────────────────────

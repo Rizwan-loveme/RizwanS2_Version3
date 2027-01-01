@@ -197,6 +197,25 @@ run {
     }
 }
 
+// AOSP Pocket (Kreijstal/aosp-pocket) as a built-in app: sources at aosppocket/UPSTREAM_VERSION, libraries / assets from the official release APK
+// (aosppocket/RELEASE_TAG, SHA-256 checked). Needs bash + git + python3 + curl. Offline: AOSPPOCKET_SKIP_FETCH=1 or AOSPPOCKET_APK=/path/to/release.apk.
+run {
+    val pocketDir = File(settingsDir, "aosppocket")
+    val fetchScript = File(pocketDir, "tools/fetch-upstream.sh")
+    if (fetchScript.isFile) {
+        try {
+            val proc = ProcessBuilder("bash", fetchScript.absolutePath).directory(pocketDir).inheritIO().start()
+            if (proc.waitFor() != 0) {
+                throw GradleException("aosppocket/tools/fetch-upstream.sh failed (see the lines above). Needs bash, git, python3, curl and access to github.com.")
+            }
+        } catch (e: java.io.IOException) {
+            if (!File(pocketDir, "upstream/.prepared").isFile) {
+                throw GradleException("Cannot run bash to fetch AOSP Pocket (aosppocket/tools/fetch-upstream.sh): ${e.message}")
+            }
+        }
+    }
+}
+
 rootProject.name = "Win11"
 include(":app")
 // BlackBox engine (parallel apps / "Open in black box"): see NOTICE-BlackBox.md
@@ -291,6 +310,8 @@ include(":orientation")
 include(":renjana")
 // Ananbox (:ananbox): built-in Android container, own process ":ananbox". See ananbox/README.md and NOTICE-Ananbox.md.
 include(":ananbox")
+// AOSP Pocket (:aosppocket): built-in Android guest, own process ":pocket". See aosppocket/README.md and NOTICE-AOSPPocket.md.
+include(":aosppocket")
 // Headquarter (:headquarter): built by headquarter/tools/build-upstream.sh BEFORE Gradle; left out when that has not run.
 if (file("headquarter/upstream/.prepared").isFile) {
     include(":headquarter")
